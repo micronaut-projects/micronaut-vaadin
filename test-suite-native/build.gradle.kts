@@ -54,6 +54,12 @@ val nativeBrowserTest by tasks.registering(Test::class) {
     classpath = sourceSets["test"].runtimeClasspath
     useJUnitPlatform()
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dnative.executable=${executable.get().asFile.absolutePath}") })
+    // CI keeps no test reports: a failure is reported in full in the log, with the output of the test
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStandardStreams = true
+    }
 }
 
 tasks.named("nativeTest") {
