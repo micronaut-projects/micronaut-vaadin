@@ -15,7 +15,7 @@ vaadin {
 ----
 <1> Or pass `-Pvaadin.productionMode` to the build of a production artifact, and leave development builds in development mode
 
-The plugin builds the bundle, and writes it with a `flow-build-info.json` file that turns production mode on into the jar of the application. Run the application from its jar, or from an image or a distribution built from it: running it from its classes, as `./gradlew run` does, leaves the bundle out, and Vaadin starts in development mode.
+The plugin builds the bundle, and writes it with a `flow-build-info.json` file that turns production mode on into the jar of the application. Test the application as it is deployed: from its jar, or from an image or a distribution built from it.
 
 With Maven, add the `prepare-frontend` and `build-frontend` goals of `com.vaadin:vaadin-maven-plugin` to a `production` profile, and build the application with it.
 
