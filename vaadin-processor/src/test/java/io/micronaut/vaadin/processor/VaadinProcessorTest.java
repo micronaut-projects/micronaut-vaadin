@@ -55,6 +55,28 @@ class VaadinProcessorTest {
     }
 
     @Test
+    void aRecordShellIsABean() {
+        assertTrue(hasBeanDefinition("example.Shell", """
+            package example;
+
+            public record Shell() implements com.vaadin.flow.component.page.AppShellConfigurator {
+            }
+            """));
+    }
+
+    @Test
+    void aComponentWithAnAnnotationOfTheShellIsABean() {
+        // misplaced: the bean puts it in the index, where Vaadin's validation finds it
+        assertTrue(hasBeanDefinition("example.Misplaced", """
+            package example;
+
+            @com.vaadin.flow.component.page.Viewport("width=device-width")
+            public class Misplaced extends com.vaadin.flow.component.Component {
+            }
+            """));
+    }
+
+    @Test
     void anAbstractErrorViewIsNotABean() {
         assertFalse(hasBeanDefinition("example.AbstractNotFound", """
             package example;
