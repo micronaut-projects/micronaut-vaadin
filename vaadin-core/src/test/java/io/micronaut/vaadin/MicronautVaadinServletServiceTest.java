@@ -46,6 +46,14 @@ class MicronautVaadinServletServiceTest {
         MicronautVaadinServletService service = service(null);
         assertNull(service.getStaticResource("web-resource.txt"));
         assertNull(service.getStaticResource("/../resources/web-resource.txt"));
+        assertNull(service.getStaticResource("/%2e%2e/resources/web-resource.txt"));
+    }
+
+    @Test
+    void consecutiveDotsWithinANameAreAllowed() {
+        URL resource = service(null).getStaticResource("/theme..dark.css");
+        assertEquals(getClass().getClassLoader().getResource("META-INF/resources/theme..dark.css"), resource);
+        assertNotNull(resource);
     }
 
     private MicronautVaadinServletService service(URL servedResource) {
