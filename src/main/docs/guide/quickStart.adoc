@@ -4,7 +4,9 @@ dependency:io.micronaut.vaadin:micronaut-vaadin-core[]
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-processor[scope="annotationProcessor"]
 
-Add the Vaadin components that your views use. `micronaut-vaadin-core` brings Vaadin Flow, but not its components. The `micronaut-vaadin-bom` manages the versions of the components, for example of those used by the views of this guide:
+Add the Vaadin components that your views use. `micronaut-vaadin-core` brings Vaadin Flow, but not its components. The `micronaut-vaadin-bom` manages the versions of the components, for example of those used by the views of this guide. `flow-html-components` holds the HTML elements, such as `Div` and `Span`:
+
+dependency:com.vaadin:flow-html-components[]
 
 dependency:com.vaadin:vaadin-ordered-layout-flow[]
 
