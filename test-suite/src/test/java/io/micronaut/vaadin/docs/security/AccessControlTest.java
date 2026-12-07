@@ -1,13 +1,24 @@
 package io.micronaut.vaadin.docs.security;
 
+import com.vaadin.browserless.mocks.MockRequest;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.login.LoginForm;
+import com.vaadin.flow.server.VaadinRequest;
+import com.vaadin.flow.server.VaadinServletRequest;
 import io.micronaut.context.annotation.Property;
+import io.micronaut.security.authentication.Authentication;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import io.micronaut.vaadin.browserless.MicronautBrowserlessTest;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletRequestWrapper;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @MicronautTest
@@ -29,5 +40,37 @@ class AccessControlTest extends MicronautBrowserlessTest {
         navigate("login?error", LoginView.class);
 
         assertTrue($(LoginForm.class).single().isError());
+    }
+
+    @Test
+    void anAdminOpensTheAdminView() {
+        signIn("admin", "ADMIN");
+
+        navigate("admin", AdminView.class);
+
+        assertEquals("Hello admin", $(Span.class).single().getText());
+    }
+
+    @Test
+    void aUserWithoutTheRoleIsDenied() {
+        signIn("user", "USER");
+
+        UI.getCurrent().navigate("admin");
+
+        assertFalse(getCurrentView() instanceof AdminView, () -> "navigated to " + getCurrentView());
+        assertFalse(getCurrentView() instanceof LoginView, () -> "navigated to " + getCurrentView());
+    }
+
+    /**
+     * Makes the user, with its roles, the principal of the requests, as Micronaut Security does.
+     */
+    private static void signIn(String name, String... roles) {
+        VaadinServletRequest request = assertInstanceOf(VaadinServletRequest.class, VaadinRequest.getCurrent());
+        ServletRequest servletRequest = request.getHttpServletRequest();
+        while (servletRequest instanceof ServletRequestWrapper wrapper) {
+            servletRequest = wrapper.getRequest();
+        }
+        MockRequest mock = assertInstanceOf(MockRequest.class, servletRequest);
+        mock.setUserPrincipalInt(Authentication.build(name, List.of(roles)));
     }
 }
