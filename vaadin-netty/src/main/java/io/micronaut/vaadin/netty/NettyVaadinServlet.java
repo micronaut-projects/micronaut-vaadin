@@ -25,7 +25,9 @@ import io.micronaut.vaadin.MicronautVaadinServletService;
 import java.io.Serial;
 
 /**
- * The Vaadin servlet on Netty. Push runs over long polling: Netty has no JSR-356 WebSocket container.
+ * The Vaadin servlet on Netty. Push runs over a WebSocket of Micronaut, {@link VaadinPushWebSocket}, which hands its
+ * events to Atmosphere: Netty has no JSR-356 WebSocket container. Long polling, the fallback of Vaadin's client,
+ * runs over asynchronous requests.
  *
  * @author Graeme Rocher
  * @since 1.0.0
