@@ -6,7 +6,9 @@ import com.vaadin.flow.di.Lookup;
 import com.vaadin.flow.server.VaadinServletContext;
 import io.micronaut.context.annotation.Property;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
+import io.micronaut.vaadin.startup.app.BaseInstantiatorFactory;
 import io.micronaut.vaadin.startup.app.DualInstantiatorFactory;
+import io.micronaut.vaadin.startup.app.SubInstantiatorFactory;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
@@ -14,6 +16,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A service implementation that is a bean and a Java service as well.
@@ -39,5 +42,20 @@ class DualServiceTest {
             .toList();
         assertEquals(1, factories.size(), factories::toString);
         assertSame(bean, factories.get(0));
+    }
+
+    @Test
+    void aJavaServiceAndABeanOfItsSubclassAreBothImplementations() throws Exception {
+        MockContext servletContext = new MockContext();
+        startup.initialize(servletContext);
+        Lookup lookup = new VaadinServletContext(servletContext).getAttribute(Lookup.class);
+
+        List<Class<?>> types = lookup.lookupAll(InstantiatorFactory.class).stream()
+            .filter(BaseInstantiatorFactory.class::isInstance)
+            .<Class<?>>map(Object::getClass)
+            .toList();
+        assertEquals(2, types.size(), types::toString);
+        assertTrue(types.contains(BaseInstantiatorFactory.class), types::toString);
+        assertTrue(types.contains(SubInstantiatorFactory.class), types::toString);
     }
 }
