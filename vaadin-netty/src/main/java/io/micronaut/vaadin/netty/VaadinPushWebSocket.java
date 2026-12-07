@@ -16,6 +16,7 @@
 package io.micronaut.vaadin.netty;
 
 import io.micronaut.http.HttpRequest;
+import io.micronaut.http.annotation.RouteCondition;
 import io.micronaut.websocket.CloseReason;
 import io.micronaut.websocket.WebSocketSession;
 import io.micronaut.websocket.annotation.OnClose;
@@ -32,7 +33,9 @@ import io.micronaut.websocket.annotation.ServerWebSocket;
  * @author Graeme Rocher
  * @since 1.0.0
  */
-@ServerWebSocket("{/prefix}/VAADIN/push")
+// the template matches the push path below any prefix, and the condition only the one of the configured mapping:
+// the upgrade of any other path finds no route
+@ServerWebSocket("/{+prefix:.*}VAADIN/push")
 final class VaadinPushWebSocket {
 
     private final VaadinNettyRuntime runtime;
@@ -42,6 +45,7 @@ final class VaadinPushWebSocket {
     }
 
     @OnOpen
+    @RouteCondition("#{ ctx[io.micronaut.vaadin.netty.VaadinNettyRuntime].isPushPath(request.path) }")
     void open(WebSocketSession session, HttpRequest<?> request) {
         runtime.openPush(session, request);
     }
