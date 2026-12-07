@@ -68,18 +68,25 @@ final class VaadinAuthenticationFilter implements VaadinServletFilter {
 
     @Override
     public void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
-        Authentication authentication = authenticate(request);
-        chain.doFilter(authentication == null ? request : new AuthenticatedRequest(request, authentication), response);
-    }
-
-    private @Nullable Authentication authenticate(HttpServletRequest request) {
         if (fetchers.isEmpty()) {
-            return null;
+            chain.doFilter(request, response);
+            return;
         }
         MutableHttpRequest<?> micronautRequest = toMicronautRequest(request);
         if (sessionResolver != null) {
-            sessionResolver.attachSession(micronautRequest);
+            try {
+                sessionResolver.attachSession(micronautRequest, response);
+            } catch (IllegalArgumentException e) {
+                // a malformed session ID: Micronaut Session's filter answers with 400 too
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+                return;
+            }
         }
+        Authentication authentication = authenticate(micronautRequest);
+        chain.doFilter(authentication == null ? request : new AuthenticatedRequest(request, authentication), response);
+    }
+
+    private @Nullable Authentication authenticate(MutableHttpRequest<?> micronautRequest) {
         for (AuthenticationFetcher<HttpRequest<?>> fetcher : fetchers) {
             Authentication authentication = first(fetcher.fetchAuthentication(micronautRequest));
             if (authentication != null) {
@@ -126,7 +133,13 @@ final class VaadinAuthenticationFilter implements VaadinServletFilter {
     }
 
     private static MutableHttpRequest<?> toMicronautRequest(HttpServletRequest request) {
-        MutableHttpRequest<Object> micronautRequest = new SimpleHttpRequest<>(HttpMethod.parse(request.getMethod()), LocalUri.of(request.getRequestURI(), request.getQueryString()), null);
+        MutableHttpRequest<Object> micronautRequest = new SimpleHttpRequest<>(HttpMethod.parse(request.getMethod()), LocalUri.of(request.getRequestURI(), request.getQueryString()), null) {
+            @Override
+            public boolean isSecure() {
+                // the URI is relative: the session cookie is secure when the request is
+                return request.isSecure();
+            }
+        };
         for (String name : Collections.list(request.getHeaderNames())) {
             for (String value : Collections.list(request.getHeaders(name))) {
                 micronautRequest.getHeaders().add(name, value);

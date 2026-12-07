@@ -35,18 +35,19 @@ class EventLoopSafetyTest {
 
     @Test
     void manyUsersAreServedConcurrentlyWithoutTheEventLoop() {
-        // each client has no cookies, so each request is a new user with a new session
+        // the client has no cookie handler, so each request is a new user with a new session
         URI uri = server.getURI().resolve("/thread");
-        List<CompletableFuture<HttpResponse<String>>> responses = new ArrayList<>();
-        for (int i = 0; i < USERS; i++) {
-            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-            responses.add(client.sendAsync(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(60)).build(),
-                HttpResponse.BodyHandlers.ofString()));
-        }
-        for (CompletableFuture<HttpResponse<String>> future : responses) {
-            HttpResponse<String> response = future.join();
-            assertEquals(200, response.statusCode());
-            assertTrue(response.body().contains("Created on"), response.body());
+        try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
+            List<CompletableFuture<HttpResponse<String>>> responses = new ArrayList<>();
+            for (int i = 0; i < USERS; i++) {
+                responses.add(client.sendAsync(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(60)).build(),
+                    HttpResponse.BodyHandlers.ofString()));
+            }
+            for (CompletableFuture<HttpResponse<String>> future : responses) {
+                HttpResponse<String> response = future.join();
+                assertEquals(200, response.statusCode());
+                assertTrue(response.body().contains("Created on"), response.body());
+            }
         }
         assertTrue(ThreadView.EVENT_LOOP_THREADS.isEmpty(), () -> "Vaadin ran on event loops: " + ThreadView.EVENT_LOOP_THREADS);
     }

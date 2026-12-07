@@ -8,7 +8,9 @@ The Vaadin servlet is registered with the container, and Vaadin starts with the 
 
 === URL mapping
 
-By default, `vaadin.url-mapping` is `/*` and Vaadin serves the root of the application, next to your controllers. A request goes to Micronaut when one of its routes or static resources matches it, or when its path matches one of the `vaadin.exclude-urls` patterns. Every other request goes to Vaadin.
+By default, `vaadin.url-mapping` is `/*` and Vaadin serves the root of the application, next to your controllers. A request goes to Micronaut when one of its routes or static resources matches it, or when its path matches one of the `vaadin.exclude-urls` patterns. Every other request goes to Vaadin. A CORS preflight goes to Micronaut when a route matches the method it asks for, so that the CORS configuration of Micronaut answers it.
+
+The root of the application, `/`, always goes to Vaadin, even when a static resource such as an `index.html` would match it. Under `micronaut.server.context-path`, the paths of `vaadin.exclude-urls` are relative to the context path.
 
 [configuration]
 ----
@@ -17,7 +19,7 @@ vaadin:
     - /health/**
 ----
 
-To keep Vaadin under a prefix instead, set the mapping. The rest of the application then belongs to Micronaut:
+To keep Vaadin under a prefix instead, set the mapping to a path ending in `/*`. The rest of the application then belongs to Micronaut. Other forms, such as an exact path like `/ui`, are rejected at startup, and so is a mapping that another servlet already owns:
 
 [configuration]
 ----
@@ -31,7 +33,7 @@ Vaadin keeps its state in the HTTP session of the container. Micronaut Servlet c
 
 === Push
 
-Vaadin pushes updates to the browser with `@Push`, over WebSockets when the container supports them and over long polling otherwise. For WebSockets, add Micronaut Servlet's WebSocket support and the WebSocket implementation of the container:
+Vaadin pushes updates to the browser with `@Push`, over WebSockets. Add Micronaut Servlet's WebSocket support and the WebSocket implementation of the container:
 
 dependency:io.micronaut.servlet:micronaut-servlet-websocket[]
 

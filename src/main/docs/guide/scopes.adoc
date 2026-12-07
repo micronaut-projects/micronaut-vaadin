@@ -18,24 +18,18 @@ snippet::io.micronaut.vaadin.docs.views.VisitCounter[tags="counter", indent=0, t
 
 <1> Every view of the same browser tab receives the same counter.
 
-The beans of these scopes can only be resolved while Vaadin processes a request, when `UI.getCurrent()` is set. Inject them into views and other beans that Vaadin creates.
+The beans of these scopes can only be resolved while Vaadin processes a request. A `@VaadinSessionScope` bean needs a current session, set by `VaadinSession.getCurrent()`, while `@UIScope` and `@RouteScope` beans also need a current UI, set by `UI.getCurrent()`. Inject them into views and other beans that Vaadin creates.
 
 A `@RouteScope` bean belongs to the navigation target that was current when it was created. To share it between the views below a layout, name the layout with `@RouteScopeOwner`, on the bean and where it is injected:
 
-[source,java]
-----
-@RouteScope
-@RouteScopeOwner(MainLayout.class)
-public class Wizard {
-}
+snippet::io.micronaut.vaadin.docs.scopes.Wizard[tags="wizard", indent=0, title="A bean owned by a layout", languages="java,kotlin,groovy"]
 
-@Route(value = "step-one", layout = MainLayout.class)
-public class StepOne extends Div {
-    public StepOne(@RouteScopeOwner(MainLayout.class) Wizard wizard) {
-    }
-}
-----
+<1> The layout that owns the bean.
 
-The bean lives as long as `MainLayout` stays in the navigation chain.
+snippet::io.micronaut.vaadin.docs.scopes.StepOne[tags="step", indent=0, title="A view below the layout", languages="java,kotlin,groovy"]
+
+<1> The same owner, where the bean is injected.
+
+The bean lives as long as `WizardLayout` stays in the navigation chain.
 
 The beans of the route scope belong to the browser window, by its name: when the user reloads the page, the new UI of the window keeps the beans whose owners it navigates to, as the Spring integration of Vaadin does. The beans of a window that closes are destroyed with the session.

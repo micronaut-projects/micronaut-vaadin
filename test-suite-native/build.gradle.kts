@@ -10,6 +10,8 @@ plugins {
 // the JVM and drive the executable
 dependencies {
     annotationProcessor(mn.micronaut.inject.java)
+    // registers the views of this project, such as the translated one, as those of test-suite-production are
+    annotationProcessor(projects.micronautVaadinProcessor)
     implementation(projects.testSuiteProduction) {
         // only its jar: the servlet runtime it runs on is replaced with Netty
         isTransitive = false
@@ -43,12 +45,15 @@ tasks.named<Test>("test") {
 val nativeBrowserTest by tasks.registering(Test::class) {
     description = "Runs the browser tests against the native executable"
     group = "verification"
-    val nativeCompile = tasks.named("nativeCompile")
-    dependsOn(nativeCompile)
+    // the executable that nativeCompile builds, with its platform-specific name: an input of the tests, so that
+    // they run again when it is rebuilt, with other options for example
+    dependsOn("nativeCompile")
+    val executable = tasks.named<org.graalvm.buildtools.gradle.tasks.BuildNativeImageTask>("nativeCompile").flatMap { it.outputFile }
+    inputs.file(executable).withPropertyName("nativeExecutable").withPathSensitivity(PathSensitivity.NONE)
     testClassesDirs = sourceSets["test"].output.classesDirs
     classpath = sourceSets["test"].runtimeClasspath
     useJUnitPlatform()
-    systemProperty("native.executable", layout.buildDirectory.file("native/nativeCompile/test-suite-native").get().asFile.absolutePath)
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dnative.executable=${executable.get().asFile.absolutePath}") })
 }
 
 tasks.named("nativeTest") {
