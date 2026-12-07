@@ -20,4 +20,4 @@ Push runs over Micronaut's WebSocket support, which the integration brings in, a
 
 === Uploads
 
-The parts of an upload are written to temporary files before Vaadin handles the request, and deleted once the response is sent. `micronaut.server.max-request-size` limits the size of an upload, besides the limits of Vaadin's `Upload` component.
+The parts of an upload are written to temporary files before Vaadin handles the request, and deleted once the response is sent. `micronaut.server.max-request-size` limits the size of a whole upload, and `micronaut.server.multipart.max-file-size` the size of each of its files, besides the limits of Vaadin's `Upload` component. A file over either limit fails the upload. A relative name given to `Part.write` is resolved against the directory of the temporary files.
