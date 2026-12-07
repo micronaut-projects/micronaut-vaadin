@@ -9,7 +9,9 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -58,5 +60,27 @@ class NettyPartTest {
         assertNull(part.getContentType());
         assertEquals("form-data; name=\"name\"", part.getHeader(HttpHeaders.CONTENT_DISPOSITION));
         assertEquals(List.of(HttpHeaders.CONTENT_DISPOSITION), List.copyOf(part.getHeaderNames()));
+    }
+
+    @Test
+    void theHeadersOfThePartAsTheyWereSent() throws IOException {
+        Map<String, List<String>> headers = new LinkedHashMap<>();
+        headers.put(HttpHeaders.CONTENT_DISPOSITION, List.of("form-data; name=\"file\"; filename=\"hello.txt\""));
+        headers.put("X-Tag", List.of("one", "two"));
+        NettyPart part = new NettyPart("file", "hello.txt", null, Files.writeString(directory.resolve("tagged.part"), "Hello"), headers);
+
+        assertEquals("one", part.getHeader("x-tag"));
+        assertEquals(List.of("one", "two"), List.copyOf(part.getHeaders("X-TAG")));
+        assertEquals(List.of(HttpHeaders.CONTENT_DISPOSITION, "X-Tag"), List.copyOf(part.getHeaderNames()));
+        assertNull(part.getHeader(HttpHeaders.CONTENT_TYPE));
+    }
+
+    @Test
+    void aRelativeFileIsWrittenBesideTheParts() throws IOException {
+        Path uploads = Files.createDirectory(directory.resolve("uploads"));
+        NettyPart part = new NettyPart("file", "hello.txt", "text/plain", Files.writeString(uploads.resolve("upload.part"), "Hello"));
+
+        part.write("copy.txt");
+        assertEquals("Hello", Files.readString(uploads.resolve("copy.txt")));
     }
 }
