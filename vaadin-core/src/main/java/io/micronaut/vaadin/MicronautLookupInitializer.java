@@ -62,12 +62,21 @@ public class MicronautLookupInitializer extends LookupInitializer {
 
     private @Nullable Object instantiate(BeanContext beanContext, Class<?> service, Class<?> implementation) {
         // a service implementation that is also a bean is provided by the bean context
-        for (Object bean : beanContext.getBeansOfType(service)) {
-            if (implementation.isInstance(bean)) {
-                return null;
-            }
+        if (isBean(beanContext, service, implementation)) {
+            return null;
         }
         return instantiate(service, implementation);
+    }
+
+    /**
+     * @param beanContext    The bean context
+     * @param service        A service of Vaadin
+     * @param implementation An implementation of the service
+     * @return Whether a bean of the service has exactly this implementation: a bean of a subclass is another
+     * implementation
+     */
+    static boolean isBean(BeanContext beanContext, Class<?> service, Class<?> implementation) {
+        return beanContext.getBeanDefinitions(service).stream().anyMatch(definition -> definition.getBeanType().equals(implementation));
     }
 
     /**
@@ -117,7 +126,7 @@ public class MicronautLookupInitializer extends LookupInitializer {
             // an implementation that is a bean and a Java service as well is the bean only: Vaadin rejects two instances of
             // some services, such as an InstantiatorFactory
             for (T service : super.lookupAll(serviceClass)) {
-                if (service != null && beans.stream().noneMatch(service.getClass()::isInstance)) {
+                if (service != null && !isBean(beanContext, serviceClass, service.getClass())) {
                     all.add(service);
                 }
             }
