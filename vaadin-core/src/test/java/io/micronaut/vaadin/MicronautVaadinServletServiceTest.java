@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Proxy;
 import java.net.URI;
 import java.net.URL;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -43,10 +45,16 @@ class MicronautVaadinServletServiceTest {
 
     @Test
     void onlyAbsolutePathsWithinTheWebResources() {
-        MicronautVaadinServletService service = service(null);
+        RecordingClassLoader classLoader = new RecordingClassLoader(getClass().getClassLoader());
+        MicronautVaadinServletService service = service(null, classLoader);
         assertNull(service.getStaticResource("web-resource.txt"));
         assertNull(service.getStaticResource("/../resources/web-resource.txt"));
         assertNull(service.getStaticResource("/%2e%2e/resources/web-resource.txt"));
+        // the unsafe paths never reach the class loader
+        assertEquals(List.of(), classLoader.names);
+
+        assertNotNull(service.getStaticResource("/web-resource.txt"));
+        assertEquals(List.of("META-INF/resources/web-resource.txt"), classLoader.names);
     }
 
     @Test
@@ -57,6 +65,10 @@ class MicronautVaadinServletServiceTest {
     }
 
     private MicronautVaadinServletService service(URL servedResource) {
+        return service(servedResource, getClass().getClassLoader());
+    }
+
+    private MicronautVaadinServletService service(URL servedResource, ClassLoader classLoader) {
         ServletContext servletContext = proxy(ServletContext.class, (proxy, method, args) ->
             "getResource".equals(method.getName()) ? servedResource : defaultValue(method.getReturnType()));
         VaadinServlet servlet = new VaadinServlet() {
@@ -69,8 +81,26 @@ class MicronautVaadinServletServiceTest {
             (proxy, method, args) -> defaultValue(method.getReturnType()));
         MicronautVaadinServletService service = new MicronautVaadinServletService(servlet, configuration, context);
         // set when the service initializes
-        service.setClassLoader(getClass().getClassLoader());
+        service.setClassLoader(classLoader);
         return service;
+    }
+
+    /**
+     * Records the names of the resources the service looks up.
+     */
+    private static final class RecordingClassLoader extends ClassLoader {
+
+        private final List<String> names = new CopyOnWriteArrayList<>();
+
+        RecordingClassLoader(ClassLoader parent) {
+            super(parent);
+        }
+
+        @Override
+        public URL getResource(String name) {
+            names.add(name);
+            return super.getResource(name);
+        }
     }
 
     @SuppressWarnings("unchecked")
