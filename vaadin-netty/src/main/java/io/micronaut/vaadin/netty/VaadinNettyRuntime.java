@@ -164,26 +164,28 @@ final class VaadinNettyRuntime {
         }
         NettyHttpServletResponse servletResponse = new NettyHttpServletResponse();
         servletRequest.setAsyncContextFactory(() -> new NettyAsyncContext(servletRequest, servletResponse, scheduler, executor));
+        boolean releasedLater = false;
         try {
             servlet.service(servletRequest, servletResponse);
+            NettyAsyncContext asyncContext = servletRequest.asyncContext();
+            if (asyncContext == null) {
+                return CompletableFuture.<HttpResponse<byte[]>>completedFuture(servletResponse.toHttpResponse());
+            }
+            CompletionStage<HttpResponse<byte[]>> response = asyncContext.whenComplete()
+                .whenComplete((done, failure) -> release.run())
+                .thenApply(done -> servletResponse.toHttpResponse());
+            releasedLater = true;
+            return response;
         } catch (IOException e) {
-            release.run();
             throw new UncheckedIOException(e);
         } catch (ServletException e) {
-            release.run();
             throw new IllegalStateException("Vaadin failed to serve " + path, e);
-        } catch (RuntimeException | Error e) {
-            release.run();
-            throw e;
+        } finally {
+            // an asynchronous request releases its body once it completes
+            if (!releasedLater) {
+                release.run();
+            }
         }
-        NettyAsyncContext asyncContext = servletRequest.asyncContext();
-        if (asyncContext == null) {
-            release.run();
-            return CompletableFuture.<HttpResponse<byte[]>>completedFuture(servletResponse.toHttpResponse());
-        }
-        return asyncContext.whenComplete()
-            .whenComplete((done, failure) -> release.run())
-            .<HttpResponse<byte[]>>thenApply(done -> servletResponse.toHttpResponse());
     }
 
     private static boolean isMultipart(HttpRequest<?> request) {
