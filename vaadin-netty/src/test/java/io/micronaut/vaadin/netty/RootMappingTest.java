@@ -5,6 +5,7 @@ import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.runtime.server.EmbeddedServer;
 import io.micronaut.http.HttpStatus;
+import io.micronaut.http.MediaType;
 import io.micronaut.http.client.BlockingHttpClient;
 import io.micronaut.http.client.HttpClient;
 import io.micronaut.http.client.annotation.Client;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.net.URI;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -72,6 +74,10 @@ class RootMappingTest {
         BlockingHttpClient blocking = client.toBlocking();
         HttpClientResponseException e = assertThrows(HttpClientResponseException.class, () -> blocking.retrieve("/excluded/page"));
         assertEquals(HttpStatus.NOT_FOUND, e.getStatus());
+        // Micronaut's own answer, not Vaadin's, which also answers an unknown path with 404
+        String body = e.getResponse().getBody(String.class).orElse("");
+        assertFalse(body.contains("Could not navigate"), body);
+        assertEquals(MediaType.APPLICATION_JSON_TYPE, e.getResponse().getContentType().orElse(null), body);
     }
 
     @Test
