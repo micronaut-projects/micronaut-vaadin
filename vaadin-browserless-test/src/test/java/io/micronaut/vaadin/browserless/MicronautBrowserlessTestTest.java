@@ -68,6 +68,17 @@ class MicronautBrowserlessTestTest extends MicronautBrowserlessTest {
     }
 
     @Test
+    void aRerouteBackToTheOwnerKeepsItsRouteScopedBeans() {
+        WizardState state = navigate(WizardView.class).getState();
+        int destroyed = WizardState.DESTROYED.get();
+
+        // the bounce view reroutes back to the wizard, once the navigation left it
+        WizardView wizard = navigate("bounce", WizardView.class);
+        assertSame(state, wizard.getState());
+        assertEquals(destroyed, WizardState.DESTROYED.get());
+    }
+
+    @Test
     void routeScopedBeansOwnedByALayoutSurviveNavigationUnderIt() {
         navigate(HelloView.class);
         LayoutState state = layout().getState();
