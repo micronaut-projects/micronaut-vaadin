@@ -2,14 +2,19 @@ package io.micronaut.vaadin.netty;
 
 import io.micronaut.session.Session;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpSessionBindingEvent;
+import jakarta.servlet.http.HttpSessionBindingListener;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -45,5 +50,66 @@ class NettyHttpSessionTest {
         store.save(micronaut);
         session.invalidate();
         assertFalse(store.sessions.containsKey(micronaut.getId()));
+    }
+
+    @Test
+    void boundAttributesAreToldOnceWhenTheyLeaveTheSession() {
+        TestSessionStore store = new TestSessionStore();
+        Session micronaut = store.newSession();
+        NettyServletContext context = new NettyServletContext(getClass().getClassLoader(),
+            new NettyServletRegistration("vaadinServlet", NettyVaadinServlet.class.getName(), List.of("/*")));
+        AtomicBoolean forgotten = new AtomicBoolean();
+        HttpSession session = new NettyHttpSession(micronaut, store, context, () -> forgotten.set(true));
+        Listener replaced = new Listener();
+        Listener removed = new Listener();
+        Listener kept = new Listener();
+
+        session.setAttribute("a", replaced);
+        session.setAttribute("a", replaced);
+        assertEquals(List.of("bound"), replaced.events);
+        session.setAttribute("a", kept);
+        assertEquals(List.of("bound", "unbound"), replaced.events);
+        session.setAttribute("b", removed);
+        session.removeAttribute("b");
+        assertEquals(List.of("bound", "unbound"), removed.events);
+
+        store.save(micronaut);
+        session.invalidate();
+        assertTrue(forgotten.get());
+        assertEquals(List.of("bound", "unbound"), kept.events);
+        assertThrows(IllegalStateException.class, () -> session.getAttribute("a"));
+        // the store then tells that it deleted the session: its attributes were already unbound
+        NettyHttpSession.destroyed(micronaut, store, context);
+        assertEquals(List.of("bound", "unbound"), kept.events);
+    }
+
+    @Test
+    void boundAttributesAreToldWhenTheSessionExpires() {
+        TestSessionStore store = new TestSessionStore();
+        Session micronaut = store.newSession();
+        NettyServletContext context = new NettyServletContext(getClass().getClassLoader(),
+            new NettyServletRegistration("vaadinServlet", NettyVaadinServlet.class.getName(), List.of("/*")));
+        Listener listener = new Listener();
+        new NettyHttpSession(micronaut, store, context).setAttribute("a", listener);
+
+        NettyHttpSession.destroyed(micronaut, store, context);
+        NettyHttpSession.destroyed(micronaut, store, context);
+        assertEquals(List.of("bound", "unbound"), listener.events);
+    }
+
+    private static final class Listener implements HttpSessionBindingListener {
+        private final List<String> events = new ArrayList<>();
+
+        @Override
+        public void valueBound(HttpSessionBindingEvent event) {
+            events.add("bound");
+        }
+
+        @Override
+        public void valueUnbound(HttpSessionBindingEvent event) {
+            // the session can still be read while its attributes are unbound
+            event.getSession().getAttributeNames();
+            events.add("unbound");
+        }
     }
 }
