@@ -6,13 +6,17 @@ Vaadin's requests are served by functional routes, on the blocking executor: Vaa
 
 === URL mapping
 
-`vaadin.url-mapping` and `vaadin.exclude-urls` work as on a servlet container. With the default `/*`, Vaadin serves the root of the application next to your controllers: the routes of the controllers win, and the paths of static resources and of `vaadin.exclude-urls` stay with Micronaut.
+`vaadin.url-mapping` and `vaadin.exclude-urls` work as on a servlet container. With the default `/*`, Vaadin serves the root of the application next to your controllers: the routes of the controllers win, and the paths of static resources and of `vaadin.exclude-urls` stay with Micronaut. Under a prefix such as `/ui/*`, Vaadin serves every path below it. Vaadin's paths are below `micronaut.server.context-path`, which the servlet API reports as the context path, and `vaadin.load-on-startup: false` defers the start of the servlet to the first request.
 
-Micronaut filters, including those of Micronaut Security, apply to Vaadin's requests like to any other route.
+Micronaut filters, including those of Micronaut Security, apply to Vaadin's requests like to any other route. `HttpServletRequest.isUserInRole`, which Flow's access control asks, is answered by the module that authenticates the user, as the Vaadin security module does with Micronaut Security.
 
 === Sessions
 
-Vaadin keeps its state in a session of https://micronaut-projects.github.io/micronaut-session/latest/guide/[Micronaut Session], which the integration brings in. The session is tracked with Micronaut Session's cookie, named `SESSION` by default. A Vaadin session holds the components of the user interface, so keep the sessions in memory and use sticky sessions when the application has several instances.
+Vaadin keeps its state in a session of https://micronaut-projects.github.io/micronaut-session/latest/guide/[Micronaut Session], which the integration brings in. The session is tracked with Micronaut Session's cookie, named `SESSION` by default. A Vaadin session holds the components of the user interface, so keep the sessions in memory and use sticky sessions when the application has several instances. When Micronaut Session deletes a session, or it expires, the Vaadin session in it is destroyed, with its UIs and its session-scoped beans.
+
+=== Responses
+
+Vaadin's response is buffered until Vaadin has written it. A body larger than 256 KiB, a download for example, is spooled to a temporary file, which only the user running the application may read, and deleted once it is sent.
 
 === Limitations
 

@@ -19,15 +19,20 @@ import com.vaadin.flow.server.Constants;
 import com.vaadin.flow.server.VaadinServlet;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Context;
+import io.micronaut.runtime.event.annotation.EventListener;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.body.AsyncRequestBody;
 import io.micronaut.http.body.CloseableByteBody;
+import io.micronaut.http.server.HttpServerConfiguration;
 import io.micronaut.session.Session;
 import io.micronaut.session.SessionStore;
+import io.micronaut.session.event.SessionDestroyedEvent;
+import io.micronaut.session.http.HttpSessionIdResolver;
 import io.micronaut.vaadin.VaadinConfigurationProperties;
 import io.micronaut.vaadin.startup.VaadinStartup;
 import jakarta.annotation.PreDestroy;
+import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletException;
 import org.jspecify.annotations.Nullable;
 
@@ -55,14 +60,25 @@ final class VaadinNettyRuntime {
     private final NettyVaadinServlet servlet;
     private final SessionStore<Session> sessionStore;
     private final String prefix;
+    private final String contextPath;
+    private final ServletConfig servletConfig;
+    private final List<HttpSessionIdResolver> sessionIdResolvers;
+    private final List<VaadinUserRoles> userRoles;
+    private volatile boolean servletInitialized;
 
     @SuppressWarnings("unchecked")
     VaadinNettyRuntime(ApplicationContext applicationContext,
                        VaadinConfigurationProperties configuration,
                        VaadinStartup startup,
-                       @SuppressWarnings("rawtypes") SessionStore sessionStore) throws ServletException {
+                       @SuppressWarnings("rawtypes") SessionStore sessionStore,
+                       HttpServerConfiguration serverConfiguration,
+                       List<HttpSessionIdResolver> sessionIdResolvers,
+                       List<VaadinUserRoles> userRoles) throws ServletException {
         this.sessionStore = sessionStore;
         this.prefix = prefixOf(configuration.getUrlMapping());
+        this.contextPath = contextPathOf(serverConfiguration.getContextPath());
+        this.sessionIdResolvers = List.copyOf(sessionIdResolvers);
+        this.userRoles = List.copyOf(userRoles);
 
         List<String> mappings = new ArrayList<>();
         mappings.add(configuration.getUrlMapping());
@@ -71,9 +87,21 @@ final class VaadinNettyRuntime {
             registration.setInitParameter(VaadinServlet.INTERNAL_VAADIN_SERVLET_VITE_DEV_MODE_FRONTEND_PATH, "");
         }
         this.servletContext = new NettyServletContext(VaadinNettyRuntime.class.getClassLoader(), registration);
+        servletContext.setContextPath(contextPath);
         startup.initialize(servletContext);
         this.servlet = new NettyVaadinServlet(applicationContext);
-        servlet.init(registration.toServletConfig(servletContext));
+        this.servletConfig = registration.toServletConfig(servletContext);
+        // as a servlet container does with the load-on-startup of the servlet: otherwise on the first request
+        if (configuration.isLoadOnStartup()) {
+            initServlet();
+        }
+    }
+
+    /**
+     * @return The servlet context of Vaadin
+     */
+    NettyServletContext servletContext() {
+        return servletContext;
     }
 
     /**
@@ -90,8 +118,8 @@ final class VaadinNettyRuntime {
      * @param body    Its body
      * @return The response
      */
-    HttpResponse<byte[]> service(HttpRequest<?> request, AsyncRequestBody body) {
-        String path = request.getPath();
+    HttpResponse<?> service(HttpRequest<?> request, AsyncRequestBody body) {
+        String path = relativePath(request);
         String servletPath;
         @Nullable String pathInfo;
         if (prefix.isEmpty()) {
@@ -106,9 +134,15 @@ final class VaadinNettyRuntime {
             pathInfo = path.substring(VAADIN_PATH.length());
         }
         try (CloseableByteBody byteBody = body.takeBody(); InputStream in = byteBody.toInputStream()) {
-            NettyHttpServletRequest servletRequest = new NettyHttpServletRequest(request, in, servletContext, sessionStore, servletPath, pathInfo);
+            NettyHttpServletRequest servletRequest = newRequest(request, in, servletPath, pathInfo);
             NettyHttpServletResponse servletResponse = new NettyHttpServletResponse();
-            servlet.service(servletRequest, servletResponse);
+            try {
+                initServlet();
+                servlet.service(servletRequest, servletResponse);
+            } catch (IOException | ServletException | RuntimeException e) {
+                servletResponse.discard();
+                throw e;
+            }
             return servletResponse.toHttpResponse();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -117,9 +151,71 @@ final class VaadinNettyRuntime {
         }
     }
 
+    /**
+     * @param request A request of Vaadin
+     * @return Its path below the context path of the server
+     */
+    String relativePath(HttpRequest<?> request) {
+        String path = request.getPath();
+        if (!contextPath.isEmpty() && (path.equals(contextPath) || path.startsWith(contextPath + PATH_SEPARATOR))) {
+            String relative = path.substring(contextPath.length());
+            return relative.isEmpty() ? PATH_SEPARATOR : relative;
+        }
+        return path;
+    }
+
+    private NettyHttpServletRequest newRequest(HttpRequest<?> request, InputStream in, String servletPath, @Nullable String pathInfo) {
+        NettyHttpServletRequest servletRequest = new NettyHttpServletRequest(request, in, servletContext, sessionStore, servletPath, pathInfo);
+        servletRequest.setSessionIdResolvers(sessionIdResolvers);
+        servletRequest.setUserRoles(userRoles);
+        return servletRequest;
+    }
+
+    /**
+     * Initializes the servlet once, at startup or on the first request.
+     */
+    private void initServlet() throws ServletException {
+        if (!servletInitialized) {
+            synchronized (this) {
+                if (!servletInitialized) {
+                    servlet.init(servletConfig);
+                    servletInitialized = true;
+                }
+            }
+        }
+    }
+
+    /**
+     * @return Whether the servlet was initialized
+     */
+    boolean isServletInitialized() {
+        return servletInitialized;
+    }
+
+    /**
+     * A session of Micronaut was deleted or expired: the attributes bound to it are unbound, Vaadin's session among
+     * them, which closes its UIs and destroys its session-scoped beans.
+     *
+     * @param event The event of the destroyed session
+     */
+    @EventListener
+    void onSessionDestroyed(SessionDestroyedEvent event) {
+        NettyHttpSession.destroyed(event.getSource(), sessionStore, servletContext);
+    }
+
     @PreDestroy
     void destroy() {
-        servlet.destroy();
+        if (servletInitialized) {
+            servlet.destroy();
+        }
+    }
+
+    private static String contextPathOf(@Nullable String contextPath) {
+        if (contextPath == null || contextPath.isEmpty() || PATH_SEPARATOR.equals(contextPath)) {
+            return "";
+        }
+        String path = contextPath.startsWith(PATH_SEPARATOR) ? contextPath : PATH_SEPARATOR + contextPath;
+        return path.endsWith(PATH_SEPARATOR) ? path.substring(0, path.length() - 1) : path;
     }
 
     private static String prefixOf(String mapping) {
