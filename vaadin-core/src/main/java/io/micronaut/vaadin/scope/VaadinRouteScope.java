@@ -34,6 +34,8 @@ import io.micronaut.vaadin.annotation.RouteScopeOwner;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.HashSet;
@@ -153,7 +155,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         if (stores == null) {
             RouteStores created = new RouteStores();
             session.setAttribute(RouteStores.class, created);
-            session.addSessionDestroyListener(e -> created.byKey().values().forEach(handle::destroy));
+            session.addSessionDestroyListener(e -> created.byKey().values().forEach(store -> destroyRoutes(handle, store)));
             stores = created;
         }
         return stores;
@@ -180,8 +182,13 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         store.ui = null;
         if (key.equals(uiKey(ui))) {
             stores.byKey().remove(key);
-            handle.destroy(store);
+            destroyRoutes(handle, store);
         }
+    }
+
+    private static void destroyRoutes(ScopeHandle handle, RouteBeanStore store) {
+        store.closeLeaving();
+        handle.destroy(store);
     }
 
     private static String key(UI ui) {
@@ -222,7 +229,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
             currentLayouts = List.copyOf(event.getLayouts());
             Set<Class<?>> active = new HashSet<>(currentLayouts);
             active.add(currentTarget);
-            store.retain(active);
+            store.enter(active);
         }
 
         void afterNavigation(AfterNavigationEvent event, RouteBeanStore store) {
@@ -230,7 +237,14 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
             for (HasElement element : event.getActiveChain()) {
                 active.add(element.getClass());
             }
-            store.retain(active);
+            store.navigated(active);
+        }
+
+        @Serial
+        private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+            in.defaultReadObject();
+            // the next navigation sets the chain again
+            currentLayouts = List.of();
         }
     }
 
@@ -260,10 +274,46 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         @Serial
         private static final long serialVersionUID = 1L;
 
-        private final transient Map<BeanIdentifier, Class<?>> owners = new ConcurrentHashMap<>();
+        private transient Map<BeanIdentifier, Class<?>> owners = new ConcurrentHashMap<>();
+        // the beans whose owners left the chain of a navigation that has not completed: a reroute back to their owner
+        // keeps them, and they are destroyed once the navigation completes otherwise
+        private transient Map<BeanIdentifier, OwnedBean> leaving = new ConcurrentHashMap<>();
         private transient @Nullable UI ui;
 
-        private void retain(Set<Class<?>> active) {
+        /**
+         * A navigation enters a chain: the beans of the owners outside it are set aside, so that the chain does not
+         * see them, until the navigation completes.
+         *
+         * @param active The classes of the chain entered
+         */
+        void enter(Set<Class<?>> active) {
+            // a reroute back to their owner
+            leaving.entrySet().removeIf(entry -> {
+                OwnedBean owned = entry.getValue();
+                if (active.contains(owned.owner()) && beans().putIfAbsent(entry.getKey(), owned.bean()) == null) {
+                    owners.put(entry.getKey(), owned.owner());
+                    return true;
+                }
+                return false;
+            });
+            owners.entrySet().removeIf(entry -> {
+                if (active.contains(entry.getValue())) {
+                    return false;
+                }
+                CreatedBean<?> bean = beans().remove(entry.getKey());
+                if (bean != null) {
+                    leaving.put(entry.getKey(), new OwnedBean(entry.getValue(), bean));
+                }
+                return true;
+            });
+        }
+
+        /**
+         * A navigation completed: the beans of the owners outside its chain are destroyed.
+         *
+         * @param active The classes of the navigation chain
+         */
+        void navigated(Set<Class<?>> active) {
             owners.entrySet().removeIf(entry -> {
                 if (active.contains(entry.getValue())) {
                     return false;
@@ -274,6 +324,36 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
                 }
                 return true;
             });
+            closeLeaving();
+        }
+
+        /**
+         * Destroys the beans set aside by a navigation.
+         */
+        void closeLeaving() {
+            for (BeanIdentifier id : List.copyOf(leaving.keySet())) {
+                OwnedBean owned = leaving.remove(id);
+                if (owned != null) {
+                    owned.bean().close();
+                }
+            }
+        }
+
+        @Serial
+        private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+            in.defaultReadObject();
+            // like the beans, the bookkeeping of the routes is not carried over a serialization of the session
+            owners = new ConcurrentHashMap<>();
+            leaving = new ConcurrentHashMap<>();
+        }
+
+        /**
+         * A bean and its owner.
+         *
+         * @param owner The owner
+         * @param bean  The bean
+         */
+        private record OwnedBean(Class<?> owner, CreatedBean<?> bean) {
         }
     }
 }
