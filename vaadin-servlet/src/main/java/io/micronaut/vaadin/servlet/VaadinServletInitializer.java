@@ -108,6 +108,7 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
         registration.setInitParameter(ApplicationConfig.JSR356_MAPPING_PATH, pushPath);
 
         // the filters of the Vaadin servlet, for its own requests and for those forwarded to it
+        int filterIndex = 0;
         for (VaadinServletFilter filter : applicationContext.getBeansOfType(VaadinServletFilter.class)) {
             HttpFilter servletFilter = new HttpFilter() {
                 @Override
@@ -115,7 +116,12 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
                     filter.doFilter(request, response, chain);
                 }
             };
-            FilterRegistration.Dynamic filterRegistration = servletContext.addFilter(SERVLET_NAME + ":" + filter.getClass().getName(), servletFilter);
+            // by position as well as by class: several beans may share an implementation
+            String filterName = SERVLET_NAME + ":" + filterIndex++ + ":" + filter.getClass().getName();
+            FilterRegistration.Dynamic filterRegistration = servletContext.addFilter(filterName, servletFilter);
+            if (filterRegistration == null) {
+                throw new ServletException("Cannot register the filter " + filterName + " of the Vaadin servlet: another filter has the name");
+            }
             filterRegistration.setAsyncSupported(true);
             filterRegistration.addMappingForServletNames(EnumSet.of(DispatcherType.REQUEST, DispatcherType.FORWARD, DispatcherType.ASYNC), true, SERVLET_NAME);
         }
