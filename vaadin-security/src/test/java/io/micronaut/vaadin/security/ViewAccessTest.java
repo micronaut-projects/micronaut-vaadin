@@ -41,6 +41,7 @@ class ViewAccessTest {
         assertFalse(page.contains("Admin area"), page);
         // Vaadin navigates to the login view, a view of the application, in place of the denied one
         assertTrue(page.contains("Please log in"), page);
+        assertFalse(page.contains("Staff sign in"), page);
     }
 
     @Test
