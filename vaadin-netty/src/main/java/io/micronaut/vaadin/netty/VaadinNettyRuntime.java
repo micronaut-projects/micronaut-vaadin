@@ -19,11 +19,13 @@ import com.vaadin.flow.server.Constants;
 import com.vaadin.flow.server.VaadinServlet;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Context;
+import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.body.AsyncRequestBody;
 import io.micronaut.http.body.CloseableByteBody;
+import io.micronaut.http.form.FormPart;
 import io.micronaut.scheduling.TaskExecutors;
 import io.micronaut.scheduling.TaskScheduler;
 import io.micronaut.session.Session;
@@ -55,11 +57,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -141,9 +145,10 @@ final class VaadinNettyRuntime {
      */
     CompletionStage<HttpResponse<byte[]>> service(HttpRequest<?> request, AsyncRequestBody body) {
         if (isMultipart(request)) {
-            // uploads: the parts are read into temporary files, which Vaadin reads through getParts()
-            List<NettyPart> parts = readParts(body);
-            return service(request, InputStream.nullInputStream(), parts, () -> deleteParts(parts));
+            // uploads: the parts are written to temporary files, which Vaadin reads through getParts(), without holding a
+            // thread of the blocking executor, which writes the files; Vaadin then handles the request on that executor
+            return readParts(body).thenComposeAsync(
+                parts -> service(request, InputStream.nullInputStream(), parts, () -> deleteParts(parts)), executor);
         }
         // the body stays open while the request is asynchronous: the servlet may still read it
         CloseableByteBody byteBody = body.takeBody();
@@ -190,7 +195,7 @@ final class VaadinNettyRuntime {
 
     private static boolean isMultipart(HttpRequest<?> request) {
         return request.getContentType()
-            .map(type -> "multipart".equalsIgnoreCase(type.getType()))
+            .map(type -> MediaType.MULTIPART_FORM_DATA_TYPE.getName().equalsIgnoreCase(type.getName()))
             .orElse(false);
     }
 
@@ -226,10 +231,17 @@ final class VaadinNettyRuntime {
         return Files.createTempDirectory(Path.of(System.getProperty("java.io.tmpdir")), UPLOAD_PREFIX);
     }
 
-    private List<NettyPart> readParts(AsyncRequestBody body) {
+    /**
+     * Writes the parts of a form to temporary files.
+     *
+     * @param body The body of the form
+     * @return The parts, once all of them are written; their files are deleted if one of them cannot be read
+     */
+    private CompletionStage<List<NettyPart>> readParts(AsyncRequestBody body) {
         List<NettyPart> parts = new ArrayList<>();
+        CompletionStage<Void> read;
         try {
-            body.parts().forEach(part -> {
+            read = body.parts().forEach(part -> {
                 Path file;
                 try {
                     // a new file, which the part creates
@@ -238,14 +250,29 @@ final class VaadinNettyRuntime {
                     throw new UncheckedIOException(e);
                 }
                 String contentType = part.contentType().map(MediaType::toString).orElse(null);
-                parts.add(new NettyPart(part.name(), part.fileName(), contentType, file));
+                parts.add(new NettyPart(part.name(), part.fileName(), contentType, file, headersOf(part)));
                 return part.transferTo(file);
-            }).toCompletableFuture().join();
+            });
         } catch (RuntimeException e) {
             deleteParts(parts);
-            throw e;
+            return CompletableFuture.failedFuture(e);
         }
-        return parts;
+        return read.handle((done, failure) -> {
+            if (failure != null) {
+                deleteParts(parts);
+                throw failure instanceof CompletionException completion ? completion : new CompletionException(failure);
+            }
+            return parts;
+        });
+    }
+
+    private static Map<String, List<String>> headersOf(FormPart part) {
+        Map<String, List<String>> headers = new LinkedHashMap<>();
+        HttpHeaders partHeaders = part.headers();
+        for (String name : partHeaders.names()) {
+            headers.put(name, partHeaders.getAll(name));
+        }
+        return headers;
     }
 
     private static void deleteParts(List<NettyPart> parts) {
