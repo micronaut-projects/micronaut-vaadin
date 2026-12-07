@@ -44,6 +44,23 @@ final class VaadinTypeNames {
         "com.vaadin.flow.component.WebComponentExporterFactory"
     );
 
+    /**
+     * Annotations that Vaadin only accepts on the application shell, or on a web component exporter. A class carrying
+     * one becomes a bean, so that it is in the index of Vaadin types and Vaadin's validation reports a misplaced one.
+     */
+    static final List<String> SHELL_ANNOTATIONS = List.of(
+        "com.vaadin.flow.component.page.Viewport",
+        "com.vaadin.flow.component.page.BodySize",
+        "com.vaadin.flow.component.page.Inline",
+        "com.vaadin.flow.component.page.Inline$Container",
+        "com.vaadin.flow.component.page.Meta",
+        "com.vaadin.flow.component.page.Meta$Container",
+        "com.vaadin.flow.component.page.Push",
+        "com.vaadin.flow.server.PWA",
+        "com.vaadin.flow.theme.Theme",
+        "com.vaadin.flow.theme.NoTheme"
+    );
+
     private VaadinTypeNames() {
     }
 }
