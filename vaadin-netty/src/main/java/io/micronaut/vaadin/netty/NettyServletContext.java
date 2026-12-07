@@ -59,6 +59,7 @@ final class NettyServletContext implements ServletContext {
 
     private final ClassLoader classLoader;
     private final NettyServletRegistration registration;
+    private String contextPath = "";
     private final Map<String, Object> attributes = new ConcurrentHashMap<>();
     private final Map<String, String> initParameters = new ConcurrentHashMap<>();
     private final List<ServletContextListener> contextListeners = new CopyOnWriteArrayList<>();
@@ -85,7 +86,14 @@ final class NettyServletContext implements ServletContext {
 
     @Override
     public String getContextPath() {
-        return "";
+        return contextPath;
+    }
+
+    /**
+     * @param contextPath The context path of the server, empty for the root
+     */
+    void setContextPath(String contextPath) {
+        this.contextPath = contextPath;
     }
 
     @Override
