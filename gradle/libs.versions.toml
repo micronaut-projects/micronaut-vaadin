@@ -87,3 +87,4 @@ jakarta-websocket-client-api = { module = "jakarta.websocket:jakarta.websocket-c
 [bundles]
 
 [plugins]
+vaadin = { id = "com.vaadin", version.ref = "vaadin" }
