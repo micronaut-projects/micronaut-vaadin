@@ -55,7 +55,7 @@ public class MockMicronautServlet extends MicronautVaadinServlet {
 
     @Override
     protected DeploymentConfiguration createDeploymentConfiguration() throws ServletException {
-        MockVaadinHelper.INSTANCE.mockFlowBuildInfo(this);
+        MockVaadinHelper.mockFlowBuildInfo(this);
         return super.createDeploymentConfiguration();
     }
 
