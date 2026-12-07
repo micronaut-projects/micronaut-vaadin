@@ -8,14 +8,18 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -49,7 +53,7 @@ class NettyHttpServletResponseTest {
         assertFalse(response.containsHeader("X-One"));
         assertNull(response.getHeader("X-Missing"));
 
-        MutableHttpResponse<byte[]> micronaut = response.toHttpResponse();
+        MutableHttpResponse<?> micronaut = response.toHttpResponse();
         assertEquals(201, micronaut.code());
         assertEquals(List.of("a", "b"), micronaut.getHeaders().getAll("X-Many"));
     }
@@ -76,6 +80,55 @@ class NettyHttpServletResponseTest {
     }
 
     @Test
+    void aQuotedCharsetAndTheOtherParametersOfTheContentType() throws IOException {
+        NettyHttpServletResponse response = new NettyHttpServletResponse();
+        response.setContentType("text/plain; charset=\"UTF-8\"");
+        assertEquals("UTF-8", response.getCharacterEncoding());
+        assertEquals("text/plain;charset=UTF-8", response.getContentType());
+        response.getWriter().print("é");
+        assertArrayEquals("é".getBytes(StandardCharsets.UTF_8), (byte[]) response.toHttpResponse().body());
+
+        NettyHttpServletResponse other = new NettyHttpServletResponse();
+        other.setContentType("text/html; charset=UTF-16; format=\"a;b\"");
+        assertEquals("UTF-16", other.getCharacterEncoding());
+        assertEquals("text/html;format=\"a;b\";charset=UTF-16", other.getContentType());
+    }
+
+    @Test
+    void aLargeBodyIsSpooledToAFileThatIsDeletedOnceItIsSent() throws IOException {
+        NettyHttpServletResponse response = new NettyHttpServletResponse();
+        byte[] chunk = new byte[64 * 1024];
+        Arrays.fill(chunk, (byte) 'x');
+        ServletOutputStream out = response.getOutputStream();
+        int chunks = SpooledBody.DEFAULT_THRESHOLD / chunk.length + 2;
+        for (int i = 0; i < chunks; i++) {
+            out.write(chunk);
+        }
+
+        MutableHttpResponse<?> micronaut = response.toHttpResponse();
+        assertEquals(String.valueOf((long) chunks * chunk.length), micronaut.getHeaders().get(HttpHeaders.CONTENT_LENGTH));
+        try (InputStream in = assertInstanceOf(InputStream.class, micronaut.body())) {
+            assertEquals((long) chunks * chunk.length, in.transferTo(OutputStream.nullOutputStream()));
+        }
+    }
+
+    @Test
+    void aSpooledBodyIsDeletedWhenItIsResetOrDiscarded() throws IOException {
+        SpooledBody body = new SpooledBody(4);
+        body.write("hello".getBytes(StandardCharsets.US_ASCII));
+        assertTrue(body.isSpooled());
+        body.reset();
+        assertFalse(body.isSpooled());
+        assertEquals(0, body.size());
+        body.write("hi".getBytes(StandardCharsets.US_ASCII));
+        assertArrayEquals("hi".getBytes(StandardCharsets.US_ASCII), body.toByteArray());
+        body.write("there".getBytes(StandardCharsets.US_ASCII));
+        assertTrue(body.isSpooled());
+        body.discard();
+        assertFalse(body.isSpooled());
+    }
+
+    @Test
     void theWriterBecomesTheBody() {
         NettyHttpServletResponse response = new NettyHttpServletResponse();
         response.setCharacterEncoding("UTF-8");
@@ -84,7 +137,7 @@ class NettyHttpServletResponseTest {
         assertEquals(response.getWriter(), writer);
         assertThrows(IllegalStateException.class, response::getOutputStream);
 
-        assertArrayEquals("héllo".getBytes(StandardCharsets.UTF_8), response.toHttpResponse().body());
+        assertArrayEquals("héllo".getBytes(StandardCharsets.UTF_8), (byte[]) response.toHttpResponse().body());
     }
 
     @Test
@@ -100,7 +153,7 @@ class NettyHttpServletResponseTest {
 
         response.setContentLength(3);
         response.setContentLengthLong(3);
-        assertArrayEquals("acd".getBytes(StandardCharsets.US_ASCII), response.toHttpResponse().body());
+        assertArrayEquals("acd".getBytes(StandardCharsets.US_ASCII), (byte[]) response.toHttpResponse().body());
     }
 
     @Test
