@@ -17,6 +17,7 @@ package io.micronaut.vaadin;
 
 import com.vaadin.flow.di.Instantiator;
 import com.vaadin.flow.function.DeploymentConfiguration;
+import com.vaadin.flow.server.HandlerHelper;
 import com.vaadin.flow.server.ServiceException;
 import com.vaadin.flow.server.UIInitListener;
 import com.vaadin.flow.server.VaadinServlet;
@@ -106,7 +107,7 @@ public class MicronautVaadinServletService extends VaadinServletService {
     @Override
     public @Nullable URL getStaticResource(String path) {
         URL resource = super.getStaticResource(path);
-        if (resource == null && path.startsWith("/") && !path.contains("..")) {
+        if (resource == null && path.startsWith("/") && !HandlerHelper.isPathUnsafe(path)) {
             resource = getClassLoader().getResource(WEB_RESOURCES + path);
         }
         return resource;
