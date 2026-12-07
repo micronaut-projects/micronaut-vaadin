@@ -76,7 +76,7 @@ final class VaadinAuthenticationFilter implements VaadinServletFilter {
         if (sessionResolver != null) {
             try {
                 sessionResolver.attachSession(micronautRequest, response);
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalArgumentException _) {
                 // a malformed session ID: Micronaut Session's filter answers with 400 too
                 response.sendError(HttpServletResponse.SC_BAD_REQUEST);
                 return;
