@@ -15,25 +15,10 @@ The views, components and testers are those of the `com.vaadin:browserless-test`
 
 Browserless tests run the views on the server. To test the application in a real browser, start it with `@MicronautTest` and drive it with a browser automation library such as https://playwright.dev/java/[Playwright]:
 
-[source,java]
-----
-@MicronautTest
-class GreetingViewBrowserTest {
+snippet::io.micronaut.vaadin.docs.e2e.CounterViewBrowserTest[tags="test", indent=0, title="Testing a view in a browser", project="test-suite-e2e", languages="java"]
 
-    @Inject
-    EmbeddedServer server;
-
-    @Test
-    void greets() {
-        try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
-            Page page = browser.newPage();
-            page.navigate(server.getURI().resolve("/greeting").toString());
-            page.getByLabel("Name").fill("Micronaut");
-            page.getByText("Greet").click();
-            assertThat(page.getByText("Hello Micronaut")).isVisible();
-        }
-    }
-}
-----
+<1> `@MicronautTest` starts the application on a random port.
+<2> The browser opens the view at the root of the application.
+<3> A click on the button runs on the server, and the browser shows the result.
 
 In development mode with only Vaadin's own components, the application serves Vaadin's pre-built development bundle, so these tests need no Node.js either.

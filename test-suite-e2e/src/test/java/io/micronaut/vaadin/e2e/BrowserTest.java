@@ -37,8 +37,16 @@ class BrowserTest {
 
     @AfterAll
     void stopBrowser() {
-        browser.close();
-        playwright.close();
+        // the setup may have failed part way, and the driver of Playwright is closed whatever happens to the browser
+        try {
+            if (browser != null) {
+                browser.close();
+            }
+        } finally {
+            if (playwright != null) {
+                playwright.close();
+            }
+        }
     }
 
     @BeforeEach
