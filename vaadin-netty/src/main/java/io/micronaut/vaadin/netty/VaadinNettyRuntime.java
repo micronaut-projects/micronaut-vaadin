@@ -43,15 +43,19 @@ import jakarta.annotation.PreDestroy;
 import jakarta.inject.Named;
 import jakarta.servlet.ServletException;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
 /**
@@ -65,8 +69,9 @@ import java.util.concurrent.Executor;
 final class VaadinNettyRuntime {
 
     static final String SERVLET_NAME = "vaadinServlet";
-    private static final String WEBSOCKET_ATTRIBUTE = AtmosphereWebSocket.class.getName();
+    private static final Logger LOG = LoggerFactory.getLogger(VaadinNettyRuntime.class);
     private static final String PATH_SEPARATOR = "/";
+    private static final String PUSH = "push";
     private static final String VAADIN_PATH = PATH_SEPARATOR + Constants.VAADIN_MAPPING.substring(0, Constants.VAADIN_MAPPING.length() - 1);
 
     private final NettyServletContext servletContext;
@@ -76,6 +81,9 @@ final class VaadinNettyRuntime {
     private final Executor executor;
     private final String prefix;
     private final AtmosphereFramework atmosphere;
+    // the WebSockets of Vaadin's push, by connection: the attributes of a WebSocket session are those of the HTTP
+    // session when the handshake has one, which the tabs of a browser share
+    private final Map<String, AtmosphereWebSocket> webSockets = new ConcurrentHashMap<>();
 
     @SuppressWarnings("unchecked")
     VaadinNettyRuntime(ApplicationContext applicationContext,
@@ -126,21 +134,40 @@ final class VaadinNettyRuntime {
         String path = request.getPath();
         String servletPath = servletPath(path);
         @Nullable String pathInfo = pathInfo(path);
-        try (CloseableByteBody byteBody = body.takeBody(); InputStream in = byteBody.toInputStream()) {
+        // the body stays open while the request is asynchronous: the servlet may still read it
+        CloseableByteBody byteBody = body.takeBody();
+        InputStream in = byteBody.toInputStream();
+        try {
             NettyHttpServletRequest servletRequest = new NettyHttpServletRequest(request, in, servletContext, sessionStore, servletPath, pathInfo);
             NettyHttpServletResponse servletResponse = new NettyHttpServletResponse();
             servletRequest.setAsyncContextFactory(() -> new NettyAsyncContext(servletRequest, servletResponse, scheduler, executor));
             servlet.service(servletRequest, servletResponse);
             NettyAsyncContext asyncContext = servletRequest.asyncContext();
             if (asyncContext == null) {
+                release(in, byteBody);
                 return CompletableFuture.<HttpResponse<byte[]>>completedFuture(servletResponse.toHttpResponse());
             }
-            return asyncContext.whenComplete().<HttpResponse<byte[]>>thenApply(done -> servletResponse.toHttpResponse());
+            return asyncContext.whenComplete()
+                .whenComplete((done, failure) -> release(in, byteBody))
+                .<HttpResponse<byte[]>>thenApply(done -> servletResponse.toHttpResponse());
         } catch (IOException e) {
+            release(in, byteBody);
             throw new UncheckedIOException(e);
         } catch (ServletException e) {
+            release(in, byteBody);
             throw new IllegalStateException("Vaadin failed to serve " + path, e);
+        } catch (RuntimeException | Error e) {
+            release(in, byteBody);
+            throw e;
         }
+    }
+
+    /**
+     * @param path The path of a WebSocket upgrade
+     * @return Whether it is the path of Vaadin's push: {@code /VAADIN/push} below the prefix of the mapping
+     */
+    boolean isPushPath(String path) {
+        return path.equals(prefix + VAADIN_PATH + PATH_SEPARATOR + PUSH);
     }
 
     /**
@@ -151,7 +178,7 @@ final class VaadinNettyRuntime {
      */
     void openPush(WebSocketSession session, HttpRequest<?> request) {
         AtmosphereWebSocket webSocket = new AtmosphereWebSocket(atmosphere.getAtmosphereConfig(), session, executor);
-        session.put(WEBSOCKET_ATTRIBUTE, webSocket);
+        webSockets.put(session.getId(), webSocket);
         String path = request.getPath();
         NettyHttpServletRequest servletRequest = new NettyHttpServletRequest(request, InputStream.nullInputStream(), servletContext, sessionStore,
             servletPath(path), pathInfo(path));
@@ -173,8 +200,10 @@ final class VaadinNettyRuntime {
      * @param message The message
      */
     void pushMessage(WebSocketSession session, String message) {
-        session.get(WEBSOCKET_ATTRIBUTE, AtmosphereWebSocket.class)
-            .ifPresent(webSocket -> webSocket.runInOrder(() -> processor().invokeWebSocketProtocol(webSocket, message)));
+        AtmosphereWebSocket webSocket = webSockets.get(session.getId());
+        if (webSocket != null) {
+            webSocket.runInOrder(() -> processor().invokeWebSocketProtocol(webSocket, message));
+        }
     }
 
     /**
@@ -184,8 +213,20 @@ final class VaadinNettyRuntime {
      * @param code    The close code
      */
     void closePush(WebSocketSession session, int code) {
-        session.get(WEBSOCKET_ATTRIBUTE, AtmosphereWebSocket.class)
-            .ifPresent(webSocket -> webSocket.runInOrder(() -> processor().close(webSocket, code)));
+        AtmosphereWebSocket webSocket = webSockets.remove(session.getId());
+        if (webSocket != null) {
+            webSocket.runInOrder(() -> processor().close(webSocket, code));
+        }
+    }
+
+    private static void release(InputStream in, CloseableByteBody byteBody) {
+        try {
+            in.close();
+        } catch (IOException e) {
+            LOG.debug("Failed to close the body of a request", e);
+        } finally {
+            byteBody.close();
+        }
     }
 
     private String servletPath(String path) {
