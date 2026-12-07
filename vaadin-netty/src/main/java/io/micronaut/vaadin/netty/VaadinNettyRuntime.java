@@ -136,13 +136,7 @@ final class VaadinNettyRuntime {
         try (CloseableByteBody byteBody = body.takeBody(); InputStream in = byteBody.toInputStream()) {
             NettyHttpServletRequest servletRequest = newRequest(request, in, servletPath, pathInfo);
             NettyHttpServletResponse servletResponse = new NettyHttpServletResponse();
-            try {
-                initServlet();
-                servlet.service(servletRequest, servletResponse);
-            } catch (IOException | ServletException | RuntimeException e) {
-                servletResponse.discard();
-                throw e;
-            }
+            serve(servletRequest, servletResponse);
             return servletResponse.toHttpResponse();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -169,6 +163,20 @@ final class VaadinNettyRuntime {
         servletRequest.setSessionIdResolvers(sessionIdResolvers);
         servletRequest.setUserRoles(userRoles);
         return servletRequest;
+    }
+
+    /**
+     * Serves a request with the servlet, initialized on the first request if needed. A body the response spooled to a
+     * file is deleted if the servlet fails.
+     */
+    private void serve(NettyHttpServletRequest servletRequest, NettyHttpServletResponse servletResponse) throws IOException, ServletException {
+        try {
+            initServlet();
+            servlet.service(servletRequest, servletResponse);
+        } catch (IOException | ServletException | RuntimeException e) {
+            servletResponse.discard();
+            throw e;
+        }
     }
 
     /**
