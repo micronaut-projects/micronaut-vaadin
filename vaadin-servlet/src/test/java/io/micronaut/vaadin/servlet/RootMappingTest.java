@@ -14,6 +14,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,6 +26,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Property(name = "vaadin.production-mode", value = "true")
 @Property(name = "vaadin.eager-server-load", value = "true")
 @Property(name = "vaadin.exclude-urls", value = "/excluded/**")
+@Property(name = "micronaut.router.static-resources.default.paths", value = "classpath:public")
+@Property(name = "micronaut.router.static-resources.default.mapping", value = "/**")
+@Property(name = "micronaut.server.cors.enabled", value = "true")
+@Property(name = "micronaut.server.cors.configurations.api.allowed-origins", value = "https://example.com")
 class RootMappingTest {
 
     @Inject
@@ -67,8 +72,43 @@ class RootMappingTest {
 
     @Test
     void excludedPathsStayWithMicronaut() {
+        // a view of Vaadin is at the excluded path, so the request would render it if it reached Vaadin
         BlockingHttpClient blocking = client.toBlocking();
         HttpClientResponseException e = assertThrows(HttpClientResponseException.class, () -> blocking.retrieve("/excluded/page"));
         assertEquals(HttpStatus.NOT_FOUND, e.getStatus());
+        String body = e.getResponse().getBody(String.class).orElse("");
+        assertFalse(body.contains("Excluded view"), body);
+    }
+
+    @Test
+    void staticResourcesStayWithMicronaut() {
+        assertEquals("Hello from a static file", client.toBlocking().retrieve("/static.txt").trim());
+    }
+
+    @Test
+    void theRootGoesToVaadinRatherThanAStaticIndex() {
+        String body = client.toBlocking().retrieve("/");
+        assertTrue(body.contains("Hello from Vaadin"), body);
+        assertFalse(body.contains("Static index"), body);
+    }
+
+    @Test
+    void corsPreflightsOfControllersAreAnsweredByMicronaut() throws Exception {
+        java.net.http.HttpResponse<String> response = java.net.http.HttpClient.newHttpClient().send(
+            java.net.http.HttpRequest.newBuilder(server.getURI().resolve("/api/hello"))
+                .method("OPTIONS", java.net.http.HttpRequest.BodyPublishers.noBody())
+                .header("Origin", "https://example.com")
+                .header("Access-Control-Request-Method", "GET")
+                .build(),
+            java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode(), response::body);
+        assertEquals("https://example.com", response.headers().firstValue("Access-Control-Allow-Origin").orElse(null),
+            () -> response.headers().map().toString());
+    }
+
+    @Test
+    void vaadinGetsTheDecodedPathOfTheRequest() {
+        assertEquals("Hello from an encoded name",
+            client.toBlocking().retrieve("/VAADIN/build/encoded%20name.txt").trim());
     }
 }

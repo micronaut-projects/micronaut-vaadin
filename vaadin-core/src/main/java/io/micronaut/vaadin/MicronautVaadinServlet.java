@@ -143,9 +143,14 @@ public class MicronautVaadinServlet extends VaadinServlet {
             return "";
         }
 
+        /**
+         * @return The decoded path of the request within the application, without path parameters, as the
+         * container maps it to a servlet
+         */
         @Override
         public String getPathInfo() {
-            String path = getRequestURI().substring(getContextPath().length());
+            String pathInfo = super.getPathInfo();
+            String path = pathInfo == null ? super.getServletPath() : super.getServletPath() + pathInfo;
             return path.isEmpty() ? "/" : path;
         }
     }

@@ -92,12 +92,12 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
         registration.setMultipartConfig(new MultipartConfigElement((String) null));
         String pushPath;
         if (rootMapping) {
-            registration.addMapping(ROOT_MAPPING_SERVLET_PATH);
+            addMapping(registration, ROOT_MAPPING_SERVLET_PATH);
             registration.setInitParameter(VaadinServlet.INTERNAL_VAADIN_SERVLET_VITE_DEV_MODE_FRONTEND_PATH, "");
             pushPath = PATH_SEPARATOR + Constants.PUSH_MAPPING;
         } else {
             // the frontend resources live under /VAADIN whatever the mapping of the views
-            registration.addMapping(mapping, PATH_SEPARATOR + Constants.VAADIN_MAPPING + "*");
+            addMapping(registration, mapping, PATH_SEPARATOR + Constants.VAADIN_MAPPING + "*");
             pushPath = mapping.substring(0, mapping.length() - 2) + PATH_SEPARATOR + Constants.PUSH_MAPPING;
         }
         registration.setInitParameter(ApplicationConfig.JSR356_MAPPING_PATH, pushPath);
@@ -112,6 +112,19 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
             FilterRegistration.Dynamic filterRegistration = servletContext.addFilter(VaadinRootFilter.NAME, filter);
             filterRegistration.setAsyncSupported(true);
             filterRegistration.addMappingForUrlPatterns(EnumSet.of(DispatcherType.REQUEST), true, "/*");
+        }
+    }
+
+    /**
+     * Maps the Vaadin servlet. The container installs none of the patterns when another servlet owns one of them,
+     * so that the startup fails rather than leave Vaadin unreachable.
+     */
+    static void addMapping(ServletRegistration registration, String... patterns) throws ServletException {
+        Set<String> conflicts = registration.addMapping(patterns);
+        if (!conflicts.isEmpty()) {
+            throw new ServletException("Cannot map the Vaadin servlet to " + String.join(", ", patterns)
+                + ": another servlet is mapped to " + String.join(", ", conflicts)
+                + ". Change vaadin.url-mapping, or the mapping of the other servlet");
         }
     }
 
