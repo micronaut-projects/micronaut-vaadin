@@ -10,7 +10,7 @@ The Vaadin servlet is registered with the container, and Vaadin starts with the 
 
 By default, `vaadin.url-mapping` is `/*` and Vaadin serves the root of the application, next to your controllers. A request goes to Micronaut when one of its routes or static resources matches it, or when its path matches one of the `vaadin.exclude-urls` patterns. Every other request goes to Vaadin. A CORS preflight goes to Micronaut when a route matches the method it asks for, so that the CORS configuration of Micronaut answers it.
 
-The root of the application, `/`, always goes to Vaadin, even when a static resource such as an `index.html` would match it. Under `micronaut.server.context-path`, the paths of `vaadin.exclude-urls` are relative to the context path.
+The root of the application, `/`, goes to Vaadin even when a static resource such as an `index.html` would match it. A route of Micronaut that matches `/`, such as a controller mapped to `GET /`, and an exclusion that matches `/` still win. Under `micronaut.server.context-path`, the paths of `vaadin.exclude-urls` are relative to the context path.
 
 [configuration]
 ----
