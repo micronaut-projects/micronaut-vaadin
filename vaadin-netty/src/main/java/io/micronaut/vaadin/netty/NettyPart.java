@@ -16,18 +16,23 @@
 package io.micronaut.vaadin.netty;
 
 import io.micronaut.http.HttpHeaders;
+import io.micronaut.http.MediaType;
 import jakarta.servlet.http.Part;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
 
 /**
  * A part of a multipart request, such as an uploaded file, read into a temporary file before Vaadin
@@ -42,12 +47,30 @@ final class NettyPart implements Part {
     private final @Nullable String fileName;
     private final @Nullable String contentType;
     private final Path file;
+    private final Map<String, List<String>> headers;
+    private final List<String> headerNames;
 
     NettyPart(String name, @Nullable String fileName, @Nullable String contentType, Path file) {
+        this(name, fileName, contentType, file, defaultHeaders(name, fileName, contentType));
+    }
+
+    /**
+     * @param name        The name of the part
+     * @param fileName    The name of the submitted file, if the part is a file
+     * @param contentType The content type of the part
+     * @param file        The file that holds the content of the part
+     * @param headers     The headers of the part, by name, in the order they were sent
+     */
+    NettyPart(String name, @Nullable String fileName, @Nullable String contentType, Path file, Map<String, List<String>> headers) {
         this.name = name;
         this.fileName = fileName;
         this.contentType = contentType;
         this.file = file;
+        Map<String, List<String>> copy = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        headers.forEach((header, values) -> copy.computeIfAbsent(header, _ -> new ArrayList<>()).addAll(values));
+        copy.replaceAll((header, values) -> List.copyOf(values));
+        this.headers = copy;
+        this.headerNames = List.copyOf(headers.keySet());
     }
 
     @Override
@@ -58,6 +81,13 @@ final class NettyPart implements Part {
     @Override
     public @Nullable String getContentType() {
         return contentType;
+    }
+
+    /**
+     * @return The charset of the content type of the part, if it names one
+     */
+    Optional<Charset> charset() {
+        return contentType == null ? Optional.empty() : MediaType.of(contentType).getCharset();
     }
 
     @Override
@@ -79,9 +109,20 @@ final class NettyPart implements Part {
         }
     }
 
+    /**
+     * Copies the content of the part to a file. A relative name is resolved against the directory of the uploaded
+     * parts, the location of the multipart configuration of a servlet container.
+     *
+     * @param fileName The name of the file
+     * @throws IOException If the file cannot be written
+     */
     @Override
     public void write(String fileName) throws IOException {
-        Files.copy(file, Paths.get(fileName), StandardCopyOption.REPLACE_EXISTING);
+        Path destination = Path.of(fileName);
+        if (!destination.isAbsolute()) {
+            destination = file.resolveSibling(destination);
+        }
+        Files.copy(file, destination, StandardCopyOption.REPLACE_EXISTING);
     }
 
     @Override
@@ -91,33 +132,27 @@ final class NettyPart implements Part {
 
     @Override
     public @Nullable String getHeader(String name) {
-        if (HttpHeaders.CONTENT_TYPE.equalsIgnoreCase(name)) {
-            return contentType;
-        }
-        if (HttpHeaders.CONTENT_DISPOSITION.equalsIgnoreCase(name)) {
-            return contentDisposition();
-        }
-        return null;
+        List<String> values = headers.get(name);
+        return values == null || values.isEmpty() ? null : values.getFirst();
     }
 
     @Override
     public Collection<String> getHeaders(String name) {
-        String value = getHeader(name);
-        return value == null ? List.of() : List.of(value);
+        return headers.getOrDefault(name, List.of());
     }
 
     @Override
     public Collection<String> getHeaderNames() {
-        List<String> names = new ArrayList<>();
-        names.add(HttpHeaders.CONTENT_DISPOSITION);
-        if (contentType != null) {
-            names.add(HttpHeaders.CONTENT_TYPE);
-        }
-        return names;
+        return headerNames;
     }
 
-    private String contentDisposition() {
+    private static Map<String, List<String>> defaultHeaders(String name, @Nullable String fileName, @Nullable String contentType) {
+        Map<String, List<String>> headers = new LinkedHashMap<>();
         String disposition = "form-data; name=\"" + name + "\"";
-        return fileName == null ? disposition : disposition + "; filename=\"" + fileName + "\"";
+        headers.put(HttpHeaders.CONTENT_DISPOSITION, List.of(fileName == null ? disposition : disposition + "; filename=\"" + fileName + "\""));
+        if (contentType != null) {
+            headers.put(HttpHeaders.CONTENT_TYPE, List.of(contentType));
+        }
+        return headers;
     }
 }
