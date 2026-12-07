@@ -21,6 +21,7 @@ import io.micronaut.http.MediaType;
 import io.micronaut.session.Session;
 import io.micronaut.session.SessionStore;
 import io.micronaut.session.http.HttpSessionFilter;
+import io.micronaut.session.http.HttpSessionIdResolver;
 import jakarta.servlet.AsyncContext;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.ReadListener;
@@ -42,10 +43,13 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -78,6 +82,10 @@ final class NettyHttpServletRequest implements HttpServletRequest {
     private @Nullable NettyHttpSession session;
     private @Nullable Supplier<NettyAsyncContext> asyncContextFactory;
     private @Nullable NettyAsyncContext asyncContext;
+    private List<HttpSessionIdResolver> sessionIdResolvers = List.of();
+    private List<VaadinUserRoles> userRoles = List.of();
+    private @Nullable Map<String, List<String>> parameters;
+    private boolean bodyRead;
 
     NettyHttpServletRequest(HttpRequest<?> request,
                             InputStream body,
@@ -158,7 +166,7 @@ final class NettyHttpServletRequest implements HttpServletRequest {
 
     @Override
     public String getContextPath() {
-        return "";
+        return servletContext.getContextPath();
     }
 
     @Override
@@ -174,6 +182,14 @@ final class NettyHttpServletRequest implements HttpServletRequest {
 
     @Override
     public boolean isUserInRole(String role) {
+        if (getUserPrincipal() == null) {
+            return false;
+        }
+        for (VaadinUserRoles roles : userRoles) {
+            if (roles.isUserInRole(request, role)) {
+                return true;
+            }
+        }
         return false;
     }
 
@@ -184,7 +200,14 @@ final class NettyHttpServletRequest implements HttpServletRequest {
 
     @Override
     public @Nullable String getRequestedSessionId() {
-        return currentSession().map(Session::getId).orElse(null);
+        // the session the client asked for, which may have expired: not the current session
+        for (HttpSessionIdResolver resolver : sessionIdResolvers) {
+            List<String> ids = resolver.resolveIds(request);
+            if (!ids.isEmpty()) {
+                return ids.getFirst();
+            }
+        }
+        return null;
     }
 
     @Override
@@ -214,7 +237,7 @@ final class NettyHttpServletRequest implements HttpServletRequest {
                 // Micronaut Session's filter saves the session and writes its cookie with the response
                 request.setAttribute(HttpSessionFilter.SESSION_ATTRIBUTE, existing);
             }
-            session = new NettyHttpSession(existing, sessionStore, servletContext);
+            session = new NettyHttpSession(existing, sessionStore, servletContext, this::sessionInvalidated);
         }
         return session;
     }
@@ -231,12 +254,14 @@ final class NettyHttpServletRequest implements HttpServletRequest {
 
     @Override
     public boolean isRequestedSessionIdValid() {
-        return currentSession().isPresent();
+        String requested = getRequestedSessionId();
+        return requested != null && currentSession().map(current -> current.getId().equals(requested)).orElse(false);
     }
 
     @Override
     public boolean isRequestedSessionIdFromCookie() {
-        return currentSession().isPresent();
+        String requested = getRequestedSessionId();
+        return requested != null && request.getCookies().getAll().stream().anyMatch(cookie -> requested.equals(cookie.getValue()));
     }
 
     @Override
@@ -312,6 +337,7 @@ final class NettyHttpServletRequest implements HttpServletRequest {
 
     @Override
     public ServletInputStream getInputStream() {
+        bodyRead = true;
         return new ServletInputStream() {
             private boolean finished;
 
@@ -348,27 +374,71 @@ final class NettyHttpServletRequest implements HttpServletRequest {
 
     @Override
     public @Nullable String getParameter(String name) {
-        return request.getParameters().get(name);
+        List<String> values = parameters().get(name);
+        return values == null ? null : values.getFirst();
     }
 
     @Override
     public Enumeration<String> getParameterNames() {
-        return Collections.enumeration(request.getParameters().names());
+        return Collections.enumeration(parameters().keySet());
     }
 
     @Override
     public String @Nullable [] getParameterValues(String name) {
-        List<String> values = request.getParameters().getAll(name);
-        return values.isEmpty() ? null : values.toArray(String[]::new);
+        List<String> values = parameters().get(name);
+        return values == null ? null : values.toArray(String[]::new);
     }
 
     @Override
     public Map<String, String[]> getParameterMap() {
-        Map<String, String[]> parameters = new LinkedHashMap<>();
-        for (String name : request.getParameters().names()) {
-            parameters.put(name, request.getParameters().getAll(name).toArray(String[]::new));
+        Map<String, String[]> map = new LinkedHashMap<>();
+        parameters().forEach((name, values) -> map.put(name, values.toArray(String[]::new)));
+        return map;
+    }
+
+    /**
+     * @return The parameters of the query, followed by the fields of a form that the body holds, unless the servlet
+     * read the body itself
+     */
+    private Map<String, List<String>> parameters() {
+        Map<String, List<String>> current = parameters;
+        if (current == null) {
+            current = new LinkedHashMap<>();
+            for (String name : request.getParameters().names()) {
+                current.put(name, new ArrayList<>(request.getParameters().getAll(name)));
+            }
+            if (!bodyRead && isForm()) {
+                readForm(current);
+            }
+            parameters = current;
         }
-        return parameters;
+        return current;
+    }
+
+    private boolean isForm() {
+        return request.getContentType()
+            .map(type -> MediaType.APPLICATION_FORM_URLENCODED_TYPE.getName().equalsIgnoreCase(type.getName()))
+            .orElse(false);
+    }
+
+    private void readForm(Map<String, List<String>> parameters) {
+        bodyRead = true;
+        Charset charset = characterEncoding == null ? StandardCharsets.UTF_8 : Charset.forName(characterEncoding);
+        String form;
+        try {
+            form = new String(body.readAllBytes(), charset);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the form of the request", e);
+        }
+        for (String field : form.split("&")) {
+            if (field.isEmpty()) {
+                continue;
+            }
+            int equals = field.indexOf('=');
+            String name = URLDecoder.decode(equals < 0 ? field : field.substring(0, equals), charset);
+            String value = equals < 0 ? "" : URLDecoder.decode(field.substring(equals + 1), charset);
+            parameters.computeIfAbsent(name, _ -> new ArrayList<>()).add(value);
+        }
     }
 
     @Override
@@ -552,6 +622,28 @@ final class NettyHttpServletRequest implements HttpServletRequest {
     @Override
     public ServletConnection getServletConnection() {
         throw unsupported();
+    }
+
+    /**
+     * @param resolvers The resolvers of the ID of the session that the client asks for
+     */
+    void setSessionIdResolvers(List<HttpSessionIdResolver> resolvers) {
+        this.sessionIdResolvers = List.copyOf(resolvers);
+    }
+
+    /**
+     * @param roles The sources of the roles of the user
+     */
+    void setUserRoles(List<VaadinUserRoles> roles) {
+        this.userRoles = List.copyOf(roles);
+    }
+
+    /**
+     * The session was invalidated: the request forgets it, and Micronaut Session does not save it again.
+     */
+    private void sessionInvalidated() {
+        session = null;
+        request.getAttributes().remove(HttpSessionFilter.SESSION_ATTRIBUTE);
     }
 
     private Optional<Session> currentSession() {

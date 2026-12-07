@@ -4,6 +4,9 @@ import io.micronaut.http.HttpRequest;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.MutableHttpRequest;
 import io.micronaut.http.cookie.Cookie;
+import io.micronaut.session.Session;
+import io.micronaut.session.http.HttpSessionFilter;
+import io.micronaut.session.http.HttpSessionIdResolver;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpSession;
@@ -19,6 +22,7 @@ import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -33,6 +37,9 @@ class NettyHttpServletRequestTest {
     private final NettyServletContext servletContext = new NettyServletContext(
         getClass().getClassLoader(), new NettyServletRegistration("vaadinServlet", NettyVaadinServlet.class.getName(), List.of("/ui/*")));
     private final TestSessionStore sessionStore = new TestSessionStore();
+
+    private static final HttpSessionIdResolver SESSION_COOKIE = micronaut -> micronaut.getCookies().findCookie("SESSION")
+        .map(cookie -> List.of(cookie.getValue())).orElse(List.of());
 
     private NettyHttpServletRequest request(MutableHttpRequest<?> micronaut, String body) {
         return new NettyHttpServletRequest(micronaut, new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)),
@@ -161,6 +168,67 @@ class NettyHttpServletRequestTest {
         assertSame(session, request.getSession(false));
         assertNotNull(session.getId());
         assertSame(servletContext, session.getServletContext());
-        assertEquals(session.getId(), request.getRequestedSessionId());
+        // the client asked for no session
+        assertNull(request.getRequestedSessionId());
+        assertFalse(request.isRequestedSessionIdValid());
+    }
+
+    @Test
+    void theRequestedSessionIsTheOneTheClientSent() {
+        Session current = sessionStore.newSession();
+        MutableHttpRequest<?> micronaut = HttpRequest.GET("/ui/view").cookie(Cookie.of("SESSION", current.getId()));
+        micronaut.setAttribute(HttpSessionFilter.SESSION_ATTRIBUTE, current);
+        NettyHttpServletRequest request = request(micronaut, "");
+        request.setSessionIdResolvers(List.of(SESSION_COOKIE));
+        assertEquals(current.getId(), request.getRequestedSessionId());
+        assertTrue(request.isRequestedSessionIdValid());
+        assertTrue(request.isRequestedSessionIdFromCookie());
+    }
+
+    @Test
+    void anExpiredSessionIsStillTheRequestedOne() {
+        NettyHttpServletRequest request = request(HttpRequest.GET("/ui/view").cookie(Cookie.of("SESSION", "expired")), "");
+        request.setSessionIdResolvers(List.of(SESSION_COOKIE));
+        assertEquals("expired", request.getRequestedSessionId());
+        assertFalse(request.isRequestedSessionIdValid());
+        assertTrue(request.isRequestedSessionIdFromCookie());
+        HttpSession session = request.getSession();
+        assertNotEquals("expired", session.getId());
+        assertFalse(request.isRequestedSessionIdValid());
+    }
+
+    @Test
+    void theRolesOfTheUserComeFromTheBeansThatKnowThem() {
+        MutableHttpRequest<?> admin = HttpRequest.GET("/ui/view");
+        admin.setUserPrincipal(() -> "admin");
+        NettyHttpServletRequest request = request(admin, "");
+        request.setUserRoles(List.of((micronaut, role) -> "ADMIN".equals(role) && micronaut.getUserPrincipal().isPresent()));
+        assertTrue(request.isUserInRole("ADMIN"));
+        assertFalse(request.isUserInRole("OTHER"));
+
+        NettyHttpServletRequest anonymous = request(HttpRequest.GET("/ui/view"), "");
+        anonymous.setUserRoles(List.of((micronaut, role) -> true));
+        assertFalse(anonymous.isUserInRole("ADMIN"));
+    }
+
+    @Test
+    void theFieldsOfAnUrlEncodedFormAreParameters() {
+        MutableHttpRequest<?> micronaut = HttpRequest.POST("/ui/view?name=query", "")
+            .contentType(MediaType.APPLICATION_FORM_URLENCODED_TYPE);
+        micronaut.getParameters().add("name", List.of("query"));
+        NettyHttpServletRequest request = request(micronaut, "name=v%C3%A4lue&name=other&empty=&flag");
+        assertEquals("query", request.getParameter("name"));
+        assertArrayEquals(new String[] {"query", "välue", "other"}, request.getParameterValues("name"));
+        assertEquals("", request.getParameter("empty"));
+        assertEquals("", request.getParameter("flag"));
+        assertEquals(List.of("name", "empty", "flag"), Collections.list(request.getParameterNames()));
+    }
+
+    @Test
+    void aFormTheServletReadsItselfIsNotParameters() throws IOException {
+        MutableHttpRequest<?> micronaut = HttpRequest.POST("/ui/view", "").contentType(MediaType.APPLICATION_FORM_URLENCODED_TYPE);
+        NettyHttpServletRequest request = request(micronaut, "name=value");
+        assertEquals("name=value", new String(request.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
+        assertNull(request.getParameter("name"));
     }
 }
