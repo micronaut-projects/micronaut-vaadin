@@ -23,7 +23,8 @@ import io.micronaut.inject.visitor.VisitorContext;
 
 /**
  * Makes the concrete classes that Vaadin instantiates through its {@code Instantiator} into beans:
- * error views, the application shell and web component exporters. Views and layouts are handled by
+ * error views, the application shell and web component exporters. A class carrying an annotation that Vaadin only
+ * accepts on the application shell becomes a bean too, so that Vaadin's validation sees it. Views and layouts are handled by
  * {@link RouteAnnotationMapper} and {@link LayoutAnnotationMapper}.
  *
  * <p>The bean definitions double as the index of Vaadin types that replaces the classpath scanning of
@@ -42,9 +43,15 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
 
     @Override
     public void visitClass(ClassElement element, VisitorContext context) {
-        if (element.isAbstract() || element.isInterface() || element.isEnum() || element.isRecord()
-            || element.hasStereotype(Bean.class)) {
+        // records too: one can implement a Vaadin interface, such as the application shell
+        if (element.isAbstract() || element.isInterface() || element.isEnum() || element.hasStereotype(Bean.class)) {
             return;
+        }
+        for (String annotation : VaadinTypeNames.SHELL_ANNOTATIONS) {
+            if (element.hasAnnotation(annotation)) {
+                element.addAssociatedBean(element);
+                return;
+            }
         }
         for (String type : VaadinTypeNames.INSTANTIATED_INTERFACES) {
             if (element.isAssignable(type)) {
