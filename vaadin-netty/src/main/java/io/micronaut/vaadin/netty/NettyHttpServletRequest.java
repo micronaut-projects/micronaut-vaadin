@@ -43,10 +43,12 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -80,6 +82,7 @@ final class NettyHttpServletRequest implements HttpServletRequest {
     private @Nullable Supplier<NettyAsyncContext> asyncContextFactory;
     private @Nullable NettyAsyncContext asyncContext;
     private @Nullable List<NettyPart> parts;
+    private @Nullable Map<String, List<String>> parameters;
 
     NettyHttpServletRequest(HttpRequest<?> request,
                             InputStream body,
@@ -266,6 +269,7 @@ final class NettyHttpServletRequest implements HttpServletRequest {
      */
     void setParts(List<NettyPart> parts) {
         this.parts = parts;
+        this.parameters = null;
     }
 
     @Override
@@ -365,27 +369,57 @@ final class NettyHttpServletRequest implements HttpServletRequest {
 
     @Override
     public @Nullable String getParameter(String name) {
-        return request.getParameters().get(name);
+        List<String> values = parameters().get(name);
+        return values == null ? null : values.getFirst();
     }
 
     @Override
     public Enumeration<String> getParameterNames() {
-        return Collections.enumeration(request.getParameters().names());
+        return Collections.enumeration(parameters().keySet());
     }
 
     @Override
     public String @Nullable [] getParameterValues(String name) {
-        List<String> values = request.getParameters().getAll(name);
-        return values.isEmpty() ? null : values.toArray(String[]::new);
+        List<String> values = parameters().get(name);
+        return values == null ? null : values.toArray(String[]::new);
     }
 
     @Override
     public Map<String, String[]> getParameterMap() {
-        Map<String, String[]> parameters = new LinkedHashMap<>();
-        for (String name : request.getParameters().names()) {
-            parameters.put(name, request.getParameters().getAll(name).toArray(String[]::new));
+        Map<String, String[]> map = new LinkedHashMap<>();
+        parameters().forEach((name, values) -> map.put(name, values.toArray(String[]::new)));
+        return map;
+    }
+
+    /**
+     * @return The parameters of the query, followed by the fields of a multipart form: its parts without a file name
+     */
+    private Map<String, List<String>> parameters() {
+        Map<String, List<String>> current = parameters;
+        if (current == null) {
+            current = new LinkedHashMap<>();
+            for (String name : request.getParameters().names()) {
+                current.put(name, new ArrayList<>(request.getParameters().getAll(name)));
+            }
+            if (parts != null) {
+                for (NettyPart part : parts) {
+                    if (part.getSubmittedFileName() == null) {
+                        current.computeIfAbsent(part.getName(), _ -> new ArrayList<>()).add(fieldValue(part));
+                    }
+                }
+            }
+            parameters = current;
         }
-        return parameters;
+        return current;
+    }
+
+    private String fieldValue(NettyPart part) {
+        Charset charset = part.charset().orElseGet(() -> characterEncoding == null ? StandardCharsets.UTF_8 : Charset.forName(characterEncoding));
+        try (InputStream in = part.getInputStream()) {
+            return new String(in.readAllBytes(), charset);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the form field " + part.getName(), e);
+        }
     }
 
     @Override
