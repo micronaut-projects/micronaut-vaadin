@@ -87,7 +87,11 @@ final class VaadinNettyRoutes implements HttpRoutes {
     }
 
     private boolean handledByVaadin(HttpRequest<?> request) {
-        String path = request.getPath();
+        if (!runtime.getPrefix().isEmpty()) {
+            // as with the servlet integration, the exclusions and the static resources only share the root with Vaadin
+            return true;
+        }
+        String path = runtime.relativePath(request);
         for (String pattern : excludeUrls) {
             if (PathMatcher.ANT.matches(pattern, path)) {
                 return false;
