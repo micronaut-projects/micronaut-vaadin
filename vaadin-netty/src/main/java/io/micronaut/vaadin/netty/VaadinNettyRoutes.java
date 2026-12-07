@@ -23,7 +23,7 @@ import io.micronaut.vaadin.VaadinConfigurationProperties;
 import io.micronaut.web.router.builder.HttpRouteBuilder;
 import io.micronaut.web.router.builder.HttpRouteGroup;
 import io.micronaut.web.router.builder.HttpRoutes;
-import io.micronaut.web.router.builder.RouteCondition;
+import io.micronaut.web.router.builder.RequestCondition;
 import io.micronaut.web.router.resource.StaticResourceResolver;
 import jakarta.inject.Singleton;
 
@@ -73,7 +73,7 @@ final class VaadinNettyRoutes implements HttpRoutes {
             // Vaadin reads every kind of body itself, uploads included
             .consumesAll()
             .executeOn(TaskExecutors.BLOCKING)
-            .where(RouteCondition.custom(this::handledByVaadin))
+            .where(RequestCondition.custom(this::handledByVaadin))
             .body()
             .handleAsync((request, pathVariables, body) -> runtime.service(request, body));
     }
