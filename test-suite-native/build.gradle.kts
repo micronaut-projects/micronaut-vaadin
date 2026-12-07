@@ -10,6 +10,8 @@ plugins {
 // the JVM and drive the executable
 dependencies {
     annotationProcessor(mn.micronaut.inject.java)
+    // registers the views of this project, such as the translated one, as those of test-suite-production are
+    annotationProcessor(projects.micronautVaadinProcessor)
     implementation(projects.testSuiteProduction) {
         // only its jar: the servlet runtime it runs on is replaced with Netty
         isTransitive = false
