@@ -21,6 +21,6 @@ The modules of Micronaut Vaadin register for the image what Vaadin and its libra
 
 No classpath scanning is needed at runtime: the views are known at build time, as on the JVM.
 
-Register the classes of the application that Vaadin serializes by reflection yourself, for example the beans of a `Binder` or of a `Grid` that are read with property names, with `@ReflectiveAccess` or `@Introspected`.
+Register the classes of the application that Vaadin reads by reflection yourself, for example the beans of a `Binder` or of a `Grid` that are read with property names, with `@ReflectiveAccess` or reachability metadata. Vaadin reads those properties with JavaBeans reflection, not with the bean introspections that `@Introspected` generates, so `@Introspected` alone is not enough.
 
 NOTE: The native image is tested on the Netty server. A servlet container in a native image depends on the native image support of that container.

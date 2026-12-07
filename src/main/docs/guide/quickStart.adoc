@@ -4,6 +4,16 @@ dependency:io.micronaut.vaadin:micronaut-vaadin-core[]
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-processor[scope="annotationProcessor"]
 
+Add the Vaadin components that your views use. `micronaut-vaadin-core` brings Vaadin Flow, but not its components. The `micronaut-vaadin-bom` manages the versions of the components, for example of those used by the views of this guide:
+
+dependency:com.vaadin:vaadin-ordered-layout-flow[]
+
+dependency:com.vaadin:vaadin-button-flow[]
+
+dependency:com.vaadin:vaadin-text-field-flow[]
+
+To add all the free components of Vaadin at once, use `com.vaadin:vaadin-core` with the version of the Vaadin platform instead.
+
 The processor makes the classes Vaadin creates, such as views, into beans, and lets the application start Vaadin without scanning the classpath. See <<views, Views and Dependency Injection>>.
 
 The integration is configured under the `vaadin` prefix. The property names match those of Vaadin's Spring Boot integration, so the Vaadin documentation applies unchanged:
