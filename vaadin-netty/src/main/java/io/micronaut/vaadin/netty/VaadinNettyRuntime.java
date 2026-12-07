@@ -78,6 +78,7 @@ final class VaadinNettyRuntime {
     private static final String UPLOAD_PREFIX = "vaadin-uploads-";
     private static final Logger LOG = LoggerFactory.getLogger(VaadinNettyRuntime.class);
     private static final String PATH_SEPARATOR = "/";
+    private static final String PUSH = "push";
     private static final String VAADIN_PATH = PATH_SEPARATOR + Constants.VAADIN_MAPPING.substring(0, Constants.VAADIN_MAPPING.length() - 1);
 
     private final NettyServletContext servletContext;
@@ -142,17 +143,20 @@ final class VaadinNettyRuntime {
         if (isMultipart(request)) {
             // uploads: the parts are read into temporary files, which Vaadin reads through getParts()
             List<NettyPart> parts = readParts(body);
-            return service(request, InputStream.nullInputStream(), parts)
-                .whenComplete((response, error) -> deleteParts(parts));
+            return service(request, InputStream.nullInputStream(), parts, () -> deleteParts(parts));
         }
-        try (CloseableByteBody byteBody = body.takeBody(); InputStream in = byteBody.toInputStream()) {
-            return service(request, in, null);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        // the body stays open while the request is asynchronous: the servlet may still read it
+        CloseableByteBody byteBody = body.takeBody();
+        InputStream in = byteBody.toInputStream();
+        return service(request, in, null, () -> release(in, byteBody));
     }
 
-    private CompletionStage<HttpResponse<byte[]>> service(HttpRequest<?> request, InputStream in, @Nullable List<NettyPart> parts) {
+    /**
+     * Serves a request, then releases its body, or its parts, once the response is ready: when the servlet returns,
+     * or when the request completes if it is asynchronous.
+     */
+    private CompletionStage<HttpResponse<byte[]>> service(HttpRequest<?> request, InputStream in, @Nullable List<NettyPart> parts,
+                                                          Runnable release) {
         String path = request.getPath();
         NettyHttpServletRequest servletRequest = new NettyHttpServletRequest(request, in, servletContext, sessionStore, servletPath(path), pathInfo(path));
         if (parts != null) {
@@ -163,15 +167,23 @@ final class VaadinNettyRuntime {
         try {
             servlet.service(servletRequest, servletResponse);
         } catch (IOException e) {
+            release.run();
             throw new UncheckedIOException(e);
         } catch (ServletException e) {
+            release.run();
             throw new IllegalStateException("Vaadin failed to serve " + path, e);
+        } catch (RuntimeException | Error e) {
+            release.run();
+            throw e;
         }
         NettyAsyncContext asyncContext = servletRequest.asyncContext();
         if (asyncContext == null) {
+            release.run();
             return CompletableFuture.<HttpResponse<byte[]>>completedFuture(servletResponse.toHttpResponse());
         }
-        return asyncContext.whenComplete().<HttpResponse<byte[]>>thenApply(done -> servletResponse.toHttpResponse());
+        return asyncContext.whenComplete()
+            .whenComplete((done, failure) -> release.run())
+            .<HttpResponse<byte[]>>thenApply(done -> servletResponse.toHttpResponse());
     }
 
     private static boolean isMultipart(HttpRequest<?> request) {
@@ -245,6 +257,14 @@ final class VaadinNettyRuntime {
     }
 
     /**
+     * @param path The path of a WebSocket upgrade
+     * @return Whether it is the path of Vaadin's push: {@code /VAADIN/push} below the prefix of the mapping
+     */
+    boolean isPushPath(String path) {
+        return path.equals(prefix + VAADIN_PATH + PATH_SEPARATOR + PUSH);
+    }
+
+    /**
      * Opens a WebSocket of Vaadin's push.
      *
      * @param session The WebSocket session
@@ -290,6 +310,16 @@ final class VaadinNettyRuntime {
         AtmosphereWebSocket webSocket = webSockets.remove(session.getId());
         if (webSocket != null) {
             webSocket.runInOrder(() -> processor().close(webSocket, code));
+        }
+    }
+
+    private static void release(InputStream in, CloseableByteBody byteBody) {
+        try {
+            in.close();
+        } catch (IOException e) {
+            LOG.debug("Failed to close the body of a request", e);
+        } finally {
+            byteBody.close();
         }
     }
 

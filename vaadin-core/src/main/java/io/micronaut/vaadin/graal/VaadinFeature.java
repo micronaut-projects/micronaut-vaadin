@@ -20,12 +20,15 @@ import com.vaadin.flow.component.ComponentEvent;
 import com.vaadin.flow.component.WebComponentExporter;
 import com.vaadin.flow.component.page.AppShellConfigurator;
 import com.vaadin.flow.di.LookupInitializer;
+import com.vaadin.flow.i18n.DefaultI18NProvider;
+import com.vaadin.flow.i18n.I18NUtil;
 import com.vaadin.flow.router.HasErrorParameter;
 import com.vaadin.flow.server.VaadinServiceInitListener;
 import com.vaadin.flow.server.startup.ClassLoaderAwareServletContainerInitializer;
 import io.micronaut.core.annotation.Internal;
 import org.graalvm.nativeimage.hosted.Feature;
 import org.graalvm.nativeimage.hosted.RuntimeReflection;
+import org.graalvm.nativeimage.hosted.RuntimeResourceAccess;
 
 import java.util.List;
 
@@ -99,6 +102,19 @@ public final class VaadinFeature implements Feature {
             ClassLoaderAwareServletContainerInitializer.class);
         // Atmosphere, which carries push, creates its broadcasters, interceptors and factories by name
         JarClasses.forEach(access, ATMOSPHERE_FRAMEWORK, ATMOSPHERE_PACKAGE, name -> true, VaadinFeature::registerConstructors);
+        registerTranslations(access.getApplicationClassLoader());
+    }
+
+    /**
+     * Flow's default {@link com.vaadin.flow.i18n.I18NProvider} reads the translations of the application with
+     * {@link java.util.ResourceBundle#getBundle(String, java.util.Locale, ClassLoader)}, which finds a bundle in
+     * a native image only when it is registered. The bundle is registered when the application has translations.
+     */
+    private static void registerTranslations(ClassLoader classLoader) {
+        if (I18NUtil.containsDefaultTranslation(classLoader)
+            || !I18NUtil.getDefaultTranslationLocales(classLoader).isEmpty()) {
+            RuntimeResourceAccess.addResourceBundle(classLoader.getUnnamedModule(), DefaultI18NProvider.BUNDLE_PREFIX);
+        }
     }
 
     /**
