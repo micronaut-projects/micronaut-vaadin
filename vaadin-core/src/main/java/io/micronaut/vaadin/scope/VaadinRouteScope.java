@@ -146,7 +146,8 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         }
 
         void beforeEnter(BeforeEnterEvent event) {
-            enter(event.getNavigationTarget(), event.getLayouts());
+            List<Class<?>> layouts = List.copyOf(event.getLayouts());
+            enter(event.getNavigationTarget(), layouts);
         }
 
         void afterNavigation(AfterNavigationEvent event) {
@@ -164,7 +165,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
          * @param target  The navigation target
          * @param layouts Its layouts
          */
-        void enter(Class<?> target, List<? extends Class<?>> layouts) {
+        void enter(Class<?> target, List<Class<?>> layouts) {
             currentTarget = target;
             currentLayouts = List.copyOf(layouts);
             Set<Class<?>> active = new HashSet<>(currentLayouts);
