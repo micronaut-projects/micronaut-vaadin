@@ -16,6 +16,7 @@
 package io.micronaut.vaadin.servlet;
 
 import io.micronaut.core.util.PathMatcher;
+import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpMethod;
 import io.micronaut.web.router.Router;
 import io.micronaut.web.router.resource.StaticResourceResolver;
@@ -33,7 +34,8 @@ import java.util.List;
 /**
  * Lets Vaadin serve the root of the application next to Micronaut: a request goes to Micronaut when a
  * route or a static resource matches it, or its path is excluded with {@code vaadin.exclude-urls}.
- * Every other request is forwarded to the Vaadin servlet.
+ * Every other request is forwarded to the Vaadin servlet. The root of the application, {@code /}, always
+ * goes to Vaadin, even when a static resource such as an {@code index.html} would match it.
  *
  * @author Graeme Rocher
  * @since 1.0.0
@@ -41,6 +43,8 @@ import java.util.List;
 final class VaadinRootFilter extends HttpFilter {
 
     static final String NAME = "vaadinRootFilter";
+
+    private static final String ROOT = "/";
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -60,12 +64,9 @@ final class VaadinRootFilter extends HttpFilter {
 
     @Override
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        if (path.isEmpty()) {
-            path = "/";
-        }
+        String path = contextRelativePath(request);
         // a WebSocket upgrade, such as Vaadin's push, is handled by the container's WebSocket filter
-        if (handledByMicronaut(request.getMethod(), path) || WEBSOCKET.equalsIgnoreCase(request.getHeader(UPGRADE))) {
+        if (handledByMicronaut(request, path) || WEBSOCKET.equalsIgnoreCase(request.getHeader(UPGRADE))) {
             chain.doFilter(request, response);
             return;
         }
@@ -73,15 +74,37 @@ final class VaadinRootFilter extends HttpFilter {
         vaadin.forward(request, response);
     }
 
-    private boolean handledByMicronaut(String method, String path) {
+    /**
+     * The decoded path of the request within the application, as the container maps it to a servlet.
+     */
+    static String contextRelativePath(HttpServletRequest request) {
+        String pathInfo = request.getPathInfo();
+        String path = pathInfo == null ? request.getServletPath() : request.getServletPath() + pathInfo;
+        return path.isEmpty() ? ROOT : path;
+    }
+
+    private boolean handledByMicronaut(HttpServletRequest request, String path) {
         for (String pattern : excludeUrls) {
             if (PathMatcher.ANT.matches(pattern, path)) {
                 return true;
             }
         }
-        if (router.find(HttpMethod.parse(method), path, null).findAny().isPresent()) {
+        // the routes of Micronaut include the context path of the application
+        if (router.find(routeMethod(request), request.getContextPath() + path, null).findAny().isPresent()) {
             return true;
         }
-        return !"/".equals(path) && staticResources.resolve(path).isPresent();
+        return !ROOT.equals(path) && staticResources.resolve(path).isPresent();
+    }
+
+    /**
+     * The method of the route that handles the request: for a CORS preflight, the method it asks for, so
+     * that the CORS filter of Micronaut answers the preflights of its routes.
+     */
+    private static HttpMethod routeMethod(HttpServletRequest request) {
+        String requestedMethod = request.getHeader(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD);
+        if (HttpMethod.OPTIONS.name().equals(request.getMethod()) && requestedMethod != null) {
+            return HttpMethod.parse(requestedMethod);
+        }
+        return HttpMethod.parse(request.getMethod());
     }
 }

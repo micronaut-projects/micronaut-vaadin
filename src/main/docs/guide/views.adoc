@@ -23,7 +23,7 @@ NOTE: Views written in Python are not supported yet: Pyronaut cannot yet compile
 
 === Vaadin services as beans
 
-Vaadin looks up several services through its `Lookup` and `Instantiator`. A bean implementing one of these types replaces Vaadin's default:
+Vaadin looks up several services through its `Lookup` and `Instantiator`. A bean implementing one of the following providers replaces Vaadin's default, while listener beans are added to the listeners Vaadin already has:
 
 [cols="1,2"]
 |===
@@ -39,10 +39,10 @@ Vaadin looks up several services through its `Lookup` and `Instantiator`. A bean
 |Page titles
 
 |`VaadinServiceInitListener`
-|Called when the Vaadin service starts. The `ServiceInitEvent` is also published as an application event, so an `@EventListener` method can receive it.
+|Called when the Vaadin service starts, besides the listeners Vaadin registers itself. The `ServiceInitEvent` is also published as an application event, so an `@EventListener` method can receive it.
 
 |`UIInitListener`
-|Called for each new UI
+|Called for each new UI. Every `UIInitListener` bean is registered
 |===
 
 Vaadin runs its background tasks on the executor named `vaadin` when one is configured, for example with `micronaut.executors.vaadin`. Without it, Vaadin uses its own.
