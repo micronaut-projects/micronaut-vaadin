@@ -112,8 +112,15 @@ public class MicronautLookupInitializer extends LookupInitializer {
 
         @Override
         public <T> Collection<T> lookupAll(Class<T> serviceClass) {
-            List<T> all = new ArrayList<>(beanContext.getBeansOfType(serviceClass));
-            all.addAll(super.lookupAll(serviceClass));
+            Collection<T> beans = beanContext.getBeansOfType(serviceClass);
+            List<T> all = new ArrayList<>(beans);
+            // an implementation that is a bean and a Java service as well is the bean only: Vaadin rejects two instances of
+            // some services, such as an InstantiatorFactory
+            for (T service : super.lookupAll(serviceClass)) {
+                if (service != null && beans.stream().noneMatch(service.getClass()::isInstance)) {
+                    all.add(service);
+                }
+            }
             return all;
         }
     }
