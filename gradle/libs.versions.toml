@@ -85,3 +85,4 @@ undertow-websockets-jsr = { module = "io.undertow:undertow-websockets-jsr", vers
 [bundles]
 
 [plugins]
+vaadin = { id = "com.vaadin", version.ref = "vaadin" }
