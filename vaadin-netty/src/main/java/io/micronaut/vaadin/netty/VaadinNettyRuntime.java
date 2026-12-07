@@ -26,10 +26,14 @@ import io.micronaut.http.MediaType;
 import io.micronaut.http.body.AsyncRequestBody;
 import io.micronaut.http.body.CloseableByteBody;
 import io.micronaut.http.form.FormPart;
+import io.micronaut.http.server.HttpServerConfiguration;
+import io.micronaut.runtime.event.annotation.EventListener;
 import io.micronaut.scheduling.TaskExecutors;
 import io.micronaut.scheduling.TaskScheduler;
 import io.micronaut.session.Session;
 import io.micronaut.session.SessionStore;
+import io.micronaut.session.event.SessionDestroyedEvent;
+import io.micronaut.session.http.HttpSessionIdResolver;
 import io.micronaut.vaadin.VaadinConfigurationProperties;
 import io.micronaut.vaadin.startup.VaadinStartup;
 import io.micronaut.websocket.WebSocketSession;
@@ -44,6 +48,7 @@ import org.atmosphere.cpr.WebSocketProcessorFactory;
 import org.atmosphere.websocket.WebSocketProcessor;
 import jakarta.annotation.PreDestroy;
 import jakarta.inject.Named;
+import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -91,6 +96,11 @@ final class VaadinNettyRuntime {
     private final TaskScheduler scheduler;
     private final Executor executor;
     private final String prefix;
+    private final String contextPath;
+    private final ServletConfig servletConfig;
+    private final List<HttpSessionIdResolver> sessionIdResolvers;
+    private final List<VaadinUserRoles> userRoles;
+    private volatile boolean servletInitialized;
     private final AtmosphereFramework atmosphere;
     // by connection: the attributes of a WebSocket session are those of the HTTP session when Micronaut Session is
     // present, which the push connections of every tab of the browser share
@@ -104,11 +114,17 @@ final class VaadinNettyRuntime {
                        VaadinStartup startup,
                        @SuppressWarnings("rawtypes") SessionStore sessionStore,
                        @Named(TaskExecutors.SCHEDULED) TaskScheduler scheduler,
-                       @Named(TaskExecutors.BLOCKING) Executor executor) throws ServletException {
+                       @Named(TaskExecutors.BLOCKING) Executor executor,
+                       HttpServerConfiguration serverConfiguration,
+                       List<HttpSessionIdResolver> sessionIdResolvers,
+                       List<VaadinUserRoles> userRoles) throws ServletException {
         this.sessionStore = sessionStore;
         this.scheduler = scheduler;
         this.executor = executor;
         this.prefix = prefixOf(configuration.getUrlMapping());
+        this.contextPath = contextPathOf(serverConfiguration.getContextPath());
+        this.sessionIdResolvers = List.copyOf(sessionIdResolvers);
+        this.userRoles = List.copyOf(userRoles);
 
         List<String> mappings = new ArrayList<>();
         mappings.add(configuration.getUrlMapping());
@@ -119,12 +135,24 @@ final class VaadinNettyRuntime {
         // push: Atmosphere is initialized here with the asynchronous support of Netty, and the Vaadin servlet reuses it
         registration.setInitParameter(ApplicationConfig.PROPERTY_COMET_SUPPORT, NettyAtmosphereSupport.class.getName());
         this.servletContext = new NettyServletContext(VaadinNettyRuntime.class.getClassLoader(), registration);
+        servletContext.setContextPath(contextPath);
         startup.initialize(servletContext);
         JSR356WebsocketInitializer.initAtmosphereForVaadinServlet(registration, servletContext);
         this.atmosphere = (AtmosphereFramework) Objects.requireNonNull(
             servletContext.getAttribute(JSR356WebsocketInitializer.getAttributeName(SERVLET_NAME)), "Atmosphere was not initialized");
         this.servlet = new NettyVaadinServlet(applicationContext);
-        servlet.init(registration.toServletConfig(servletContext));
+        this.servletConfig = registration.toServletConfig(servletContext);
+        // as a servlet container does with the load-on-startup of the servlet: otherwise on the first request
+        if (configuration.isLoadOnStartup()) {
+            initServlet();
+        }
+    }
+
+    /**
+     * @return The servlet context of Vaadin
+     */
+    NettyServletContext servletContext() {
+        return servletContext;
     }
 
     /**
@@ -143,7 +171,7 @@ final class VaadinNettyRuntime {
      * @param body    Its body
      * @return The response
      */
-    CompletionStage<HttpResponse<byte[]>> service(HttpRequest<?> request, AsyncRequestBody body) {
+    CompletionStage<HttpResponse<?>> service(HttpRequest<?> request, AsyncRequestBody body) {
         if (isMultipart(request)) {
             // uploads: the parts are written to temporary files, which Vaadin reads through getParts(), without holding a
             // thread of the blocking executor, which writes the files; Vaadin then handles the request on that executor
@@ -160,10 +188,10 @@ final class VaadinNettyRuntime {
      * Serves a request, then releases its body, or its parts, once the response is ready: when the servlet returns,
      * or when the request completes if it is asynchronous.
      */
-    private CompletionStage<HttpResponse<byte[]>> service(HttpRequest<?> request, InputStream in, @Nullable List<NettyPart> parts,
-                                                          Runnable release) {
-        String path = request.getPath();
-        NettyHttpServletRequest servletRequest = new NettyHttpServletRequest(request, in, servletContext, sessionStore, servletPath(path), pathInfo(path));
+    private CompletionStage<HttpResponse<?>> service(HttpRequest<?> request, InputStream in, @Nullable List<NettyPart> parts,
+                                                     Runnable release) {
+        String path = relativePath(request.getPath());
+        NettyHttpServletRequest servletRequest = newRequest(request, in, servletPath(path), pathInfo(path));
         if (parts != null) {
             servletRequest.setParts(parts);
         }
@@ -171,12 +199,18 @@ final class VaadinNettyRuntime {
         servletRequest.setAsyncContextFactory(() -> new NettyAsyncContext(servletRequest, servletResponse, scheduler, executor));
         boolean releasedLater = false;
         try {
-            servlet.service(servletRequest, servletResponse);
+            try {
+                initServlet();
+                servlet.service(servletRequest, servletResponse);
+            } catch (IOException | ServletException | RuntimeException e) {
+                servletResponse.discard();
+                throw e;
+            }
             NettyAsyncContext asyncContext = servletRequest.asyncContext();
             if (asyncContext == null) {
-                return CompletableFuture.<HttpResponse<byte[]>>completedFuture(servletResponse.toHttpResponse());
+                return CompletableFuture.<HttpResponse<?>>completedFuture(servletResponse.toHttpResponse());
             }
-            CompletionStage<HttpResponse<byte[]>> response = asyncContext.whenComplete()
+            CompletionStage<HttpResponse<?>> response = asyncContext.whenComplete()
                 .whenComplete((done, failure) -> release.run())
                 .thenApply(done -> servletResponse.toHttpResponse());
             releasedLater = true;
@@ -290,7 +324,7 @@ final class VaadinNettyRuntime {
      * @return Whether it is the path of Vaadin's push: {@code /VAADIN/push} below the prefix of the mapping
      */
     boolean isPushPath(String path) {
-        return path.equals(prefix + VAADIN_PATH + PATH_SEPARATOR + PUSH);
+        return relativePath(path).equals(prefix + VAADIN_PATH + PATH_SEPARATOR + PUSH);
     }
 
     /**
@@ -302,9 +336,8 @@ final class VaadinNettyRuntime {
     void openPush(WebSocketSession session, HttpRequest<?> request) {
         AtmosphereWebSocket webSocket = new AtmosphereWebSocket(atmosphere.getAtmosphereConfig(), session, executor);
         webSockets.put(session.getId(), webSocket);
-        String path = request.getPath();
-        NettyHttpServletRequest servletRequest = new NettyHttpServletRequest(request, InputStream.nullInputStream(), servletContext, sessionStore,
-            servletPath(path), pathInfo(path));
+        String path = relativePath(request.getPath());
+        NettyHttpServletRequest servletRequest = newRequest(request, InputStream.nullInputStream(), servletPath(path), pathInfo(path));
         AtmosphereRequest atmosphereRequest = AtmosphereRequestImpl.wrap(servletRequest);
         AtmosphereResponse atmosphereResponse = AtmosphereResponseImpl.newInstance(atmosphere.getAtmosphereConfig(), atmosphereRequest, webSocket);
         webSocket.runInOrder(() -> {
@@ -372,11 +405,76 @@ final class VaadinNettyRuntime {
         return WebSocketProcessorFactory.getDefault().getWebSocketProcessor(atmosphere);
     }
 
+    /**
+     * @param request A request of Vaadin
+     * @return Its path below the context path of the server
+     */
+    String relativePath(HttpRequest<?> request) {
+        return relativePath(request.getPath());
+    }
+
+    private String relativePath(String path) {
+        if (!contextPath.isEmpty() && (path.equals(contextPath) || path.startsWith(contextPath + PATH_SEPARATOR))) {
+            String relative = path.substring(contextPath.length());
+            return relative.isEmpty() ? PATH_SEPARATOR : relative;
+        }
+        return path;
+    }
+
+    private NettyHttpServletRequest newRequest(HttpRequest<?> request, InputStream in, String servletPath, @Nullable String pathInfo) {
+        NettyHttpServletRequest servletRequest = new NettyHttpServletRequest(request, in, servletContext, sessionStore, servletPath, pathInfo);
+        servletRequest.setSessionIdResolvers(sessionIdResolvers);
+        servletRequest.setUserRoles(userRoles);
+        return servletRequest;
+    }
+
+    /**
+     * Initializes the servlet once, at startup or on the first request.
+     */
+    private void initServlet() throws ServletException {
+        if (!servletInitialized) {
+            synchronized (this) {
+                if (!servletInitialized) {
+                    servlet.init(servletConfig);
+                    servletInitialized = true;
+                }
+            }
+        }
+    }
+
+    /**
+     * @return Whether the servlet was initialized
+     */
+    boolean isServletInitialized() {
+        return servletInitialized;
+    }
+
+    /**
+     * A session of Micronaut was deleted or expired: the attributes bound to it are unbound, Vaadin's session among
+     * them, which closes its UIs and destroys its session-scoped beans.
+     *
+     * @param event The event of the destroyed session
+     */
+    @EventListener
+    void onSessionDestroyed(SessionDestroyedEvent event) {
+        NettyHttpSession.destroyed(event.getSource(), sessionStore, servletContext);
+    }
+
     @PreDestroy
     void destroy() {
-        servlet.destroy();
+        if (servletInitialized) {
+            servlet.destroy();
+        }
         servletContext.destroy();
         deleteUploadDirectory();
+    }
+
+    private static String contextPathOf(@Nullable String contextPath) {
+        if (contextPath == null || contextPath.isEmpty() || PATH_SEPARATOR.equals(contextPath)) {
+            return "";
+        }
+        String path = contextPath.startsWith(PATH_SEPARATOR) ? contextPath : PATH_SEPARATOR + contextPath;
+        return path.endsWith(PATH_SEPARATOR) ? path.substring(0, path.length() - 1) : path;
     }
 
     private static String prefixOf(String mapping) {
