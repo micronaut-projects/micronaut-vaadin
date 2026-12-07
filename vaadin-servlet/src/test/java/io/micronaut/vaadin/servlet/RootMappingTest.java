@@ -109,6 +109,6 @@ class RootMappingTest {
     @Test
     void vaadinGetsTheDecodedPathOfTheRequest() {
         assertEquals("Hello from an encoded name",
-            client.toBlocking().retrieve("/VAADIN/build/encoded%20name.txt").trim());
+            client.toBlocking().retrieve("/VAADIN/assets/encoded%20name.txt").trim());
     }
 }
