@@ -31,7 +31,7 @@ Vaadin keeps its state in the HTTP session of the container. Micronaut Servlet c
 
 === Push
 
-Vaadin pushes updates to the browser with `@Push`, over WebSockets when the container supports them and over long polling otherwise. For WebSockets, add Micronaut Servlet's WebSocket support and the WebSocket implementation of the container:
+Vaadin pushes updates to the browser with `@Push`, over WebSockets. Add Micronaut Servlet's WebSocket support and the WebSocket implementation of the container:
 
 dependency:io.micronaut.servlet:micronaut-servlet-websocket[]
 
