@@ -2,7 +2,7 @@ plugins {
     id("java-library")
     id("io.micronaut.build.internal.vaadin-tests")
     // builds the production frontend bundle of the application, as in any Vaadin application
-    id("com.vaadin") version "25.3.1"
+    alias(libs.plugins.vaadin)
 }
 
 // The browser tests of test-suite-e2e against a production build: Vaadin's Gradle plugin builds the
