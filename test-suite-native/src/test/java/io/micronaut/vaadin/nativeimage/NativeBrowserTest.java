@@ -1,6 +1,7 @@
 package io.micronaut.vaadin.nativeimage;
 
 import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.FilePayload;
@@ -59,12 +60,21 @@ class NativeBrowserTest {
 
     @AfterAll
     void stop() {
-        if (browser != null) {
-            browser.close();
-            playwright.close();
-        }
-        if (application != null) {
-            application.destroy();
+        // the setup may have failed part way: whatever is closed first, the others are still closed
+        try {
+            if (browser != null) {
+                browser.close();
+            }
+        } finally {
+            try {
+                if (playwright != null) {
+                    playwright.close();
+                }
+            } finally {
+                if (application != null) {
+                    application.destroy();
+                }
+            }
         }
     }
 
@@ -114,6 +124,20 @@ class NativeBrowserTest {
         page.locator("#upload input[type=file]").setInputFiles(
             new FilePayload("hello.txt", "text/plain", "Hello from a file".getBytes(StandardCharsets.UTF_8)));
         assertThat(page.locator("#result")).hasText("hello.txt: Hello from a file");
+    }
+
+    @Test
+    void viewsAreTranslatedFromTheTranslationsOfTheApplication() {
+        assertTranslation("en-US", "Hello from a translation");
+        assertTranslation("fi-FI", "Terveisiä käännöksestä");
+    }
+
+    private void assertTranslation(String locale, String translation) {
+        try (BrowserContext context = browser.newContext(new Browser.NewContextOptions().setLocale(locale))) {
+            Page translated = context.newPage();
+            translated.navigate(url("/translation"));
+            assertThat(translated.locator("#translation")).hasText(translation);
+        }
     }
 
     private boolean listening() {
