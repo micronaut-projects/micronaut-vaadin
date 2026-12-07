@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VaadinConfigurationPropertiesTest {
@@ -31,6 +32,24 @@ class VaadinConfigurationPropertiesTest {
             VaadinConfigurationProperties config = context.getBean(VaadinConfigurationProperties.class);
             assertEquals("/ui/*", config.getUrlMapping());
             assertEquals(List.of("/api/**", "/health"), config.getExcludeUrls());
+        }
+    }
+
+    @Test
+    void supportedUrlMappings() {
+        VaadinConfigurationProperties config = new VaadinConfigurationProperties();
+        for (String mapping : List.of("/*", "/", "/ui/*", "/admin/ui/*")) {
+            config.setUrlMapping(mapping);
+            assertEquals(mapping, config.getUrlMapping());
+        }
+    }
+
+    @Test
+    void unsupportedUrlMappingsAreRejected() {
+        VaadinConfigurationProperties config = new VaadinConfigurationProperties();
+        for (String mapping : List.of("/ui", "ui/*", "*.html", "/ui/*/x", "/ui*", "//*")) {
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> config.setUrlMapping(mapping));
+            assertTrue(e.getMessage().contains(mapping), e.getMessage());
         }
     }
 }
