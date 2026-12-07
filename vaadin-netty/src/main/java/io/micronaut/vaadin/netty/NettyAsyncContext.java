@@ -40,6 +40,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * called, or when the timeout expires. Atmosphere uses it for push over long polling: the request
  * waits, without holding a thread, until there is something to push.
  *
+ * <p>One lifecycle state coordinates the timeout and the completion: the listeners are told of the
+ * timeout at most once, and of the completion exactly once, whichever comes first.</p>
+ *
  * @author Graeme Rocher
  * @since 1.0.0
  */
@@ -48,14 +51,35 @@ final class NettyAsyncContext implements AsyncContext {
     private static final Logger LOG = LoggerFactory.getLogger(NettyAsyncContext.class);
     private static final long DEFAULT_TIMEOUT = 30_000;
 
+    /**
+     * The lifecycle of the context.
+     */
+    enum State {
+        /**
+         * Started, neither timed out nor complete.
+         */
+        STARTED,
+        /**
+         * The timeout expired, and the listeners are being told.
+         */
+        TIMING_OUT,
+        /**
+         * Complete: the response can be sent.
+         */
+        COMPLETE
+    }
+
     private final NettyHttpServletRequest request;
     private final NettyHttpServletResponse response;
     private final TaskScheduler scheduler;
     private final Executor executor;
     private final CompletableFuture<Void> completion = new CompletableFuture<>();
     private final List<AsyncListener> listeners = new CopyOnWriteArrayList<>();
-    private volatile long timeout = DEFAULT_TIMEOUT;
+    private final AtomicReference<State> state = new AtomicReference<>(State.STARTED);
     private final AtomicReference<@Nullable ScheduledFuture<?>> timeoutTask = new AtomicReference<>();
+    private volatile long timeout = DEFAULT_TIMEOUT;
+    private volatile ServletRequest suppliedRequest;
+    private volatile ServletResponse suppliedResponse;
 
     NettyAsyncContext(NettyHttpServletRequest request,
                       NettyHttpServletResponse response,
@@ -65,6 +89,27 @@ final class NettyAsyncContext implements AsyncContext {
         this.response = response;
         this.scheduler = scheduler;
         this.executor = executor;
+        this.suppliedRequest = request;
+        this.suppliedResponse = response;
+    }
+
+    /**
+     * Uses the request and the response that the application passed to
+     * {@link ServletRequest#startAsync(ServletRequest, ServletResponse)}, which may wrap the originals.
+     *
+     * @param servletRequest  The request
+     * @param servletResponse The response
+     */
+    void use(ServletRequest servletRequest, ServletResponse servletResponse) {
+        this.suppliedRequest = servletRequest;
+        this.suppliedResponse = servletResponse;
+    }
+
+    /**
+     * Uses the original request and response, for {@link ServletRequest#startAsync()}.
+     */
+    void useOriginals() {
+        use(request, response);
     }
 
     /**
@@ -73,25 +118,37 @@ final class NettyAsyncContext implements AsyncContext {
      * @return Completes when the response can be sent
      */
     CompletableFuture<Void> whenComplete() {
-        if (timeout > 0 && !completion.isDone()) {
-            timeoutTask.set(scheduler.schedule(Duration.ofMillis(timeout), this::timeout));
+        if (timeout > 0 && state.get() == State.STARTED) {
+            ScheduledFuture<?> task = scheduler.schedule(Duration.ofMillis(timeout), this::timeout);
+            timeoutTask.set(task);
+            // completed while the timeout was scheduled
+            if (state.get() == State.COMPLETE) {
+                task.cancel(false);
+            }
         }
         return completion;
     }
 
+    /**
+     * @return The state of the context
+     */
+    State state() {
+        return state.get();
+    }
+
     @Override
     public ServletRequest getRequest() {
-        return request;
+        return suppliedRequest;
     }
 
     @Override
     public ServletResponse getResponse() {
-        return response;
+        return suppliedResponse;
     }
 
     @Override
     public boolean hasOriginalRequestAndResponse() {
-        return true;
+        return suppliedRequest == request && suppliedResponse == response;
     }
 
     @Override
@@ -111,16 +168,20 @@ final class NettyAsyncContext implements AsyncContext {
 
     @Override
     public void complete() {
-        if (completion.isDone()) {
-            return;
-        }
+        State previous;
+        do {
+            previous = state.get();
+            if (previous == State.COMPLETE) {
+                return;
+            }
+        } while (!state.compareAndSet(previous, State.COMPLETE));
         ScheduledFuture<?> task = timeoutTask.get();
         if (task != null) {
             task.cancel(false);
         }
         for (AsyncListener listener : listeners) {
             try {
-                listener.onComplete(new AsyncEvent(this, request, response));
+                listener.onComplete(event());
             } catch (IOException | RuntimeException e) {
                 LOG.debug("An asynchronous listener failed on completion", e);
             }
@@ -158,14 +219,25 @@ final class NettyAsyncContext implements AsyncContext {
         return timeout;
     }
 
-    private void timeout() {
+    /**
+     * The timeout expired: the listeners are told, unless the context completed first, and the context
+     * completes, unless a listener completed it.
+     */
+    void timeout() {
+        if (!state.compareAndSet(State.STARTED, State.TIMING_OUT)) {
+            return;
+        }
         for (AsyncListener listener : listeners) {
             try {
-                listener.onTimeout(new AsyncEvent(this, request, response));
+                listener.onTimeout(event());
             } catch (IOException | RuntimeException e) {
                 LOG.debug("An asynchronous listener failed on timeout", e);
             }
         }
         complete();
+    }
+
+    private AsyncEvent event() {
+        return new AsyncEvent(this, suppliedRequest, suppliedResponse);
     }
 }

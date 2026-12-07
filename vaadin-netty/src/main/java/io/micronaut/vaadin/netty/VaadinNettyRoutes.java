@@ -23,7 +23,7 @@ import io.micronaut.vaadin.VaadinConfigurationProperties;
 import io.micronaut.web.router.builder.HttpRouteBuilder;
 import io.micronaut.web.router.builder.HttpRouteGroup;
 import io.micronaut.web.router.builder.HttpRoutes;
-import io.micronaut.web.router.builder.RouteCondition;
+import io.micronaut.web.router.builder.RequestCondition;
 import io.micronaut.web.router.resource.StaticResourceResolver;
 import jakarta.inject.Singleton;
 
@@ -81,7 +81,7 @@ final class VaadinNettyRoutes implements HttpRoutes {
             // Micronaut Security, when present, lets Vaadin's requests through: Vaadin controls the access to its views
             .annotate(SECURED, secured -> secured.values(IS_ANONYMOUS))
             .executeOn(TaskExecutors.BLOCKING)
-            .where(RouteCondition.custom(this::handledByVaadin))
+            .where(RequestCondition.custom(this::handledByVaadin))
             .body()
             .handleAsync((request, pathVariables, body) -> runtime.service(request, body));
     }

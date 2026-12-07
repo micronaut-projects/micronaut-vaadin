@@ -501,18 +501,29 @@ final class NettyHttpServletRequest implements HttpServletRequest {
 
     @Override
     public AsyncContext startAsync() {
-        if (asyncContextFactory == null) {
-            throw new IllegalStateException("The request is not asynchronous");
-        }
-        if (asyncContext == null) {
-            asyncContext = asyncContextFactory.get();
-        }
-        return asyncContext;
+        NettyAsyncContext context = startedAsyncContext();
+        context.useOriginals();
+        return context;
     }
 
     @Override
     public AsyncContext startAsync(ServletRequest servletRequest, ServletResponse servletResponse) {
-        return startAsync();
+        // the pair the application gives, which may wrap the originals
+        NettyAsyncContext context = startedAsyncContext();
+        context.use(servletRequest, servletResponse);
+        return context;
+    }
+
+    private NettyAsyncContext startedAsyncContext() {
+        if (asyncContextFactory == null) {
+            throw new IllegalStateException("The request is not asynchronous");
+        }
+        NettyAsyncContext context = asyncContext;
+        if (context == null) {
+            context = asyncContextFactory.get();
+            asyncContext = context;
+        }
+        return context;
     }
 
     @Override

@@ -35,11 +35,15 @@ import io.micronaut.websocket.annotation.ServerWebSocket;
  * @author Graeme Rocher
  * @since 1.0.0
  */
-@ServerWebSocket("{/prefix}/VAADIN/push")
+// the template matches the push path below any prefix, and the condition only the one of the configured mapping:
+// the upgrade of any other path finds no route
+@ServerWebSocket("/{+prefix:.*}VAADIN/push")
 @Secured("isAnonymous()") // Vaadin controls the access to its views
 final class VaadinPushWebSocket {
 
-    private static final String UPGRADE = "#{T(io.micronaut.vaadin.netty.VaadinPushWebSocket).isUpgrade(request)}";
+    // a WebSocket upgrade of the push path of the configured mapping
+    private static final String UPGRADE = "#{T(io.micronaut.vaadin.netty.VaadinPushWebSocket).isUpgrade(request)"
+        + " && ctx[io.micronaut.vaadin.netty.VaadinNettyRuntime].isPushPath(request.path)}";
 
     private final VaadinNettyRuntime runtime;
 
