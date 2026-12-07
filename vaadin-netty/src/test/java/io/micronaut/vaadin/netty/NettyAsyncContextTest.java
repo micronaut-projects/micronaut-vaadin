@@ -4,6 +4,7 @@ import io.micronaut.http.HttpRequest;
 import io.micronaut.scheduling.ScheduledExecutorTaskScheduler;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -11,10 +12,14 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,6 +67,86 @@ class NettyAsyncContextTest {
         assertSame(request, asyncContext.getRequest());
         assertSame(response, asyncContext.getResponse());
         assertTrue(asyncContext.hasOriginalRequestAndResponse());
+    }
+
+    @Test
+    void theRequestAndResponseGivenToStartAsyncAreKept() {
+        NettyAsyncContext asyncContext = asyncContext();
+        HttpServletResponseWrapper wrapped = new HttpServletResponseWrapper(response);
+        assertSame(asyncContext, request.startAsync(request, wrapped));
+        assertSame(wrapped, asyncContext.getResponse());
+        assertFalse(asyncContext.hasOriginalRequestAndResponse());
+
+        // startAsync() goes back to the originals
+        assertSame(asyncContext, request.startAsync());
+        assertSame(response, asyncContext.getResponse());
+        assertTrue(asyncContext.hasOriginalRequestAndResponse());
+    }
+
+    @Test
+    void aListenerCompletingOnTimeoutCompletesOnce() throws Exception {
+        NettyAsyncContext asyncContext = asyncContext();
+        asyncContext.setTimeout(10);
+        asyncContext.addListener(listener("listener"));
+        asyncContext.addListener(new AsyncListener() {
+            @Override
+            public void onComplete(AsyncEvent event) {
+                // nothing to do
+            }
+
+            @Override
+            public void onTimeout(AsyncEvent event) {
+                event.getAsyncContext().complete();
+            }
+
+            @Override
+            public void onError(AsyncEvent event) {
+                // not called
+            }
+
+            @Override
+            public void onStartAsync(AsyncEvent event) {
+                // not called
+            }
+        });
+        asyncContext.whenComplete().get(5, TimeUnit.SECONDS);
+        assertEquals(List.of("listener timeout", "listener complete"), events);
+        assertEquals(NettyAsyncContext.State.COMPLETE, asyncContext.state());
+    }
+
+    @Test
+    void aTimeoutAndACompletionAtTheSameTimeCompleteOnce() throws Exception {
+        ExecutorService racers = Executors.newFixedThreadPool(2);
+        try {
+            for (int attempt = 0; attempt < 500; attempt++) {
+                NettyHttpServletRequest raced = new NettyHttpServletRequest(HttpRequest.GET("/push"),
+                    new ByteArrayInputStream(new byte[0]), servletContext, new TestSessionStore(), "", "/push");
+                raced.setAsyncContextFactory(() -> new NettyAsyncContext(raced, response, new ScheduledExecutorTaskScheduler(executor), executor));
+                NettyAsyncContext asyncContext = (NettyAsyncContext) raced.startAsync();
+                AtomicInteger completions = new AtomicInteger();
+                AtomicInteger timeouts = new AtomicInteger();
+                asyncContext.addListener(counting(completions, timeouts));
+                CountDownLatch start = new CountDownLatch(1);
+                Future<?> timeout = racers.submit(() -> {
+                    start.await();
+                    asyncContext.timeout();
+                    return null;
+                });
+                Future<?> completion = racers.submit(() -> {
+                    start.await();
+                    asyncContext.complete();
+                    return null;
+                });
+                start.countDown();
+                timeout.get(5, TimeUnit.SECONDS);
+                completion.get(5, TimeUnit.SECONDS);
+                assertEquals(1, completions.get(), "completions in attempt " + attempt);
+                assertTrue(timeouts.get() <= 1, "timeouts in attempt " + attempt);
+                assertTrue(asyncContext.whenComplete().isDone());
+            }
+        } finally {
+            racers.shutdownNow();
+        }
     }
 
     @Test
@@ -136,6 +221,30 @@ class NettyAsyncContextTest {
             @Override
             public void onStartAsync(AsyncEvent event) {
                 events.add(name + " start");
+            }
+        };
+    }
+
+    private static AsyncListener counting(AtomicInteger completions, AtomicInteger timeouts) {
+        return new AsyncListener() {
+            @Override
+            public void onComplete(AsyncEvent event) {
+                completions.incrementAndGet();
+            }
+
+            @Override
+            public void onTimeout(AsyncEvent event) {
+                timeouts.incrementAndGet();
+            }
+
+            @Override
+            public void onError(AsyncEvent event) {
+                // not called
+            }
+
+            @Override
+            public void onStartAsync(AsyncEvent event) {
+                // not called
             }
         };
     }
