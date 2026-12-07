@@ -78,8 +78,7 @@ final class NettyAsyncContext implements AsyncContext {
     private final AtomicReference<State> state = new AtomicReference<>(State.STARTED);
     private final AtomicReference<@Nullable ScheduledFuture<?>> timeoutTask = new AtomicReference<>();
     private volatile long timeout = DEFAULT_TIMEOUT;
-    private volatile ServletRequest suppliedRequest;
-    private volatile ServletResponse suppliedResponse;
+    private final AtomicReference<Supplied> supplied;
 
     NettyAsyncContext(NettyHttpServletRequest request,
                       NettyHttpServletResponse response,
@@ -89,8 +88,7 @@ final class NettyAsyncContext implements AsyncContext {
         this.response = response;
         this.scheduler = scheduler;
         this.executor = executor;
-        this.suppliedRequest = request;
-        this.suppliedResponse = response;
+        this.supplied = new AtomicReference<>(new Supplied(request, response));
     }
 
     /**
@@ -101,8 +99,7 @@ final class NettyAsyncContext implements AsyncContext {
      * @param servletResponse The response
      */
     void use(ServletRequest servletRequest, ServletResponse servletResponse) {
-        this.suppliedRequest = servletRequest;
-        this.suppliedResponse = servletResponse;
+        supplied.set(new Supplied(servletRequest, servletResponse));
     }
 
     /**
@@ -138,17 +135,18 @@ final class NettyAsyncContext implements AsyncContext {
 
     @Override
     public ServletRequest getRequest() {
-        return suppliedRequest;
+        return supplied.get().request();
     }
 
     @Override
     public ServletResponse getResponse() {
-        return suppliedResponse;
+        return supplied.get().response();
     }
 
     @Override
     public boolean hasOriginalRequestAndResponse() {
-        return suppliedRequest == request && suppliedResponse == response;
+        Supplied current = supplied.get();
+        return current.request() == request && current.response() == response;
     }
 
     @Override
@@ -238,6 +236,16 @@ final class NettyAsyncContext implements AsyncContext {
     }
 
     private AsyncEvent event() {
-        return new AsyncEvent(this, suppliedRequest, suppliedResponse);
+        Supplied current = supplied.get();
+        return new AsyncEvent(this, current.request(), current.response());
+    }
+
+    /**
+     * The request and the response of the context, as the application supplied them: set together.
+     *
+     * @param request  The request
+     * @param response The response
+     */
+    private record Supplied(ServletRequest request, ServletResponse response) {
     }
 }

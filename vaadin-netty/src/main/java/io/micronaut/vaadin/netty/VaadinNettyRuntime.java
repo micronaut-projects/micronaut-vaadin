@@ -137,6 +137,7 @@ final class VaadinNettyRuntime {
         // the body stays open while the request is asynchronous: the servlet may still read it
         CloseableByteBody byteBody = body.takeBody();
         InputStream in = byteBody.toInputStream();
+        boolean releasedLater = false;
         try {
             NettyHttpServletRequest servletRequest = new NettyHttpServletRequest(request, in, servletContext, sessionStore, servletPath, pathInfo);
             NettyHttpServletResponse servletResponse = new NettyHttpServletResponse();
@@ -144,21 +145,22 @@ final class VaadinNettyRuntime {
             servlet.service(servletRequest, servletResponse);
             NettyAsyncContext asyncContext = servletRequest.asyncContext();
             if (asyncContext == null) {
-                release(in, byteBody);
                 return CompletableFuture.<HttpResponse<byte[]>>completedFuture(servletResponse.toHttpResponse());
             }
-            return asyncContext.whenComplete()
+            CompletionStage<HttpResponse<byte[]>> response = asyncContext.whenComplete()
                 .whenComplete((done, failure) -> release(in, byteBody))
-                .<HttpResponse<byte[]>>thenApply(done -> servletResponse.toHttpResponse());
+                .thenApply(done -> servletResponse.toHttpResponse());
+            releasedLater = true;
+            return response;
         } catch (IOException e) {
-            release(in, byteBody);
             throw new UncheckedIOException(e);
         } catch (ServletException e) {
-            release(in, byteBody);
             throw new IllegalStateException("Vaadin failed to serve " + path, e);
-        } catch (RuntimeException | Error e) {
-            release(in, byteBody);
-            throw e;
+        } finally {
+            // an asynchronous request releases its body once it completes
+            if (!releasedLater) {
+                release(in, byteBody);
+            }
         }
     }
 
