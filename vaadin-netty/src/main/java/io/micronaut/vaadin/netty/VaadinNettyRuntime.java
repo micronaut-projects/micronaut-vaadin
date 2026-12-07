@@ -199,13 +199,7 @@ final class VaadinNettyRuntime {
         servletRequest.setAsyncContextFactory(() -> new NettyAsyncContext(servletRequest, servletResponse, scheduler, executor));
         boolean releasedLater = false;
         try {
-            try {
-                initServlet();
-                servlet.service(servletRequest, servletResponse);
-            } catch (IOException | ServletException | RuntimeException e) {
-                servletResponse.discard();
-                throw e;
-            }
+            serve(servletRequest, servletResponse);
             NettyAsyncContext asyncContext = servletRequest.asyncContext();
             if (asyncContext == null) {
                 return CompletableFuture.<HttpResponse<?>>completedFuture(servletResponse.toHttpResponse());
@@ -426,6 +420,20 @@ final class VaadinNettyRuntime {
         servletRequest.setSessionIdResolvers(sessionIdResolvers);
         servletRequest.setUserRoles(userRoles);
         return servletRequest;
+    }
+
+    /**
+     * Serves a request with the servlet, initialized on the first request if needed. A body the response spooled to a
+     * file is deleted if the servlet fails.
+     */
+    private void serve(NettyHttpServletRequest servletRequest, NettyHttpServletResponse servletResponse) throws IOException, ServletException {
+        try {
+            initServlet();
+            servlet.service(servletRequest, servletResponse);
+        } catch (IOException | ServletException | RuntimeException e) {
+            servletResponse.discard();
+            throw e;
+        }
     }
 
     /**
