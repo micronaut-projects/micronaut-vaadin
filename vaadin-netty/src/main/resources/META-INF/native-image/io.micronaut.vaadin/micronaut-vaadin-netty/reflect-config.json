@@ -1,0 +1,8 @@
+[
+  {
+    "name": "io.micronaut.vaadin.netty.NettyAtmosphereSupport",
+    "methods": [
+      { "name": "<init>", "parameterTypes": ["org.atmosphere.cpr.AtmosphereConfig"] }
+    ]
+  }
+]
