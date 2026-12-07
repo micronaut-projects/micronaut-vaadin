@@ -119,7 +119,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
             }
         }
         CreatedBean<T> created = super.doCreate(creationContext);
-        store(ui).owners.put(creationContext.id(), owner);
+        store(ui).own(creationContext.id(), owner);
         return created;
     }
 
@@ -275,7 +275,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         private transient Map<BeanIdentifier, Class<?>> owners = new ConcurrentHashMap<>();
         // the beans whose owners left the chain of a navigation that has not completed: a reroute back to their owner
         // keeps them, and they are destroyed once the navigation completes otherwise
-        private transient Map<BeanIdentifier, OwnedBean> leaving = new ConcurrentHashMap<>();
+        private transient Map<OwnedId, CreatedBean<?>> leaving = new ConcurrentHashMap<>();
         private transient @Nullable UI ui;
 
         /**
@@ -285,25 +285,39 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
          * @param active The classes of the chain entered
          */
         void enter(Set<Class<?>> active) {
-            // a reroute back to their owner
-            leaving.entrySet().removeIf(entry -> {
-                OwnedBean owned = entry.getValue();
-                if (active.contains(owned.owner()) && beans().putIfAbsent(entry.getKey(), owned.bean()) == null) {
-                    owners.put(entry.getKey(), owned.owner());
-                    return true;
-                }
-                return false;
-            });
+            // the departing beans go aside first: a bean of the same identifier may be returning to its owner
             owners.entrySet().removeIf(entry -> {
                 if (active.contains(entry.getValue())) {
                     return false;
                 }
                 CreatedBean<?> bean = beans().remove(entry.getKey());
                 if (bean != null) {
-                    leaving.put(entry.getKey(), new OwnedBean(entry.getValue(), bean));
+                    CreatedBean<?> previous = leaving.put(new OwnedId(entry.getValue(), entry.getKey()), bean);
+                    if (previous != null && previous != bean) {
+                        previous.close();
+                    }
                 }
                 return true;
             });
+            // a reroute back to their owner
+            leaving.entrySet().removeIf(entry -> {
+                OwnedId key = entry.getKey();
+                if (active.contains(key.owner()) && beans().putIfAbsent(key.id(), entry.getValue()) == null) {
+                    owners.put(key.id(), key.owner());
+                    return true;
+                }
+                return false;
+            });
+        }
+
+        /**
+         * Records the owner of a bean of this store.
+         *
+         * @param id    The bean identifier
+         * @param owner The owner
+         */
+        void own(BeanIdentifier id, Class<?> owner) {
+            owners.put(id, owner);
         }
 
         /**
@@ -329,10 +343,10 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
          * Destroys the beans set aside by a navigation.
          */
         void closeLeaving() {
-            for (BeanIdentifier id : List.copyOf(leaving.keySet())) {
-                OwnedBean owned = leaving.remove(id);
-                if (owned != null) {
-                    owned.bean().close();
+            for (OwnedId key : List.copyOf(leaving.keySet())) {
+                CreatedBean<?> bean = leaving.remove(key);
+                if (bean != null) {
+                    bean.close();
                 }
             }
         }
@@ -346,12 +360,12 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         }
 
         /**
-         * A bean and its owner.
+         * A bean identifier under one owner: two owners may each hold a bean of the same identifier.
          *
          * @param owner The owner
-         * @param bean  The bean
+         * @param id    The bean identifier
          */
-        private record OwnedBean(Class<?> owner, CreatedBean<?> bean) {
+        private record OwnedId(Class<?> owner, BeanIdentifier id) {
         }
     }
 }
