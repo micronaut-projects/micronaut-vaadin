@@ -67,12 +67,27 @@ public class VaadinConfigurationProperties {
     }
 
     /**
-     * The URL mapping of the Vaadin servlet. Default value: {@value #DEFAULT_URL_MAPPING}.
+     * The URL mapping of the Vaadin servlet. Default value: {@value #DEFAULT_URL_MAPPING}. Either {@code /*} or
+     * {@code /}, for Vaadin to serve the root of the application, or a path prefix ending in {@code /*}, such as
+     * {@code /ui/*}.
      *
      * @param urlMapping The URL mapping
+     * @throws IllegalArgumentException If the mapping is none of these forms, such as an exact path
      */
     public void setUrlMapping(String urlMapping) {
+        if (!isSupportedUrlMapping(urlMapping)) {
+            throw new IllegalArgumentException("Unsupported vaadin.url-mapping '" + urlMapping
+                + "': use /* or / to serve the root of the application, or a path prefix such as /ui/*");
+        }
         this.urlMapping = urlMapping;
+    }
+
+    private static boolean isSupportedUrlMapping(String urlMapping) {
+        if ("/".equals(urlMapping) || DEFAULT_URL_MAPPING.equals(urlMapping)) {
+            return true;
+        }
+        return urlMapping.length() > 2 && urlMapping.startsWith("/") && urlMapping.endsWith("/*")
+            && urlMapping.indexOf('*') == urlMapping.length() - 1 && !urlMapping.startsWith("//");
     }
 
     /**
