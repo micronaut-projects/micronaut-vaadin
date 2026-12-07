@@ -24,7 +24,8 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
 
-import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.Charset;
@@ -48,11 +49,11 @@ import java.util.TreeMap;
  */
 final class NettyHttpServletResponse implements HttpServletResponse {
 
-    private static final String CHARSET_PARAMETER = "charset=";
+    private static final String CHARSET = "charset";
 
     private final Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private final List<Cookie> cookies = new ArrayList<>();
-    private final ByteArrayOutputStream body = new ByteArrayOutputStream();
+    private final SpooledBody body = new SpooledBody();
     private int status = SC_OK;
     private @Nullable String contentType;
     private @Nullable String characterEncoding;
@@ -63,11 +64,11 @@ final class NettyHttpServletResponse implements HttpServletResponse {
     /**
      * @return The response for Micronaut
      */
-    MutableHttpResponse<byte[]> toHttpResponse() {
+    MutableHttpResponse<?> toHttpResponse() {
         if (writer != null) {
             writer.flush();
         }
-        MutableHttpResponse<byte[]> response = HttpResponse.<byte[]>ok().status(status);
+        MutableHttpResponse<Object> response = HttpResponse.ok().status(status);
         headers.forEach((name, values) -> values.forEach(value -> response.getHeaders().add(name, value)));
         String fullContentType = getContentType();
         if (fullContentType != null) {
@@ -76,10 +77,21 @@ final class NettyHttpServletResponse implements HttpServletResponse {
         for (Cookie cookie : cookies) {
             response.getHeaders().add(HttpHeaders.SET_COOKIE, setCookieHeader(cookie));
         }
-        if (body.size() > 0) {
+        if (body.isSpooled()) {
+            // a large body is sent from its file, which is deleted once it is sent
+            response.getHeaders().set(HttpHeaders.CONTENT_LENGTH, Long.toString(body.size()));
+            response.body(body.toInputStream());
+        } else if (body.size() > 0) {
             response.body(body.toByteArray());
         }
         return response;
+    }
+
+    /**
+     * Deletes what the body spooled to a file, when the response is not sent.
+     */
+    void discard() {
+        body.discard();
     }
 
     @Override
@@ -108,7 +120,12 @@ final class NettyHttpServletResponse implements HttpServletResponse {
         status = sc;
         if (msg != null) {
             setContentType("text/plain");
-            body.writeBytes(msg.getBytes(StandardCharsets.UTF_8));
+            byte[] message = msg.getBytes(StandardCharsets.UTF_8);
+            try {
+                body.write(message, 0, message.length);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
         }
     }
 
@@ -204,9 +221,7 @@ final class NettyHttpServletResponse implements HttpServletResponse {
         if (contentType == null) {
             return null;
         }
-        return characterEncoding == null || contentType.contains(CHARSET_PARAMETER)
-            ? contentType
-            : contentType + ";charset=" + characterEncoding;
+        return characterEncoding == null ? contentType : contentType + ";charset=" + characterEncoding;
     }
 
     @Override
@@ -227,12 +242,12 @@ final class NettyHttpServletResponse implements HttpServletResponse {
                 }
 
                 @Override
-                public void write(int b) {
+                public void write(int b) throws IOException {
                     body.write(b);
                 }
 
                 @Override
-                public void write(byte[] bytes, int offset, int length) {
+                public void write(byte[] bytes, int offset, int length) throws IOException {
                     body.write(bytes, offset, length);
                 }
             };
@@ -277,14 +292,20 @@ final class NettyHttpServletResponse implements HttpServletResponse {
             contentType = null;
             return;
         }
-        int charset = type.toLowerCase(Locale.ROOT).indexOf(CHARSET_PARAMETER);
-        if (charset >= 0) {
-            setCharacterEncoding(type.substring(charset + CHARSET_PARAMETER.length()).trim());
-            String mediaType = type.substring(0, charset).trim();
-            contentType = mediaType.endsWith(";") ? mediaType.substring(0, mediaType.length() - 1).trim() : mediaType;
-        } else {
-            contentType = type;
+        // the charset parameter, quoted or not, becomes the character encoding; the other parameters stay
+        StringBuilder mediaType = new StringBuilder();
+        for (String parameter : splitParameters(type)) {
+            int equals = parameter.indexOf('=');
+            if (!mediaType.isEmpty() && equals > 0
+                && CHARSET.equalsIgnoreCase(parameter.substring(0, equals).trim())) {
+                setCharacterEncoding(unquote(parameter.substring(equals + 1).trim()));
+            } else if (mediaType.isEmpty()) {
+                mediaType.append(parameter);
+            } else {
+                mediaType.append(';').append(parameter);
+            }
         }
+        contentType = mediaType.toString();
     }
 
     @Override
@@ -294,7 +315,7 @@ final class NettyHttpServletResponse implements HttpServletResponse {
 
     @Override
     public int getBufferSize() {
-        return body.size();
+        return SpooledBody.DEFAULT_THRESHOLD;
     }
 
     @Override
@@ -334,6 +355,45 @@ final class NettyHttpServletResponse implements HttpServletResponse {
     @Override
     public Locale getLocale() {
         return locale;
+    }
+
+    /**
+     * @return The media type, then its parameters, split at the semicolons outside quotes, trimmed
+     */
+    private static List<String> splitParameters(String type) {
+        List<String> parts = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean quoted = false;
+        for (int i = 0; i < type.length(); i++) {
+            char c = type.charAt(i);
+            if (c == '"') {
+                quoted = !quoted;
+            } else if (c == '\\' && quoted && i + 1 < type.length()) {
+                current.append(c);
+                c = type.charAt(++i);
+            } else if (c == ';' && !quoted) {
+                addPart(parts, current);
+                current.setLength(0);
+                continue;
+            }
+            current.append(c);
+        }
+        addPart(parts, current);
+        return parts;
+    }
+
+    private static void addPart(List<String> parts, CharSequence part) {
+        String trimmed = part.toString().trim();
+        if (!trimmed.isEmpty()) {
+            parts.add(trimmed);
+        }
+    }
+
+    private static String unquote(String value) {
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+            return value.substring(1, value.length() - 1).replaceAll("\\\\(.)", "$1");
+        }
+        return value;
     }
 
     private static String formatDate(long date) {
