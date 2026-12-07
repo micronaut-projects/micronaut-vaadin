@@ -19,33 +19,56 @@ import io.micronaut.session.Session;
 import io.micronaut.session.SessionStore;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpSessionBindingEvent;
+import jakarta.servlet.http.HttpSessionBindingListener;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.List;
 
 /**
  * An HTTP session of the servlet API over a session of Micronaut Session, which keeps it in its store and
- * tracks it with its cookie.
+ * tracks it with its cookie. Its attributes that are {@link HttpSessionBindingListener}s are told when they are
+ * bound to it and unbound from it: replaced, removed, or with the session, when it is invalidated or expires.
  *
  * @author Graeme Rocher
  * @since 1.0.0
  */
 final class NettyHttpSession implements HttpSession {
 
+    // set on a session whose attributes were unbound when it was invalidated: its deletion from the store does not
+    // unbind them again
+    private static final String UNBOUND = NettyHttpSession.class.getName() + ".UNBOUND";
+
     private final Session session;
     private final SessionStore<Session> sessionStore;
     private final ServletContext servletContext;
+    private final Runnable onInvalidate;
+    private volatile boolean invalidated;
 
     NettyHttpSession(Session session, SessionStore<Session> sessionStore, ServletContext servletContext) {
+        this(session, sessionStore, servletContext, () -> { });
+    }
+
+    /**
+     * @param session        The session of Micronaut
+     * @param sessionStore   Its store
+     * @param servletContext The servlet context
+     * @param onInvalidate   Called when the session is invalidated, before it is deleted: the request that holds it
+     *                       forgets it, so that it is not saved again with the response
+     */
+    NettyHttpSession(Session session, SessionStore<Session> sessionStore, ServletContext servletContext, Runnable onInvalidate) {
         this.session = session;
         this.sessionStore = sessionStore;
         this.servletContext = servletContext;
+        this.onInvalidate = onInvalidate;
     }
 
     @Override
     public long getCreationTime() {
+        checkValid();
         return session.getCreationTime().toEpochMilli();
     }
 
@@ -56,6 +79,7 @@ final class NettyHttpSession implements HttpSession {
 
     @Override
     public long getLastAccessedTime() {
+        checkValid();
         return session.getLastAccessedTime().toEpochMilli();
     }
 
@@ -76,35 +100,94 @@ final class NettyHttpSession implements HttpSession {
 
     @Override
     public @Nullable Object getAttribute(String name) {
+        checkValid();
         return session.get(name).orElse(null);
     }
 
     @Override
     public Enumeration<String> getAttributeNames() {
-        return Collections.enumeration(session.names());
+        checkValid();
+        return Collections.enumeration(session.names().stream().filter(name -> !UNBOUND.equals(name)).toList());
     }
 
     @Override
     public void setAttribute(String name, @Nullable Object value) {
         if (value == null) {
-            session.remove(name);
-        } else {
-            session.put(name, value);
+            removeAttribute(name);
+            return;
+        }
+        checkValid();
+        Object old = session.get(name).orElse(null);
+        if (value != old && value instanceof HttpSessionBindingListener listener) {
+            listener.valueBound(new HttpSessionBindingEvent(this, name, value));
+        }
+        session.put(name, value);
+        if (old != null && old != value && old instanceof HttpSessionBindingListener listener) {
+            listener.valueUnbound(new HttpSessionBindingEvent(this, name, old));
         }
     }
 
     @Override
     public void removeAttribute(String name) {
+        checkValid();
+        Object old = session.get(name).orElse(null);
         session.remove(name);
+        if (old instanceof HttpSessionBindingListener listener) {
+            listener.valueUnbound(new HttpSessionBindingEvent(this, name, old));
+        }
     }
 
     @Override
     public void invalidate() {
-        sessionStore.deleteSession(session.getId());
+        checkValid();
+        onInvalidate.run();
+        session.put(UNBOUND, Boolean.TRUE);
+        try {
+            // as in a servlet container, the listeners may still read the session while they are unbound
+            unbindAll(session, this);
+        } finally {
+            invalidated = true;
+            sessionStore.deleteSession(session.getId());
+        }
     }
 
     @Override
     public boolean isNew() {
+        checkValid();
         return session.isNew();
+    }
+
+    /**
+     * Unbinds the attributes of a session that the store destroyed, when it expired, unless they were unbound when
+     * it was invalidated.
+     *
+     * @param destroyed      The destroyed session
+     * @param sessionStore   Its store
+     * @param servletContext The servlet context
+     */
+    static void destroyed(Session destroyed, SessionStore<Session> sessionStore, ServletContext servletContext) {
+        if (destroyed.get(UNBOUND).isPresent()) {
+            return;
+        }
+        destroyed.put(UNBOUND, Boolean.TRUE);
+        NettyHttpSession session = new NettyHttpSession(destroyed, sessionStore, servletContext);
+        unbindAll(destroyed, session);
+        session.invalidated = true;
+    }
+
+    private static void unbindAll(Session session, HttpSession source) {
+        List<String> names = session.names().stream().filter(name -> !UNBOUND.equals(name)).toList();
+        for (String name : names) {
+            Object value = session.get(name).orElse(null);
+            if (value instanceof HttpSessionBindingListener listener) {
+                listener.valueUnbound(new HttpSessionBindingEvent(source, name, value));
+            }
+        }
+    }
+
+    private void checkValid() {
+        if (invalidated) {
+            throw new IllegalStateException("The session " + session.getId() + " was invalidated");
+        }
     }
 }
