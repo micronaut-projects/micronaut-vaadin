@@ -18,7 +18,7 @@ snippet::io.micronaut.vaadin.docs.views.VisitCounter[tags="counter", indent=0, t
 
 <1> Every view of the same browser tab receives the same counter.
 
-The beans of these scopes can only be resolved while Vaadin processes a request. A `@VaadinSessionScope` bean needs a current session, set by `VaadinSession.getCurrent()`, while `@UIScope` and `@RouteScope` beans also need a current UI, set by `UI.getCurrent()`. Inject them into views and other beans that Vaadin creates.
+The beans of these scopes can only be resolved while Vaadin has a current session or UI. A `@VaadinSessionScope` bean needs a current session, as `VaadinSession.getCurrent()` returns it, while `@UIScope` and `@RouteScope` beans also need a current UI, as `UI.getCurrent()` returns it. Vaadin sets both while it processes a request, and while it runs a `UI.access()` callback, such as one that pushes an update from a background thread. Inject them into views and other beans that Vaadin creates.
 
 A `@RouteScope` bean belongs to the navigation target that was current when it was created. To share it between the views below a layout, name the layout with `@RouteScopeOwner`, on the bean and where it is injected:
 
