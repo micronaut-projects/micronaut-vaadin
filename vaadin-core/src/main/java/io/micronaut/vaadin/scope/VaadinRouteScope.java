@@ -129,7 +129,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
 
         private final transient Map<BeanIdentifier, Class<?>> owners = new ConcurrentHashMap<>();
         private transient @Nullable Class<?> currentTarget;
-        private transient List<? extends Class<?>> currentLayouts = List.of();
+        private transient List<Class<?>> currentLayouts = List.of();
 
         boolean isActive(Class<?> owner) {
             return owner.equals(currentTarget) || currentLayouts.contains(owner);
@@ -137,7 +137,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
 
         void beforeEnter(BeforeEnterEvent event) {
             currentTarget = event.getNavigationTarget();
-            currentLayouts = event.getLayouts();
+            currentLayouts = List.copyOf(event.getLayouts());
             Set<Class<?>> active = new HashSet<>(currentLayouts);
             active.add(currentTarget);
             retain(active);
