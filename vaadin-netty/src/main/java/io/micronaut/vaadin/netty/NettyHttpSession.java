@@ -171,17 +171,33 @@ final class NettyHttpSession implements HttpSession {
         }
         destroyed.put(UNBOUND, Boolean.TRUE);
         NettyHttpSession session = new NettyHttpSession(destroyed, sessionStore, servletContext);
-        unbindAll(destroyed, session);
-        session.invalidated = true;
+        try {
+            unbindAll(destroyed, session);
+        } finally {
+            session.invalidated = true;
+        }
     }
 
     private static void unbindAll(Session session, HttpSession source) {
         List<String> names = session.names().stream().filter(name -> !UNBOUND.equals(name)).toList();
+        RuntimeException failure = null;
         for (String name : names) {
             Object value = session.get(name).orElse(null);
             if (value instanceof HttpSessionBindingListener listener) {
-                listener.valueUnbound(new HttpSessionBindingEvent(source, name, value));
+                // a failing listener does not keep the others from being notified: the session is torn down once
+                try {
+                    listener.valueUnbound(new HttpSessionBindingEvent(source, name, value));
+                } catch (RuntimeException e) {
+                    if (failure == null) {
+                        failure = e;
+                    } else {
+                        failure.addSuppressed(e);
+                    }
+                }
             }
+        }
+        if (failure != null) {
+            throw failure;
         }
     }
 
