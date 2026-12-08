@@ -20,7 +20,6 @@ import com.vaadin.base.devserver.viteproxy.ViteWebsocketConnection;
 import com.vaadin.base.devserver.viteproxy.ViteWebsocketEndpoint;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.http.MediaType;
-import io.micronaut.http.annotation.RouteCondition;
 import io.micronaut.security.annotation.Secured;
 import io.micronaut.websocket.CloseReason;
 import io.micronaut.websocket.WebSocketSession;
@@ -50,7 +49,6 @@ import java.util.concurrent.ExecutionException;
 @Requires(classes = ViteWebsocketConnection.class)
 final class VaadinViteWebSocket {
 
-    private static final String UPGRADE = "#{T(io.micronaut.vaadin.netty.VaadinPushWebSocket).isUpgrade(request)}";
     private static final Logger LOG = LoggerFactory.getLogger(VaadinViteWebSocket.class);
 
     private final VaadinNettyRuntime runtime;
@@ -61,7 +59,6 @@ final class VaadinViteWebSocket {
         this.runtime = runtime;
     }
 
-    @RouteCondition(UPGRADE)
     @OnOpen
     void open(WebSocketSession session) {
         ServerEndpointConfig endpoint = runtime.serverContainer().endpoint(ViteWebsocketEndpoint.class);
@@ -79,7 +76,6 @@ final class VaadinViteWebSocket {
             }));
     }
 
-    @RouteCondition(UPGRADE)
     @OnMessage
     void message(String message, WebSocketSession session) throws ExecutionException, InterruptedException {
         ViteWebsocketConnection connection = connections.get(session.getId());

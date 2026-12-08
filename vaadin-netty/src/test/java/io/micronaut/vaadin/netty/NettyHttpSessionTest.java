@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -120,11 +121,35 @@ class NettyHttpSessionTest {
         assertEquals(List.of("bound", "unbound"), listener.events);
     }
 
+    @Test
+    void listenersThrowingTheSameExceptionDoNotKeepTheOthersFromBeingUnbound() {
+        TestSessionStore store = new TestSessionStore();
+        Session micronaut = store.newSession();
+        NettyServletContext context = new NettyServletContext(getClass().getClassLoader(),
+            new NettyServletRegistration("vaadinServlet", NettyVaadinServlet.class.getName(), List.of("/*")));
+        HttpSession session = new NettyHttpSession(micronaut, store, context);
+        IllegalStateException shared = new IllegalStateException("shared");
+        Listener listener = new Listener();
+        session.setAttribute("a", throwing(shared));
+        session.setAttribute("b", throwing(shared));
+        session.setAttribute("c", listener);
+        session.setAttribute("d", throwing(shared));
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class, session::invalidate);
+        assertSame(shared, failure);
+        assertEquals(0, failure.getSuppressed().length);
+        assertEquals(List.of("bound", "unbound"), listener.events);
+    }
+
     private static HttpSessionBindingListener failing(String message) {
+        return throwing(new IllegalStateException(message));
+    }
+
+    private static HttpSessionBindingListener throwing(RuntimeException failure) {
         return new HttpSessionBindingListener() {
             @Override
             public void valueUnbound(HttpSessionBindingEvent event) {
-                throw new IllegalStateException(message);
+                throw failure;
             }
         };
     }
