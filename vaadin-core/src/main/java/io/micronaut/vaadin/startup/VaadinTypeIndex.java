@@ -33,14 +33,18 @@ import com.vaadin.flow.server.VaadinServiceInitListener;
 import com.vaadin.flow.theme.NoTheme;
 import com.vaadin.flow.theme.Theme;
 import io.micronaut.context.BeanContext;
+import io.micronaut.core.io.service.MicronautMetaServiceLoaderUtils;
 import io.micronaut.inject.BeanDefinition;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.vaadin.VaadinConfigurationProperties;
 import jakarta.inject.Singleton;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.annotation.Annotation;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -72,6 +76,9 @@ public class VaadinTypeIndex {
         Viewport.class, BodySize.class, Inline.class, Inline.Container.class, Meta.class, Meta.Container.class,
         Push.class, PWA.class, Theme.class, NoTheme.class
     );
+
+    // written by the Micronaut Vaadin processor
+    private static final String DEVELOPMENT_TYPES = "io.micronaut.vaadin.startup.DevelopmentTypes";
 
     private final BeanContext beanContext;
     private final List<String> allowedPackages;
@@ -131,7 +138,9 @@ public class VaadinTypeIndex {
 
     /**
      * The types from which Vaadin's development mode finds the frontend dependencies of the application:
-     * every Vaadin type, and the {@code UIInitListener} and {@code VaadinServiceInitListener} beans.
+     * every Vaadin type, the {@code UIInitListener} and {@code VaadinServiceInitListener} beans, and the components and
+     * the other types with frontend dependencies that the Micronaut Vaadin processor indexed: a custom component used
+     * inside a view brings its own modules, and is no bean.
      *
      * @return The entry points of the application for development mode
      */
@@ -139,7 +148,30 @@ public class VaadinTypeIndex {
         Set<Class<?>> types = new LinkedHashSet<>(getTypes());
         types.addAll(typesOf(UIInitListener.class));
         types.addAll(typesOf(VaadinServiceInitListener.class));
+        types.addAll(indexedDevelopmentTypes());
         return Collections.unmodifiableSet(types);
+    }
+
+    private Set<Class<?>> indexedDevelopmentTypes() {
+        Set<Class<?>> types = new LinkedHashSet<>();
+        ClassLoader classLoader = beanContext.getClassLoader();
+        try {
+            for (String name : MicronautMetaServiceLoaderUtils.findMicronautMetaServiceEntries(classLoader, DEVELOPMENT_TYPES)) {
+                load(classLoader, name).filter(this::isSearched).ifPresent(types::add);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the index of the types for development mode", e);
+        }
+        return types;
+    }
+
+    private static Optional<Class<?>> load(ClassLoader classLoader, String name) {
+        try {
+            return Optional.of(Class.forName(name, false, classLoader));
+        } catch (ClassNotFoundException | LinkageError e) {
+            // a type of the index whose dependencies are missing: development mode cannot read it either
+            return Optional.empty();
+        }
     }
 
     @SuppressWarnings("unchecked")
