@@ -85,7 +85,8 @@ abstract class AbstractVaadinScope<A extends Annotation> extends AbstractConcurr
         private static final long serialVersionUID = 1L;
 
         private final Class<?> type;
-        private transient volatile @Nullable AbstractVaadinScope<?> scope;
+        // resolved again after a serialization, under the lock of the handle
+        private transient @Nullable AbstractVaadinScope<?> scope;
 
         ScopeHandle(AbstractVaadinScope<?> scope) {
             this.type = scope.getClass();
@@ -105,7 +106,7 @@ abstract class AbstractVaadinScope<A extends Annotation> extends AbstractConcurr
             }
         }
 
-        private @Nullable AbstractVaadinScope<?> scope() {
+        private synchronized @Nullable AbstractVaadinScope<?> scope() {
             AbstractVaadinScope<?> current = scope;
             if (current == null && VaadinService.getCurrent() instanceof MicronautVaadinServletService service) {
                 current = service.getBeanContext().findBean(type)
