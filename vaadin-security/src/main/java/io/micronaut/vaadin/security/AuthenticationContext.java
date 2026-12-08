@@ -19,7 +19,9 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.server.VaadinRequest;
 import io.micronaut.security.authentication.Authentication;
 import jakarta.inject.Singleton;
+import org.jspecify.annotations.Nullable;
 
+import java.security.Principal;
 import java.util.Optional;
 
 /**
@@ -38,6 +40,11 @@ import java.util.Optional;
  */
 @Singleton
 public class AuthenticationContext {
+
+    private static final String PATH_SEPARATOR = "/";
+    // a form, so that the browser posts and follows the redirect of the endpoint
+    private static final String SUBMIT_LOGOUT = "const form = document.createElement('form');"
+        + " form.method = 'POST'; form.action = $0; document.body.appendChild(form); form.submit();";
 
     private final VaadinSecurityConfiguration configuration;
 
@@ -60,17 +67,17 @@ public class AuthenticationContext {
     }
 
     /**
-     * @return Whether the user of the current request is signed in
+     * @return Whether the user of the current request is signed in: with Micronaut Security, or by the servlet container
      */
     public boolean isAuthenticated() {
-        return getAuthentication().isPresent();
+        return principal().isPresent();
     }
 
     /**
-     * @return The name of the signed in user
+     * @return The name of the signed in user, whoever authenticated it
      */
     public Optional<String> getName() {
-        return getAuthentication().map(Authentication::getName);
+        return principal().map(Principal::getName);
     }
 
     /**
@@ -78,14 +85,39 @@ public class AuthenticationContext {
      * @return Whether the signed in user has the role
      */
     public boolean hasRole(String role) {
-        return getAuthentication().map(authentication -> authentication.getRoles().contains(role)).orElse(false);
+        Optional<Authentication> authentication = getAuthentication();
+        if (authentication.isPresent()) {
+            return authentication.get().getRoles().contains(role);
+        }
+        // a user that the servlet container authenticated has the roles the container knows, as for the access control
+        VaadinRequest request = VaadinRequest.getCurrent();
+        return request != null && request.getUserPrincipal() != null && request.isUserInRole(role);
     }
 
     /**
-     * Signs the user out: the browser goes to the logout endpoint of Micronaut Security,
-     * {@code vaadin.security.logout-path}, which ends the authentication and redirects.
+     * Signs the user out: the browser posts to the logout endpoint of Micronaut Security,
+     * {@code vaadin.security.logout-path} below the context path of the application, which ends the authentication and
+     * redirects. The endpoint takes a {@code POST}, as Micronaut Security does by default.
      */
     public void logout() {
-        UI.getCurrentOrThrow().getPage().setLocation(configuration.getLogoutPath());
+        UI.getCurrentOrThrow().getPage().executeJs(SUBMIT_LOGOUT, logoutUrl(VaadinRequest.getCurrent(), configuration.getLogoutPath()));
+    }
+
+    /**
+     * @param request    The current request, if any
+     * @param logoutPath The path of the logout endpoint
+     * @return The URL of the logout endpoint, below the context path of the application
+     */
+    static String logoutUrl(@Nullable VaadinRequest request, String logoutPath) {
+        String contextPath = request == null ? null : request.getContextPath();
+        if (contextPath == null || contextPath.isEmpty() || PATH_SEPARATOR.equals(contextPath) || !logoutPath.startsWith(PATH_SEPARATOR)) {
+            return logoutPath;
+        }
+        return contextPath + logoutPath;
+    }
+
+    private static Optional<Principal> principal() {
+        VaadinRequest request = VaadinRequest.getCurrent();
+        return request == null ? Optional.empty() : Optional.ofNullable(request.getUserPrincipal());
     }
 }
