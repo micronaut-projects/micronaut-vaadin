@@ -4,6 +4,7 @@ import com.vaadin.browserless.mocks.MockRequest;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.login.LoginForm;
+import com.vaadin.flow.router.RouteNotFoundError;
 import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.VaadinServletRequest;
 import io.micronaut.context.annotation.Property;
@@ -57,8 +58,9 @@ class AccessControlTest extends MicronautBrowserlessTest {
 
         UI.getCurrent().navigate("admin");
 
-        assertFalse(getCurrentView() instanceof AdminView, () -> "navigated to " + getCurrentView());
-        assertFalse(getCurrentView() instanceof LoginView, () -> "navigated to " + getCurrentView());
+        // Vaadin reports the denied access as a view that does not exist: neither the view, the login view, nor an
+        // error of another kind
+        assertInstanceOf(RouteNotFoundError.class, getCurrentView(), () -> "navigated to " + getCurrentView());
     }
 
     /**
