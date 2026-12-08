@@ -170,6 +170,11 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
             store = new RouteBeanStore();
             byKey.put(key, store);
         }
+        if (store.ui != ui && navigation != null && navigation.currentTarget != null) {
+            // the UI navigated before it took the store over, as when its window name arrived after the navigation:
+            // the beans of the owners outside its chain are destroyed, as the navigation would have done
+            store.navigated(navigation.active());
+        }
         // a reload: the new UI of the window takes the beans over
         store.ui = ui;
         if (navigation != null) {
@@ -221,6 +226,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
      * without a window name of its own are destroyed, and so is the empty store of a window.
      */
     private static void close(ScopeHandle handle, UI ui, Navigation navigation) {
+        reconcileWindowName(ui, navigation);
         RouteBeanStore store = navigation.store;
         String key = navigation.key;
         navigation.hold(null, null, null);
@@ -236,6 +242,24 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
                 stores.byKey().remove(key, store);
             }
             destroyRoutes(handle, store);
+        }
+    }
+
+    /**
+     * The window name of a closing UI may have arrived after its last lookup: its store becomes the one of the window
+     * first, so that the next page of the window takes the beans over rather than losing them.
+     */
+    private static void reconcileWindowName(UI ui, Navigation navigation) {
+        RouteBeanStore held = navigation.store;
+        String key = navigation.key;
+        VaadinSession session = ui.getSession();
+        RouteStores stores = session == null ? null : session.getAttribute(RouteStores.class);
+        if (held == null || key == null || stores == null || held.ui != ui) {
+            return;
+        }
+        String windowKey = key(ui);
+        if (!windowKey.equals(navigation.windowKey) && stores.byKey().get(key) == held) {
+            lateWindowName(ui, navigation, stores.byKey(), windowKey);
         }
     }
 
@@ -297,6 +321,14 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
 
         boolean isActive(Class<?> owner) {
             return owner.equals(currentTarget) || currentLayouts.contains(owner);
+        }
+
+        Set<Class<?>> active() {
+            Set<Class<?>> active = new HashSet<>(currentLayouts);
+            if (currentTarget != null) {
+                active.add(currentTarget);
+            }
+            return active;
         }
 
         void hold(@Nullable RouteBeanStore store, @Nullable String key, @Nullable String windowKey) {
