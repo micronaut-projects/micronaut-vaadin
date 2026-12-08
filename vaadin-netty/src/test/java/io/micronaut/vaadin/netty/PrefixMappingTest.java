@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Vaadin mapped under a prefix: the rest of the application belongs to Micronaut.
  */
 @MicronautTest
+@Property(name = "spec.name", value = "PrefixMappingTest")
 @Property(name = "vaadin.production-mode", value = "true")
 @Property(name = "vaadin.eager-server-load", value = "true")
 @Property(name = "vaadin.url-mapping", value = "/ui/*")
@@ -40,6 +41,13 @@ class PrefixMappingTest {
     }
 
     @Test
+    void aRouteOfTheApplicationBelowThePrefixWins() {
+        assertEquals("Served by a controller", client.toBlocking().retrieve("/ui/status"));
+        String body = client.toBlocking().retrieve("/ui/");
+        assertTrue(body.contains("Hello from Vaadin"), body);
+    }
+
+    @Test
     void theRestBelongsToMicronaut() {
         assertEquals("Hello from Micronaut", client.toBlocking().retrieve("/api/hello"));
         BlockingHttpClient blocking = client.toBlocking();
@@ -49,6 +57,6 @@ class PrefixMappingTest {
 
     @Test
     void pushOpensAWebSocketAtThePrefixPath() {
-        assertTrue(WebSockets.upgrades(URI.create("ws://localhost:" + server.getPort() + "/ui/VAADIN/push?v-r=push&v-uiId=0&v-pushId=none")));
+        assertEquals(WebSockets.SWITCHING_PROTOCOLS, WebSockets.handshake(URI.create("ws://localhost:" + server.getPort() + "/ui/VAADIN/push?v-r=push&v-uiId=0&v-pushId=none")));
     }
 }
