@@ -25,6 +25,7 @@ import java.util.regex.Pattern;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Vaadin in a real browser: the client loads, talks to the server, and receives pushed updates.
@@ -151,6 +152,12 @@ class BrowserTest {
                 transports.add(transport);
             }
         });
+        List<String> sockets = new CopyOnWriteArrayList<>();
+        page.onWebSocket(socket -> {
+            if (socket.url().contains("/VAADIN/push")) {
+                sockets.add(socket.url());
+            }
+        });
         // click once a poll waits for updates, past Atmosphere's handshake: an update pushed during the
         // handshake is a race between Vaadin and Atmosphere's client, whatever the server
         page.waitForRequest(request -> "long-polling".equals(queryParameter(request.url(), ATMOSPHERE_TRANSPORT))
@@ -159,6 +166,7 @@ class BrowserTest {
         page.locator("#start").click();
         assertThat(page.locator("#status")).hasText("pushed");
         assertFalse(transports.contains("websocket"), "transports: " + transports);
+        assertTrue(sockets.isEmpty(), "WebSockets: " + sockets);
     }
 
     @Test
