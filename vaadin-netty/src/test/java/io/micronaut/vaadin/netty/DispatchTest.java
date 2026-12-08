@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -55,5 +57,22 @@ class DispatchTest {
         ExecutionException failure = assertThrows(ExecutionException.class, () -> result.get(5, TimeUnit.SECONDS));
         assertInstanceOf(IllegalStateException.class, failure.getCause());
         assertEquals(0, released.get());
+    }
+
+    @Test
+    void anErrorOfATaskOnAnotherThreadFailsTheResult() throws Exception {
+        AtomicInteger released = new AtomicInteger();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            CompletableFuture<String> result = VaadinNettyRuntime.<String>dispatch(executor, () -> {
+                throw new AssertionError("broken");
+            }, released::incrementAndGet).toCompletableFuture();
+
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> result.get(5, TimeUnit.SECONDS));
+            assertInstanceOf(AssertionError.class, failure.getCause());
+            assertEquals(0, released.get());
+        } finally {
+            executor.shutdownNow();
+        }
     }
 }
