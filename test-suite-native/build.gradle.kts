@@ -53,6 +53,10 @@ val nativeBrowserTest by tasks.registering(Test::class) {
     testClassesDirs = sourceSets["test"].output.classesDirs
     classpath = sourceSets["test"].runtimeClasspath
     useJUnitPlatform()
+    // the message of a failure, which the summary of the build omits otherwise
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dnative.executable=${executable.get().asFile.absolutePath}") })
 }
 
