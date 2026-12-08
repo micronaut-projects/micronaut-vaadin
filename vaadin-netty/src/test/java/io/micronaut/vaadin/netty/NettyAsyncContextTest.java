@@ -61,7 +61,6 @@ class NettyAsyncContextTest {
         NettyAsyncContext asyncContext = asyncContext();
         assertTrue(request.isAsyncSupported());
         assertTrue(request.isAsyncStarted());
-        assertSame(asyncContext, request.startAsync(request, response));
         assertSame(asyncContext, request.getAsyncContext());
         assertSame(asyncContext, request.asyncContext());
         assertSame(request, asyncContext.getRequest());
@@ -71,16 +70,94 @@ class NettyAsyncContextTest {
 
     @Test
     void theRequestAndResponseGivenToStartAsyncAreKept() {
-        NettyAsyncContext asyncContext = asyncContext();
+        NettyHttpServletRequest fresh = freshRequest();
         HttpServletResponseWrapper wrapped = new HttpServletResponseWrapper(response);
-        assertSame(asyncContext, request.startAsync(request, wrapped));
+        NettyAsyncContext asyncContext = (NettyAsyncContext) fresh.startAsync(fresh, wrapped);
+        assertSame(fresh, asyncContext.getRequest());
         assertSame(wrapped, asyncContext.getResponse());
         assertFalse(asyncContext.hasOriginalRequestAndResponse());
+    }
 
-        // startAsync() goes back to the originals
-        assertSame(asyncContext, request.startAsync());
-        assertSame(response, asyncContext.getResponse());
-        assertTrue(asyncContext.hasOriginalRequestAndResponse());
+    @Test
+    void aRequestStartsAsynchronousOnce() {
+        // each overload, on a fresh request: the second start in the same dispatch fails, whichever overload it uses
+        NettyHttpServletRequest original = freshRequest();
+        original.startAsync();
+        assertThrows(IllegalStateException.class, original::startAsync);
+        assertThrows(IllegalStateException.class, () -> original.startAsync(original, response));
+
+        NettyHttpServletRequest wrapped = freshRequest();
+        wrapped.startAsync(wrapped, new HttpServletResponseWrapper(response));
+        assertThrows(IllegalStateException.class, () -> wrapped.startAsync(wrapped, response));
+        assertThrows(IllegalStateException.class, wrapped::startAsync);
+    }
+
+    @Test
+    void aListenerHasTheRequestAndResponseItWasRegisteredWith() throws Exception {
+        NettyAsyncContext asyncContext = asyncContext();
+        HttpServletResponseWrapper first = new HttpServletResponseWrapper(response);
+        HttpServletResponseWrapper second = new HttpServletResponseWrapper(response);
+        List<Object> responses = new CopyOnWriteArrayList<>();
+        asyncContext.addListener(recording(responses), request, first);
+        asyncContext.addListener(recording(responses), request, second);
+        asyncContext.addListener(recording(responses));
+        asyncContext.complete();
+        asyncContext.whenComplete().get(5, TimeUnit.SECONDS);
+        assertEquals(List.of(first, second, response), responses);
+    }
+
+    @Test
+    void aListenerCompletingOnTimeoutWaitsForTheOthers() throws Exception {
+        NettyAsyncContext asyncContext = asyncContext();
+        asyncContext.setTimeout(10);
+        CompletableFuture<Void> completion = new CompletableFuture<>();
+        asyncContext.addListener(new AsyncListener() {
+            @Override
+            public void onComplete(AsyncEvent event) {
+                events.add("completer complete");
+            }
+
+            @Override
+            public void onTimeout(AsyncEvent event) {
+                event.getAsyncContext().complete();
+            }
+
+            @Override
+            public void onError(AsyncEvent event) {
+                // not called
+            }
+
+            @Override
+            public void onStartAsync(AsyncEvent event) {
+                // not called
+            }
+        });
+        asyncContext.addListener(new AsyncListener() {
+            @Override
+            public void onComplete(AsyncEvent event) {
+                events.add("second complete");
+            }
+
+            @Override
+            public void onTimeout(AsyncEvent event) {
+                // the first listener completed the context: the response is not sent yet
+                events.add("second timeout, sent " + completion.isDone());
+            }
+
+            @Override
+            public void onError(AsyncEvent event) {
+                // not called
+            }
+
+            @Override
+            public void onStartAsync(AsyncEvent event) {
+                // not called
+            }
+        });
+        asyncContext.whenComplete().whenComplete((done, failure) -> completion.complete(null));
+        completion.get(5, TimeUnit.SECONDS);
+        assertEquals(List.of("second timeout, sent false", "completer complete", "second complete"), events);
+        assertEquals(NettyAsyncContext.State.COMPLETE, asyncContext.state());
     }
 
     @Test
@@ -199,6 +276,37 @@ class NettyAsyncContextTest {
         assertThrows(UnsupportedOperationException.class, () -> asyncContext.dispatch("/other"));
         assertThrows(UnsupportedOperationException.class, () -> asyncContext.dispatch(servletContext, "/other"));
         assertThrows(UnsupportedOperationException.class, () -> asyncContext.createListener(AsyncListener.class));
+    }
+
+    private NettyHttpServletRequest freshRequest() {
+        NettyHttpServletRequest fresh = new NettyHttpServletRequest(HttpRequest.GET("/push"),
+            new ByteArrayInputStream(new byte[0]), servletContext, new TestSessionStore(), "", "/push");
+        fresh.setAsyncContextFactory(() -> new NettyAsyncContext(fresh, response, new ScheduledExecutorTaskScheduler(executor), executor));
+        return fresh;
+    }
+
+    private static AsyncListener recording(List<Object> responses) {
+        return new AsyncListener() {
+            @Override
+            public void onComplete(AsyncEvent event) {
+                responses.add(event.getSuppliedResponse());
+            }
+
+            @Override
+            public void onTimeout(AsyncEvent event) {
+                // not called
+            }
+
+            @Override
+            public void onError(AsyncEvent event) {
+                // not called
+            }
+
+            @Override
+            public void onStartAsync(AsyncEvent event) {
+                // not called
+            }
+        };
     }
 
     private AsyncListener listener(String name) {
