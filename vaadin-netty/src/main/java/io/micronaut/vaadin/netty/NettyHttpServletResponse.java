@@ -65,8 +65,19 @@ final class NettyHttpServletResponse implements HttpServletResponse {
      * @return The response for Micronaut
      */
     MutableHttpResponse<Object> toHttpResponse() {
-        if (writer != null) {
-            writer.flush();
+        try {
+            return newHttpResponse();
+        } catch (RuntimeException e) {
+            // a response that cannot be sent deletes what it spooled
+            body.discard();
+            throw e;
+        }
+    }
+
+    private MutableHttpResponse<Object> newHttpResponse() {
+        // a writer swallows the failures of the body: a page it failed to write is not sent truncated
+        if (writer != null && writer.checkError()) {
+            throw new UncheckedIOException(new IOException("Vaadin failed to write the response"));
         }
         MutableHttpResponse<Object> response = HttpResponse.ok().status(status);
         headers.forEach((name, values) -> values.forEach(value -> response.getHeaders().add(name, value)));

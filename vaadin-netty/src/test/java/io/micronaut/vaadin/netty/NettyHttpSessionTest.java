@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -95,6 +96,37 @@ class NettyHttpSessionTest {
         NettyHttpSession.destroyed(micronaut, store, context);
         NettyHttpSession.destroyed(micronaut, store, context);
         assertEquals(List.of("bound", "unbound"), listener.events);
+    }
+
+    @Test
+    void aFailingListenerDoesNotKeepTheOthersFromBeingUnbound() {
+        TestSessionStore store = new TestSessionStore();
+        Session micronaut = store.newSession();
+        NettyServletContext context = new NettyServletContext(getClass().getClassLoader(),
+            new NettyServletRegistration("vaadinServlet", NettyVaadinServlet.class.getName(), List.of("/*")));
+        HttpSession session = new NettyHttpSession(micronaut, store, context);
+        Listener listener = new Listener();
+        session.setAttribute("a", failing("first"));
+        session.setAttribute("b", listener);
+        session.setAttribute("c", failing("second"));
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class, session::invalidate);
+        assertEquals(List.of("bound", "unbound"), listener.events);
+        assertEquals(1, failure.getSuppressed().length);
+        assertEquals(Set.of("first", "second"), Set.of(failure.getMessage(), failure.getSuppressed()[0].getMessage()));
+        // the session is torn down once all the same
+        assertThrows(IllegalStateException.class, () -> session.getAttribute("b"));
+        NettyHttpSession.destroyed(micronaut, store, context);
+        assertEquals(List.of("bound", "unbound"), listener.events);
+    }
+
+    private static HttpSessionBindingListener failing(String message) {
+        return new HttpSessionBindingListener() {
+            @Override
+            public void valueUnbound(HttpSessionBindingEvent event) {
+                throw new IllegalStateException(message);
+            }
+        };
     }
 
     private static final class Listener implements HttpSessionBindingListener {
