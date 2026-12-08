@@ -63,9 +63,9 @@ final class VaadinTypeNames {
 
     /**
      * The directory below META-INF of the index of the types of the application that Vaadin's development mode handles:
-     * it reads the frontend dependencies of the application from them. One empty file per type, named after it. Not a
-     * Micronaut service descriptor: the native image registers every type of those for reflective instantiation, and
-     * a component may have no constructor without parameters.
+     * it reads the frontend dependencies of the application from them. One file per type, named after the binary name of
+     * the type, which holds that name too. Not a Micronaut service descriptor: the native image registers every type of
+     * those for reflective instantiation, and a component may have no constructor without parameters.
      */
     static final String DEVELOPMENT_TYPES = "micronaut-vaadin/development-types/";
 
