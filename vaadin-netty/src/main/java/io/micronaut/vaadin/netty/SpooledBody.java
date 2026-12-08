@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -179,6 +180,12 @@ final class SpooledBody extends OutputStream {
         if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
             return Files.createTempFile(PREFIX, ".tmp", PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         }
-        return Files.createTempFile(PREFIX, ".tmp");
+        File spooled = Files.createTempFile(PREFIX, ".tmp").toFile();
+        boolean restricted = spooled.setReadable(true, true) & spooled.setWritable(true, true);
+        if (!restricted) {
+            Files.deleteIfExists(spooled.toPath());
+            throw new IOException("Cannot restrict the spooled body of a response to the user running the application");
+        }
+        return spooled.toPath();
     }
 }
