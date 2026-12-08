@@ -41,6 +41,7 @@ import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.JarURLConnection;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
@@ -182,18 +183,35 @@ public class VaadinTypeIndex {
      */
     static Set<String> developmentTypeNames(ClassLoader classLoader) throws IOException {
         Set<String> names = new LinkedHashSet<>();
+        Set<URL> jars = new LinkedHashSet<>();
         Enumeration<URL> locations = classLoader.getResources(DEVELOPMENT_TYPES);
         while (locations.hasMoreElements()) {
             URL location = locations.nextElement();
             switch (location.getProtocol()) {
                 case "file" -> addFileNames(location, names);
-                case "jar" -> addJarEntryNames(location, names);
+                case "jar" -> jars.add(jarFile(location));
                 default -> {
                     // a location that cannot be listed, such as one of a custom class loader: development mode reads none of it
                 }
             }
         }
+        // a JAR file without an entry for the directory of the index is not found through it: the JAR files that have a
+        // manifest are searched too
+        Enumeration<URL> manifests = classLoader.getResources(JarFile.MANIFEST_NAME);
+        while (manifests.hasMoreElements()) {
+            URL manifest = manifests.nextElement();
+            if ("jar".equals(manifest.getProtocol())) {
+                jars.add(jarFile(manifest));
+            }
+        }
+        for (URL jar : jars) {
+            addJarEntryNames(jar, names);
+        }
         return names;
+    }
+
+    private static URL jarFile(URL entry) throws IOException {
+        return ((JarURLConnection) entry.openConnection()).getJarFileURL();
     }
 
     private static void addFileNames(URL directory, Set<String> names) throws IOException {
@@ -204,16 +222,16 @@ public class VaadinTypeIndex {
         }
     }
 
-    private static void addJarEntryNames(URL directory, Set<String> names) throws IOException {
-        JarURLConnection connection = (JarURLConnection) directory.openConnection();
+    private static void addJarEntryNames(URL jar, Set<String> names) throws IOException {
+        JarURLConnection connection = (JarURLConnection) URI.create("jar:" + jar + "!/").toURL().openConnection();
         connection.setUseCaches(false);
-        String prefix = connection.getEntryName();
-        try (JarFile jar = connection.getJarFile()) {
-            Enumeration<JarEntry> entries = jar.entries();
+        try (JarFile file = connection.getJarFile()) {
+            Enumeration<JarEntry> entries = file.entries();
             while (entries.hasMoreElements()) {
                 String entry = entries.nextElement().getName();
-                if (entry.length() > prefix.length() && entry.startsWith(prefix) && entry.indexOf('/', prefix.length()) < 0) {
-                    names.add(entry.substring(prefix.length()));
+                if (entry.length() > DEVELOPMENT_TYPES.length() && entry.startsWith(DEVELOPMENT_TYPES)
+                    && entry.indexOf('/', DEVELOPMENT_TYPES.length()) < 0) {
+                    names.add(entry.substring(DEVELOPMENT_TYPES.length()));
                 }
             }
         }
