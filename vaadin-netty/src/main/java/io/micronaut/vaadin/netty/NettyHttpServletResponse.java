@@ -64,7 +64,7 @@ final class NettyHttpServletResponse implements HttpServletResponse {
     /**
      * @return The response for Micronaut
      */
-    MutableHttpResponse<?> toHttpResponse() {
+    MutableHttpResponse<Object> toHttpResponse() {
         if (writer != null) {
             writer.flush();
         }
@@ -364,13 +364,16 @@ final class NettyHttpServletResponse implements HttpServletResponse {
         List<String> parts = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean quoted = false;
+        boolean escaped = false;
         for (int i = 0; i < type.length(); i++) {
             char c = type.charAt(i);
-            if (c == '"') {
+            if (escaped) {
+                // the character after a backslash in a quoted string is literal
+                escaped = false;
+            } else if (c == '"') {
                 quoted = !quoted;
-            } else if (c == '\\' && quoted && i + 1 < type.length()) {
-                current.append(c);
-                c = type.charAt(++i);
+            } else if (c == '\\' && quoted) {
+                escaped = true;
             } else if (c == ';' && !quoted) {
                 addPart(parts, current);
                 current.setLength(0);

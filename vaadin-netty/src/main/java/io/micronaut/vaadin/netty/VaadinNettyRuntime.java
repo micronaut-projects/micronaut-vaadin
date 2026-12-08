@@ -118,7 +118,7 @@ final class VaadinNettyRuntime {
      * @param body    Its body
      * @return The response
      */
-    HttpResponse<?> service(HttpRequest<?> request, AsyncRequestBody body) {
+    HttpResponse<Object> service(HttpRequest<?> request, AsyncRequestBody body) {
         String path = relativePath(request);
         String servletPath;
         @Nullable String pathInfo;
