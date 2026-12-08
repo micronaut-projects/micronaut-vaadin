@@ -38,6 +38,7 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -107,6 +108,8 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         if (navigation == null) {
             throw new IllegalStateException("The route scope is not available for this UI: the Vaadin service in use is not a MicronautVaadinServletService");
         }
+        // a UI read back from a serialized session has its chain, but no navigation has told the scope yet
+        navigation.restoreChain(ui.getInternals().getActiveRouterTargetsChain());
         Class<?> declaredOwner = creationContext.definition().classValue(RouteScopeOwner.class).orElse(null);
         Class<?> owner;
         if (declaredOwner != null) {
@@ -274,6 +277,24 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         private transient @Nullable RouteBeanStore store;
         private transient @Nullable String key;
         private transient @Nullable String windowKey;
+
+        /**
+         * Takes the chain of a UI that shows a view but whose navigation the scope did not follow, such as a UI
+         * read back from a serialized session.
+         *
+         * @param chain The active chain of the UI: its navigation target, then its layouts
+         */
+        void restoreChain(List<? extends HasElement> chain) {
+            if (currentTarget != null || chain.isEmpty()) {
+                return;
+            }
+            currentTarget = chain.get(0).getClass();
+            List<Class<?>> layouts = new ArrayList<>();
+            for (HasElement layout : chain.subList(1, chain.size())) {
+                layouts.add(layout.getClass());
+            }
+            currentLayouts = List.copyOf(layouts);
+        }
 
         boolean isActive(Class<?> owner) {
             return owner.equals(currentTarget) || currentLayouts.contains(owner);

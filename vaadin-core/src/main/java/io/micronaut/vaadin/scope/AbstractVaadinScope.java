@@ -15,10 +15,12 @@
  */
 package io.micronaut.vaadin.scope;
 
+import com.vaadin.flow.server.VaadinService;
 import io.micronaut.context.scope.AbstractConcurrentCustomScope;
 import io.micronaut.context.scope.CreatedBean;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.inject.BeanIdentifier;
+import io.micronaut.vaadin.MicronautVaadinServletService;
 import org.jspecify.annotations.Nullable;
 
 import java.io.Serial;
@@ -73,28 +75,46 @@ abstract class AbstractVaadinScope<A extends Annotation> extends AbstractConcurr
 
     /**
      * A reference to a scope that survives the serialization of a session without serializing the scope: once
-     * read back, it refers to no scope, and the beans of the stores, which are not serialized either, are gone.
+     * read back, it refers to the scope of the same type of the application that serves the session, through the
+     * current Vaadin service, so that the beans created in a restored session are destroyed with it too. The beans
+     * of the stores are not serialized: those of before the serialization are gone.
      */
     static final class ScopeHandle implements Serializable {
 
         @Serial
         private static final long serialVersionUID = 1L;
 
-        private final transient @Nullable AbstractVaadinScope<?> scope;
+        private final Class<?> type;
+        private transient volatile @Nullable AbstractVaadinScope<?> scope;
 
         ScopeHandle(AbstractVaadinScope<?> scope) {
+            this.type = scope.getClass();
             this.scope = scope;
         }
 
         /**
-         * Destroys the beans of a store, unless the handle was read back from a serialized session.
+         * Destroys the beans of a store, with the scope of the current Vaadin service if the handle was read back
+         * from a serialized session.
          *
          * @param store The store
          */
         void destroy(BeanStore store) {
-            if (scope != null) {
-                scope.destroy(store);
+            AbstractVaadinScope<?> current = scope();
+            if (current != null) {
+                current.destroy(store);
             }
+        }
+
+        private @Nullable AbstractVaadinScope<?> scope() {
+            AbstractVaadinScope<?> current = scope;
+            if (current == null && VaadinService.getCurrent() instanceof MicronautVaadinServletService service) {
+                current = service.getBeanContext().findBean(type)
+                    .filter(AbstractVaadinScope.class::isInstance)
+                    .map(AbstractVaadinScope.class::cast)
+                    .orElse(null);
+                scope = current;
+            }
+            return current;
         }
     }
 
