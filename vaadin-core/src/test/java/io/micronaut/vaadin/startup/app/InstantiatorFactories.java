@@ -16,4 +16,9 @@ public class InstantiatorFactories {
     InstantiatorFactory factoryMade() {
         return new FactoryMadeInstantiatorFactory();
     }
+
+    @Singleton
+    SingleService singleService() {
+        return new FactoryMadeSingleService();
+    }
 }

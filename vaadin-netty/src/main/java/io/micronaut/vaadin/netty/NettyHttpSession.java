@@ -190,7 +190,8 @@ final class NettyHttpSession implements HttpSession {
                 } catch (RuntimeException e) {
                     if (failure == null) {
                         failure = e;
-                    } else {
+                    } else if (failure != e) {
+                        // a listener may rethrow an exception another one threw, which cannot suppress itself
                         failure.addSuppressed(e);
                     }
                 }
