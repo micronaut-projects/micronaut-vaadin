@@ -183,7 +183,7 @@ public class VaadinTypeIndex {
      */
     static Set<String> developmentTypeNames(ClassLoader classLoader) throws IOException {
         Set<String> names = new LinkedHashSet<>();
-        Set<URL> jars = new LinkedHashSet<>();
+        Set<URI> jars = new LinkedHashSet<>();
         Enumeration<URL> locations = classLoader.getResources(DEVELOPMENT_TYPES);
         while (locations.hasMoreElements()) {
             URL location = locations.nextElement();
@@ -204,14 +204,19 @@ public class VaadinTypeIndex {
                 jars.add(jarFile(manifest));
             }
         }
-        for (URL jar : jars) {
+        for (URI jar : jars) {
             addJarEntryNames(jar, names);
         }
         return names;
     }
 
-    private static URL jarFile(URL entry) throws IOException {
-        return ((JarURLConnection) entry.openConnection()).getJarFileURL();
+    private static URI jarFile(URL entry) throws IOException {
+        URL jar = ((JarURLConnection) entry.openConnection()).getJarFileURL();
+        try {
+            return jar.toURI();
+        } catch (URISyntaxException e) {
+            throw new IOException("Cannot read the JAR file " + jar, e);
+        }
     }
 
     private static void addFileNames(URL directory, Set<String> names) throws IOException {
@@ -222,7 +227,7 @@ public class VaadinTypeIndex {
         }
     }
 
-    private static void addJarEntryNames(URL jar, Set<String> names) throws IOException {
+    private static void addJarEntryNames(URI jar, Set<String> names) throws IOException {
         JarURLConnection connection = (JarURLConnection) URI.create("jar:" + jar + "!/").toURL().openConnection();
         connection.setUseCaches(false);
         try (JarFile file = connection.getJarFile()) {
