@@ -20,6 +20,11 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.inject.ast.ClassElement;
 import io.micronaut.inject.visitor.TypeElementVisitor;
 import io.micronaut.inject.visitor.VisitorContext;
+import io.micronaut.inject.writer.GeneratedFile;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.io.Writer;
 
 /**
  * Makes the concrete classes that Vaadin instantiates through its {@code Instantiator} into beans:
@@ -45,7 +50,7 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
     public void visitClass(ClassElement element, VisitorContext context) {
         if (isDevelopmentType(element)) {
             // an index for development mode, which reads the frontend dependencies of every component, bean or not
-            context.visitServiceDescriptor(VaadinTypeNames.DEVELOPMENT_TYPES, element.getName(), element);
+            context.visitMetaInfFile(VaadinTypeNames.DEVELOPMENT_TYPES + element.getName(), element).ifPresent(file -> writeEntry(file, element.getName()));
         }
         // records too: one can implement a Vaadin interface, such as the application shell
         if (element.isAbstract() || element.isInterface() || element.isEnum() || element.hasStereotype(Bean.class)) {
@@ -63,6 +68,15 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
                 element.addAssociatedBean(element);
                 return;
             }
+        }
+    }
+
+    private static void writeEntry(GeneratedFile file, String type) {
+        try (Writer writer = file.openWriter()) {
+            // the name of the file is the entry: its content names the type too, for whoever reads it
+            writer.write(type);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot write the index entry " + file.getName(), e);
         }
     }
 
