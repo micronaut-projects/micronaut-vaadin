@@ -61,6 +61,50 @@ final class VaadinTypeNames {
         "com.vaadin.flow.theme.NoTheme"
     );
 
+    /**
+     * The service descriptor that lists the types of the application that Vaadin's development mode handles: it reads
+     * the frontend dependencies of the application from them.
+     */
+    static final String DEVELOPMENT_TYPES = "io.micronaut.vaadin.startup.DevelopmentTypes";
+
+    /**
+     * The supertypes that the development mode listener of Vaadin handles, as a servlet container passes them.
+     */
+    static final List<String> DEVELOPMENT_SUPERTYPES = List.of(
+        "com.vaadin.flow.component.Component",
+        "com.vaadin.flow.internal.Template",
+        "com.vaadin.flow.server.UIInitListener",
+        "com.vaadin.flow.server.VaadinServiceInitListener",
+        "com.vaadin.flow.component.WebComponentExporter",
+        "com.vaadin.flow.component.WebComponentExporterFactory",
+        "com.vaadin.flow.router.HasErrorParameter",
+        "com.vaadin.flow.component.page.AppShellConfigurator",
+        "com.vaadin.flow.server.frontend.TypeScriptBootstrapModifier",
+        "com.vaadin.base.devserver.DevToolsMessageHandler"
+    );
+
+    /**
+     * The annotations that the development mode listener of Vaadin handles.
+     */
+    static final List<String> DEVELOPMENT_ANNOTATIONS = List.of(
+        ROUTE,
+        LAYOUT,
+        "com.vaadin.flow.component.dependency.NpmPackage",
+        "com.vaadin.flow.component.dependency.NpmPackage$Container",
+        "com.vaadin.flow.component.dependency.JsModule",
+        "com.vaadin.flow.component.dependency.JsModule$Container",
+        "com.vaadin.flow.component.dependency.CssImport",
+        "com.vaadin.flow.component.dependency.CssImport$Container",
+        "com.vaadin.flow.component.dependency.JavaScript",
+        "com.vaadin.flow.component.dependency.JavaScript$Container",
+        "com.vaadin.flow.component.dependency.StyleSheet",
+        "com.vaadin.flow.component.dependency.StyleSheet$Container",
+        "com.vaadin.flow.theme.Theme",
+        "com.vaadin.flow.theme.NoTheme",
+        "com.vaadin.flow.server.PWA",
+        "com.vaadin.flow.server.LoadDependenciesOnStartup"
+    );
+
     private VaadinTypeNames() {
     }
 }

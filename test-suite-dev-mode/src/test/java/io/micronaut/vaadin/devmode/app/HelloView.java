@@ -8,5 +8,6 @@ import com.vaadin.flow.router.Route;
 public class HelloView extends VerticalLayout {
     public HelloView(GreetingService greetingService) {
         add(new Span(greetingService.greet("from Vaadin")));
+        add(new DetailsBadge());
     }
 }
