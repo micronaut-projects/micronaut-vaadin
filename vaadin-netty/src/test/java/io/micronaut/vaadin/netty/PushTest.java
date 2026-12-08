@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.net.URI;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -64,7 +64,7 @@ class PushTest {
 
     @Test
     void otherPathsAreNotPushEndpoints() {
-        assertFalse(WebSockets.upgrades(URI.create("ws://localhost:" + server.getPort() + "/other/VAADIN/push")));
-        assertFalse(WebSockets.upgrades(URI.create("ws://localhost:" + server.getPort() + "/apps/ui/VAADIN/push")));
+        assertEquals(404, WebSockets.handshake(URI.create("ws://localhost:" + server.getPort() + "/other/VAADIN/push")));
+        assertEquals(404, WebSockets.handshake(URI.create("ws://localhost:" + server.getPort() + "/apps/ui/VAADIN/push")));
     }
 }
