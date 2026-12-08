@@ -4,12 +4,14 @@ import io.micronaut.http.HttpRequest;
 import io.micronaut.scheduling.ScheduledExecutorTaskScheduler;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -24,6 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -95,15 +98,24 @@ class NettyAsyncContextTest {
     @Test
     void aListenerHasTheRequestAndResponseItWasRegisteredWith() throws Exception {
         NettyAsyncContext asyncContext = asyncContext();
-        HttpServletResponseWrapper first = new HttpServletResponseWrapper(response);
-        HttpServletResponseWrapper second = new HttpServletResponseWrapper(response);
-        List<Object> responses = new CopyOnWriteArrayList<>();
-        asyncContext.addListener(recording(responses), request, first);
-        asyncContext.addListener(recording(responses), request, second);
-        asyncContext.addListener(recording(responses));
+        HttpServletRequestWrapper firstRequest = new HttpServletRequestWrapper(request);
+        HttpServletResponseWrapper firstResponse = new HttpServletResponseWrapper(response);
+        HttpServletRequestWrapper secondRequest = new HttpServletRequestWrapper(request);
+        HttpServletResponseWrapper secondResponse = new HttpServletResponseWrapper(response);
+        List<List<Object>> supplied = new CopyOnWriteArrayList<>();
+        asyncContext.addListener(recording(supplied), firstRequest, firstResponse);
+        asyncContext.addListener(recording(supplied), secondRequest, secondResponse);
+        // registered without a pair: neither is supplied
+        asyncContext.addListener(recording(supplied));
         asyncContext.complete();
         asyncContext.whenComplete().get(5, TimeUnit.SECONDS);
-        assertEquals(List.of(first, second, response), responses);
+        assertEquals(3, supplied.size());
+        assertSame(firstRequest, supplied.get(0).get(0));
+        assertSame(firstResponse, supplied.get(0).get(1));
+        assertSame(secondRequest, supplied.get(1).get(0));
+        assertSame(secondResponse, supplied.get(1).get(1));
+        assertNull(supplied.get(2).get(0));
+        assertNull(supplied.get(2).get(1));
     }
 
     @Test
@@ -285,11 +297,11 @@ class NettyAsyncContextTest {
         return fresh;
     }
 
-    private static AsyncListener recording(List<Object> responses) {
+    private static AsyncListener recording(List<List<Object>> supplied) {
         return new AsyncListener() {
             @Override
             public void onComplete(AsyncEvent event) {
-                responses.add(event.getSuppliedResponse());
+                supplied.add(Arrays.asList(event.getSuppliedRequest(), event.getSuppliedResponse()));
             }
 
             @Override
