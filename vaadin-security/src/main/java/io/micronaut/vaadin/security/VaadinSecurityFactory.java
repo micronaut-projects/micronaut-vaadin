@@ -135,7 +135,7 @@ public class VaadinSecurityFactory {
         private static @Nullable String urlOf(RouteConfiguration routes, Class<? extends Component> view) {
             try {
                 return routes.getUrl(view);
-            } catch (NotFoundException | IllegalArgumentException e) {
+            } catch (NotFoundException | IllegalArgumentException _) {
                 return null;
             }
         }
