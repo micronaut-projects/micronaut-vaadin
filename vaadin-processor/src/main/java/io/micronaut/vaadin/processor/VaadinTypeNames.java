@@ -62,10 +62,12 @@ final class VaadinTypeNames {
     );
 
     /**
-     * The service descriptor that lists the types of the application that Vaadin's development mode handles: it reads
-     * the frontend dependencies of the application from them.
+     * The directory below META-INF of the index of the types of the application that Vaadin's development mode handles:
+     * it reads the frontend dependencies of the application from them. One empty file per type, named after it. Not a
+     * Micronaut service descriptor: the native image registers every type of those for reflective instantiation, and
+     * a component may have no constructor without parameters.
      */
-    static final String DEVELOPMENT_TYPES = "io.micronaut.vaadin.startup.DevelopmentTypes";
+    static final String DEVELOPMENT_TYPES = "micronaut-vaadin/development-types/";
 
     /**
      * The supertypes that the development mode listener of Vaadin handles, as a servlet container passes them.
