@@ -168,7 +168,7 @@ public class VaadinTypeIndex {
     private static Optional<Class<?>> load(ClassLoader classLoader, String name) {
         try {
             return Optional.of(Class.forName(name, false, classLoader));
-        } catch (ClassNotFoundException | LinkageError e) {
+        } catch (ClassNotFoundException | LinkageError _) {
             // a type of the index whose dependencies are missing: development mode cannot read it either
             return Optional.empty();
         }
