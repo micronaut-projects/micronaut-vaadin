@@ -28,6 +28,8 @@ class AuthenticationContextTest {
 
     private final VaadinSecurityConfiguration configuration = new VaadinSecurityConfiguration();
     private final AuthenticationContext context = new AuthenticationContext(configuration);
+    // CurrentInstance holds its instances weakly: keep them reachable for the length of a test
+    private final List<Object> current = new ArrayList<>();
 
     @AfterEach
     void clear() {
@@ -92,9 +94,9 @@ class AuthenticationContextTest {
         assertEquals("https://sso.example.com/logout", AuthenticationContext.logoutUrl(request(null, Set.of(), "/app"), "https://sso.example.com/logout"));
     }
 
-    private static List<Object> recordJavaScript() {
+    private List<Object> recordJavaScript() {
         List<Object> invocations = new ArrayList<>();
-        UI.setCurrent(new UI() {
+        UI ui = new UI() {
             private final Page page = new Page(this) {
                 @Override
                 public PendingJavaScriptResult executeJs(String expression, Object... parameters) {
@@ -108,7 +110,9 @@ class AuthenticationContextTest {
             public Page getPage() {
                 return page;
             }
-        });
+        };
+        current.add(ui);
+        UI.setCurrent(ui);
         return invocations;
     }
 
@@ -118,8 +122,10 @@ class AuthenticationContextTest {
         assertFalse(context.hasRole("ADMIN"));
     }
 
-    private static void currentRequest(Principal principal, Set<String> roles, String contextPath) {
-        CurrentInstance.set(VaadinRequest.class, request(principal, roles, contextPath));
+    private void currentRequest(Principal principal, Set<String> roles, String contextPath) {
+        VaadinRequest request = request(principal, roles, contextPath);
+        current.add(request);
+        CurrentInstance.set(VaadinRequest.class, request);
     }
 
     private static VaadinRequest request(Principal principal, Set<String> roles, String contextPath) {
