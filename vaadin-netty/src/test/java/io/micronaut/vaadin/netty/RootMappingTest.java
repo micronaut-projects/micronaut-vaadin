@@ -82,6 +82,6 @@ class RootMappingTest {
 
     @Test
     void pushOpensAWebSocketAtTheRootPath() {
-        assertTrue(WebSockets.upgrades(URI.create("ws://localhost:" + server.getPort() + "/VAADIN/push?v-r=push&v-uiId=0&v-pushId=none")));
+        assertEquals(WebSockets.SWITCHING_PROTOCOLS, WebSockets.handshake(URI.create("ws://localhost:" + server.getPort() + "/VAADIN/push?v-r=push&v-uiId=0&v-pushId=none")));
     }
 }

@@ -49,6 +49,6 @@ class PrefixMappingTest {
 
     @Test
     void pushOpensAWebSocketAtThePrefixPath() {
-        assertTrue(WebSockets.upgrades(URI.create("ws://localhost:" + server.getPort() + "/ui/VAADIN/push?v-r=push&v-uiId=0&v-pushId=none")));
+        assertEquals(WebSockets.SWITCHING_PROTOCOLS, WebSockets.handshake(URI.create("ws://localhost:" + server.getPort() + "/ui/VAADIN/push?v-r=push&v-uiId=0&v-pushId=none")));
     }
 }
