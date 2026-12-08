@@ -616,11 +616,12 @@ final class NettyHttpServletRequest implements HttpServletRequest {
         if (asyncContextFactory == null) {
             throw new IllegalStateException("The request is not asynchronous");
         }
-        NettyAsyncContext context = asyncContext;
-        if (context == null) {
-            context = asyncContextFactory.get();
-            asyncContext = context;
+        if (asyncContext != null) {
+            // as the servlet specification requires: the request is never dispatched again, so it starts once
+            throw new IllegalStateException("The request is already asynchronous");
         }
+        NettyAsyncContext context = asyncContextFactory.get();
+        asyncContext = context;
         return context;
     }
 
