@@ -2,6 +2,7 @@ package io.micronaut.vaadin.security;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.page.Page;
+import com.vaadin.flow.component.page.PendingJavaScriptResult;
 import com.vaadin.flow.internal.CurrentInstance;
 import com.vaadin.flow.server.VaadinRequest;
 import io.micronaut.security.authentication.Authentication;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,14 +40,20 @@ class AuthenticationContextTest {
     }
 
     @Test
-    void aPrincipalThatIsNotAnAuthenticationIsNotSignedIn() {
-        currentRequest(() -> "someone");
-        assertSignedOut();
+    void aUserTheContainerAuthenticatedIsSignedIn() {
+        // no Authentication of Micronaut Security: the principal and the roles of the container
+        currentRequest(() -> "someone", Set.of("USER"), "");
+        assertTrue(context.isAuthenticated());
+        assertEquals(Optional.of("someone"), context.getName());
+        assertTrue(context.hasRole("USER"));
+        assertFalse(context.hasRole("ADMIN"));
+        assertEquals(Optional.empty(), context.getAuthentication());
     }
 
     @Test
     void theAuthenticationOfTheRequest() {
-        currentRequest(Authentication.build("user", List.of("ADMIN"), Map.of()));
+        // the roles of the Authentication, not those of the container
+        currentRequest(Authentication.build("user", List.of("ADMIN"), Map.of()), Set.of("OTHER"), "");
         assertTrue(context.isAuthenticated());
         assertEquals(Optional.of("user"), context.getName());
         assertTrue(context.hasRole("ADMIN"));
@@ -53,15 +61,46 @@ class AuthenticationContextTest {
     }
 
     @Test
-    void loggingOutGoesToTheLogoutPath() {
+    void loggingOutPostsToTheLogoutPath() {
         assertEquals(VaadinSecurityConfiguration.DEFAULT_LOGOUT_PATH, configuration.getLogoutPath());
         configuration.setLogoutPath("/sign-out");
-        List<String> locations = new ArrayList<>();
+        currentRequest(null, Set.of(), "");
+        List<Object> invocations = recordJavaScript();
+
+        context.logout();
+
+        assertEquals(2, invocations.size());
+        assertTrue(invocations.get(0).toString().contains("form.method = 'POST'"), invocations::toString);
+        assertEquals("/sign-out", invocations.get(1));
+    }
+
+    @Test
+    void loggingOutPostsBelowTheContextPath() {
+        currentRequest(null, Set.of(), "/app");
+        List<Object> invocations = recordJavaScript();
+
+        context.logout();
+
+        assertEquals("/app" + VaadinSecurityConfiguration.DEFAULT_LOGOUT_PATH, invocations.get(1));
+    }
+
+    @Test
+    void theLogoutUrl() {
+        assertEquals("/logout", AuthenticationContext.logoutUrl(null, "/logout"));
+        assertEquals("/app/logout", AuthenticationContext.logoutUrl(request(null, Set.of(), "/app"), "/logout"));
+        // an absolute URL is left as it is
+        assertEquals("https://sso.example.com/logout", AuthenticationContext.logoutUrl(request(null, Set.of(), "/app"), "https://sso.example.com/logout"));
+    }
+
+    private static List<Object> recordJavaScript() {
+        List<Object> invocations = new ArrayList<>();
         UI.setCurrent(new UI() {
             private final Page page = new Page(this) {
                 @Override
-                public void setLocation(String uri) {
-                    locations.add(uri);
+                public PendingJavaScriptResult executeJs(String expression, Object... parameters) {
+                    invocations.add(expression);
+                    invocations.addAll(List.of(parameters));
+                    return null;
                 }
             };
 
@@ -70,10 +109,7 @@ class AuthenticationContextTest {
                 return page;
             }
         });
-
-        context.logout();
-
-        assertEquals(List.of("/sign-out"), locations);
+        return invocations;
     }
 
     private void assertSignedOut() {
@@ -82,10 +118,18 @@ class AuthenticationContextTest {
         assertFalse(context.hasRole("ADMIN"));
     }
 
-    private static void currentRequest(Principal principal) {
-        VaadinRequest request = (VaadinRequest) Proxy.newProxyInstance(VaadinRequest.class.getClassLoader(),
+    private static void currentRequest(Principal principal, Set<String> roles, String contextPath) {
+        CurrentInstance.set(VaadinRequest.class, request(principal, roles, contextPath));
+    }
+
+    private static VaadinRequest request(Principal principal, Set<String> roles, String contextPath) {
+        return (VaadinRequest) Proxy.newProxyInstance(VaadinRequest.class.getClassLoader(),
             new Class<?>[] {VaadinRequest.class},
-            (proxy, method, args) -> "getUserPrincipal".equals(method.getName()) ? principal : null);
-        CurrentInstance.set(VaadinRequest.class, request);
+            (proxy, method, args) -> switch (method.getName()) {
+                case "getUserPrincipal" -> principal;
+                case "isUserInRole" -> roles.contains((String) args[0]);
+                case "getContextPath" -> contextPath;
+                default -> null;
+            });
     }
 }
