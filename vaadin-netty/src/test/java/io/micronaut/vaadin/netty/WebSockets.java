@@ -23,7 +23,8 @@ final class WebSockets {
      * it is never mistaken for a declined upgrade.
      *
      * @param uri The URI of the endpoint
-     * @return 101 when the server upgraded the connection to a WebSocket, or the status with which it declined
+     * @return 101 only when the client opened the WebSocket, or the status with which the server declined: a rejected
+     *         handshake that carries 101, for upgrade headers the client finds invalid, fails the test
      */
     static int handshake(URI uri) {
         try (HttpClient client = HttpClient.newHttpClient()) {
@@ -35,7 +36,11 @@ final class WebSockets {
             return SWITCHING_PROTOCOLS;
         } catch (ExecutionException e) {
             if (e.getCause() instanceof WebSocketHandshakeException declined) {
-                return declined.getResponse().statusCode();
+                int status = declined.getResponse().statusCode();
+                if (status == SWITCHING_PROTOCOLS) {
+                    throw new AssertionError("The server switched protocols for " + uri + " but the client rejected its handshake", declined);
+                }
+                return status;
             }
             throw new AssertionError("The WebSocket handshake with " + uri + " failed", e.getCause());
         } catch (InterruptedException e) {
