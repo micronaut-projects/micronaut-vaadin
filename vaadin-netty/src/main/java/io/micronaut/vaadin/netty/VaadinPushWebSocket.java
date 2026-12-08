@@ -15,7 +15,6 @@
  */
 package io.micronaut.vaadin.netty;
 
-import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.annotation.RouteCondition;
 import io.micronaut.security.annotation.Secured;
@@ -41,9 +40,9 @@ import io.micronaut.websocket.annotation.ServerWebSocket;
 @Secured("isAnonymous()") // Vaadin controls the access to its views
 final class VaadinPushWebSocket {
 
-    // a WebSocket upgrade of the push path of the configured mapping
-    private static final String UPGRADE = "#{T(io.micronaut.vaadin.netty.VaadinPushWebSocket).isUpgrade(request)"
-        + " && ctx[io.micronaut.vaadin.netty.VaadinNettyRuntime].isPushPath(request.path)}";
+    // the push path of the configured mapping: Micronaut routes only WebSocket upgrades to the endpoint, so the long
+    // polling of push, a plain GET of the same path, goes to Vaadin's route
+    private static final String PUSH_PATH = "#{ctx[io.micronaut.vaadin.netty.VaadinNettyRuntime].isPushPath(request.path)}";
 
     private final VaadinNettyRuntime runtime;
 
@@ -51,14 +50,13 @@ final class VaadinPushWebSocket {
         this.runtime = runtime;
     }
 
-    // only WebSocket upgrades: the long polling of push, a plain GET of the same path, goes to Vaadin's route
-    @RouteCondition(UPGRADE)
+    @RouteCondition(PUSH_PATH)
     @OnOpen
     void open(WebSocketSession session, HttpRequest<?> upgradeRequest) {
         runtime.openPush(session, upgradeRequest);
     }
 
-    @RouteCondition(UPGRADE)
+    @RouteCondition(PUSH_PATH)
     @OnMessage
     void message(String message, WebSocketSession session) {
         runtime.pushMessage(session, message);
@@ -67,13 +65,5 @@ final class VaadinPushWebSocket {
     @OnClose
     void close(WebSocketSession session, CloseReason reason) {
         runtime.closePush(session, reason.getCode());
-    }
-
-    /**
-     * @param request A request to a push endpoint
-     * @return Whether the request opens a WebSocket, rather than polling
-     */
-    static boolean isUpgrade(HttpRequest<?> request) {
-        return request.getHeaders().get(HttpHeaders.UPGRADE) != null;
     }
 }

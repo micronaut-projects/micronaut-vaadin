@@ -10,6 +10,7 @@ import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import io.micronaut.vaadin.startup.app.BaseInstantiatorFactory;
 import io.micronaut.vaadin.startup.app.DualInstantiatorFactory;
 import io.micronaut.vaadin.startup.app.FactoryMadeInstantiatorFactory;
+import io.micronaut.vaadin.startup.app.SingleService;
 import io.micronaut.vaadin.startup.app.SubInstantiatorFactory;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
@@ -65,6 +66,16 @@ class DualServiceTest {
             .findFirst()
             .orElseThrow();
         assertSame(factoryMade, factories.get(0));
+    }
+
+    @Test
+    void theLookupOfASingleServiceReturnsTheBeanOfAFactoryMethod() throws Exception {
+        MockContext servletContext = new MockContext();
+        startup.initialize(servletContext);
+        Lookup lookup = new VaadinServletContext(servletContext).getAttribute(Lookup.class);
+
+        // the Java service is the same implementation as the bean, which the factory method declares as the interface
+        assertSame(beanContext.getBean(SingleService.class), lookup.lookup(SingleService.class));
     }
 
     @Test
