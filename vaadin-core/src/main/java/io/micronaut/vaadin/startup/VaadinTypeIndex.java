@@ -33,7 +33,6 @@ import com.vaadin.flow.server.VaadinServiceInitListener;
 import com.vaadin.flow.theme.NoTheme;
 import com.vaadin.flow.theme.Theme;
 import io.micronaut.context.BeanContext;
-import io.micronaut.core.io.service.MicronautMetaServiceLoaderUtils;
 import io.micronaut.inject.BeanDefinition;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.vaadin.VaadinConfigurationProperties;
@@ -41,12 +40,21 @@ import jakarta.inject.Singleton;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.JarURLConnection;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Enumeration;
 import java.lang.annotation.Annotation;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.stream.Stream;
 
 /**
  * The Vaadin types of the application, known at compile time. The Micronaut Vaadin processor makes every
@@ -77,8 +85,8 @@ public class VaadinTypeIndex {
         Push.class, PWA.class, Theme.class, NoTheme.class
     );
 
-    // written by the Micronaut Vaadin processor
-    private static final String DEVELOPMENT_TYPES = "io.micronaut.vaadin.startup.DevelopmentTypes";
+    // written by the Micronaut Vaadin processor: one file per type, named after it
+    private static final String DEVELOPMENT_TYPES = "META-INF/micronaut-vaadin/development-types/";
 
     private final BeanContext beanContext;
     private final List<String> allowedPackages;
@@ -156,13 +164,59 @@ public class VaadinTypeIndex {
         Set<Class<?>> types = new LinkedHashSet<>();
         ClassLoader classLoader = beanContext.getClassLoader();
         try {
-            for (String name : MicronautMetaServiceLoaderUtils.findMicronautMetaServiceEntries(classLoader, DEVELOPMENT_TYPES)) {
+            for (String name : developmentTypeNames(classLoader)) {
                 load(classLoader, name).filter(this::isSearched).ifPresent(types::add);
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read the index of the types for development mode", e);
         }
         return types;
+    }
+
+    /**
+     * The names of the types in the index for development mode, in the directories and the JAR files of a class loader.
+     *
+     * @param classLoader The class loader
+     * @return The names of the types
+     * @throws IOException If the index cannot be read
+     */
+    static Set<String> developmentTypeNames(ClassLoader classLoader) throws IOException {
+        Set<String> names = new LinkedHashSet<>();
+        Enumeration<URL> locations = classLoader.getResources(DEVELOPMENT_TYPES);
+        while (locations.hasMoreElements()) {
+            URL location = locations.nextElement();
+            switch (location.getProtocol()) {
+                case "file" -> addFileNames(location, names);
+                case "jar" -> addJarEntryNames(location, names);
+                default -> {
+                    // a location that cannot be listed, such as one of a custom class loader: development mode reads none of it
+                }
+            }
+        }
+        return names;
+    }
+
+    private static void addFileNames(URL directory, Set<String> names) throws IOException {
+        try (Stream<Path> files = Files.list(Path.of(directory.toURI()))) {
+            files.filter(Files::isRegularFile).forEach(file -> names.add(file.getFileName().toString()));
+        } catch (URISyntaxException e) {
+            throw new IOException("Cannot list the index for development mode at " + directory, e);
+        }
+    }
+
+    private static void addJarEntryNames(URL directory, Set<String> names) throws IOException {
+        JarURLConnection connection = (JarURLConnection) directory.openConnection();
+        connection.setUseCaches(false);
+        String prefix = connection.getEntryName();
+        try (JarFile jar = connection.getJarFile()) {
+            Enumeration<JarEntry> entries = jar.entries();
+            while (entries.hasMoreElements()) {
+                String entry = entries.nextElement().getName();
+                if (entry.length() > prefix.length() && entry.startsWith(prefix) && entry.indexOf('/', prefix.length()) < 0) {
+                    names.add(entry.substring(prefix.length()));
+                }
+            }
+        }
     }
 
     private static Optional<Class<?>> load(ClassLoader classLoader, String name) {
