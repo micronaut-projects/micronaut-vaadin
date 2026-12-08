@@ -6,6 +6,9 @@ import io.micronaut.http.MutableHttpRequest;
 import io.micronaut.http.cookie.Cookie;
 import io.micronaut.session.Session;
 import io.micronaut.session.http.HttpSessionFilter;
+import io.micronaut.session.http.CookieHttpSessionStrategy;
+import io.micronaut.session.http.HeadersHttpSessionIdStrategy;
+import io.micronaut.session.http.HttpSessionConfiguration;
 import io.micronaut.session.http.HttpSessionIdResolver;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.ServletException;
@@ -19,6 +22,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -42,8 +46,14 @@ class NettyHttpServletRequestTest {
         getClass().getClassLoader(), new NettyServletRegistration("vaadinServlet", NettyVaadinServlet.class.getName(), List.of("/ui/*")));
     private final TestSessionStore sessionStore = new TestSessionStore();
 
-    private static final HttpSessionIdResolver SESSION_COOKIE = micronaut -> micronaut.getCookies().findCookie("SESSION")
-        .map(cookie -> List.of(cookie.getValue())).orElse(List.of());
+    private static final HttpSessionConfiguration SESSION_CONFIGURATION = new HttpSessionConfiguration();
+    private static final HttpSessionIdResolver SESSION_COOKIE = new CookieHttpSessionStrategy(SESSION_CONFIGURATION);
+    private static final HttpSessionIdResolver SESSION_HEADER = new HeadersHttpSessionIdStrategy(SESSION_CONFIGURATION);
+
+    // the cookie of Micronaut Session holds the identifier encoded
+    private static Cookie sessionCookie(String id) {
+        return Cookie.of(SESSION_CONFIGURATION.getCookieName(), Base64.getEncoder().encodeToString(id.getBytes(StandardCharsets.UTF_8)));
+    }
 
     private NettyHttpServletRequest request(MutableHttpRequest<?> micronaut, String body) {
         return new NettyHttpServletRequest(micronaut, new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)),
@@ -180,7 +190,7 @@ class NettyHttpServletRequestTest {
     @Test
     void theRequestedSessionIsTheOneTheClientSent() {
         Session current = sessionStore.newSession();
-        MutableHttpRequest<?> micronaut = HttpRequest.GET("/ui/view").cookie(Cookie.of("SESSION", current.getId()));
+        MutableHttpRequest<?> micronaut = HttpRequest.GET("/ui/view").cookie(sessionCookie(current.getId()));
         micronaut.setAttribute(HttpSessionFilter.SESSION_ATTRIBUTE, current);
         NettyHttpServletRequest request = request(micronaut, "");
         request.setSessionIdResolvers(List.of(SESSION_COOKIE));
@@ -190,8 +200,20 @@ class NettyHttpServletRequestTest {
     }
 
     @Test
+    void aSessionInAHeaderIsNotFromACookie() {
+        Session current = sessionStore.newSession();
+        MutableHttpRequest<?> micronaut = HttpRequest.GET("/ui/view").header(SESSION_CONFIGURATION.getHeaderNames()[0], current.getId());
+        micronaut.setAttribute(HttpSessionFilter.SESSION_ATTRIBUTE, current);
+        NettyHttpServletRequest request = request(micronaut, "");
+        request.setSessionIdResolvers(List.of(SESSION_COOKIE, SESSION_HEADER));
+        assertEquals(current.getId(), request.getRequestedSessionId());
+        assertTrue(request.isRequestedSessionIdValid());
+        assertFalse(request.isRequestedSessionIdFromCookie());
+    }
+
+    @Test
     void anExpiredSessionIsStillTheRequestedOne() {
-        NettyHttpServletRequest request = request(HttpRequest.GET("/ui/view").cookie(Cookie.of("SESSION", "expired")), "");
+        NettyHttpServletRequest request = request(HttpRequest.GET("/ui/view").cookie(sessionCookie("expired")), "");
         request.setSessionIdResolvers(List.of(SESSION_COOKIE));
         assertEquals("expired", request.getRequestedSessionId());
         assertFalse(request.isRequestedSessionIdValid());
@@ -226,6 +248,15 @@ class NettyHttpServletRequestTest {
         assertEquals("", request.getParameter("empty"));
         assertEquals("", request.getParameter("flag"));
         assertEquals(List.of("name", "empty", "flag"), Collections.list(request.getParameterNames()));
+    }
+
+    @Test
+    void theFormOfAPutStaysForItsHandler() throws IOException {
+        MutableHttpRequest<?> micronaut = HttpRequest.PUT("/ui/view?name=query", "").contentType(MediaType.APPLICATION_FORM_URLENCODED_TYPE);
+        micronaut.getParameters().add("name", List.of("query"));
+        NettyHttpServletRequest request = request(micronaut, "name=value");
+        assertArrayEquals(new String[] {"query"}, request.getParameterValues("name"));
+        assertEquals("name=value", new String(request.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
     }
 
     @Test
