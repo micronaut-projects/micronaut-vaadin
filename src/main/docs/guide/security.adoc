@@ -23,13 +23,7 @@ Annotate each view with who may see it. A view without an annotation is denied t
 |Nobody
 |===
 
-[source,java]
-----
-@Route("admin")
-@RolesAllowed("ADMIN")
-public class AdminView extends VerticalLayout {
-}
-----
+snippet::io.micronaut.vaadin.e2e.security.app.AdminView[project="test-suite-e2e-security", tags="view", indent=0, title="A view for administrators"]
 
 An anonymous user who opens a view that needs authentication is taken to the login view, when one is configured. A signed-in user without the required role gets an access denied error, which production mode reports as a view that does not exist.
 
@@ -44,46 +38,15 @@ Set `vaadin.security.enabled` to `false` to turn the access control off. To chan
 
 === The current user
 
-Inject `AuthenticationContext` to know who is signed in, with which roles, and to sign out:
+Inject `AuthenticationContext` to know who is signed in, with which roles, and to sign out, as `AdminView` above does to greet the user and to offer a button that signs them out.
 
-[source,java]
-----
-@Route("admin")
-@RolesAllowed("ADMIN")
-public class AdminView extends VerticalLayout {
-
-    public AdminView(AuthenticationContext authentication) {
-        add(new Span("Hello " + authentication.getName().orElse("")),
-            new Button("Log out", event -> authentication.logout()));
-    }
-}
-----
-
-`logout()` sends the browser to the logout endpoint of Micronaut Security, `vaadin.security.logout-path`, `/logout` by default.
+`logout()` has the browser post to the logout endpoint of Micronaut Security, `vaadin.security.logout-path`, `/logout` by default, below the context path of the application. The endpoint takes a `POST`, as Micronaut Security does by default, and redirects to `micronaut.security.redirect.logout`.
 
 === Signing in
 
 Vaadin's `LoginForm` can post the credentials straight to the login endpoint of Micronaut Security, which authenticates them with the authentication providers of the application:
 
-[source,java]
-----
-@Route("login")
-@AnonymousAllowed
-public class LoginView extends VerticalLayout implements BeforeEnterObserver {
-
-    private final LoginForm login = new LoginForm();
-
-    public LoginView() {
-        login.setAction("login"); // <1>
-        add(login);
-    }
-
-    @Override
-    public void beforeEnter(BeforeEnterEvent event) {
-        login.setError(event.getLocation().getQueryParameters().getParameters().containsKey("error")); // <2>
-    }
-}
-----
+snippet::io.micronaut.vaadin.e2e.security.app.LoginView[project="test-suite-e2e-security", tags="view", indent=0, title="A login view"]
 <1> The form posts to `/login`, the login endpoint of Micronaut Security, which wins over the view of the same path for a `POST`
 <2> Micronaut Security redirects to the login failure URL, configured below, when the credentials are wrong
 
@@ -107,9 +70,6 @@ micronaut:
       login-success: /
       login-failure: /login?error
       logout: /
-    endpoints:
-      logout:
-        get-allowed: true
 ----
 
 The views can also read the user from the request: `VaadinRequest.getCurrent().getUserPrincipal()` is the `Authentication` of Micronaut Security.
