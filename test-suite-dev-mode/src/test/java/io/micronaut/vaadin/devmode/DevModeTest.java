@@ -1,8 +1,12 @@
 package io.micronaut.vaadin.devmode;
 
+import com.vaadin.base.devserver.DevBundleBuildingHandler;
+import com.vaadin.flow.internal.DevModeHandler;
+import com.vaadin.flow.internal.DevModeHandlerManager;
 import io.micronaut.context.annotation.Property;
 import io.micronaut.http.client.HttpClient;
 import io.micronaut.http.client.annotation.Client;
+import io.micronaut.vaadin.devmode.app.ContextCapture;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
@@ -11,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -26,6 +31,9 @@ class DevModeTest {
     @Client("/")
     HttpClient client;
 
+    @Inject
+    ContextCapture capture;
+
     @Test
     void vaadinServesTheViewWithTheDevelopmentBundle() {
         String page = client.toBlocking().retrieve("/");
@@ -36,7 +44,11 @@ class DevModeTest {
 
     @Test
     void theModuleOfACustomComponentInsideAViewIsImported() throws IOException {
-        // no bean, and no view: development mode finds it in the index of the processor
+        // no bean, and no view: development mode finds it in the index of the processor. Flow generates the imports
+        // asynchronously: wait for the tasks of this run, or the file may be missing or left by an earlier build
+        DevModeHandler handler = DevModeHandlerManager.getDevModeHandler(capture.context()).orElseThrow();
+        assertInstanceOf(DevBundleBuildingHandler.class, handler);
+        ((DevBundleBuildingHandler) handler).waitForDevBundle();
         Path imports = Path.of(System.getProperty("vaadin.project.basedir"), "src/main/frontend/generated/flow/generated-flow-imports.js");
         String generated = Files.readString(imports);
         assertTrue(generated.contains("@vaadin/details/src/vaadin-details.js"), generated);
