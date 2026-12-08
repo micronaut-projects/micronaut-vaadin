@@ -94,6 +94,7 @@ final class VaadinNettyRoutes implements HttpRoutes {
                 return false;
             }
         }
-        return "/".equals(path) || staticResources.resolve(path).isEmpty();
+        // the static resources are mapped below the context path, like the routes
+        return "/".equals(path) || staticResources.resolve(request.getPath()).isEmpty();
     }
 }
