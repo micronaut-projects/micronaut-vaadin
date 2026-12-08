@@ -17,6 +17,7 @@ package io.micronaut.vaadin.security;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.NotFoundException;
 import com.vaadin.flow.router.RouteConfiguration;
 import com.vaadin.flow.server.RouteRegistry;
 import com.vaadin.flow.server.VaadinServiceInitListener;
@@ -110,19 +111,32 @@ public class VaadinSecurityFactory {
         /**
          * Sets the view registered at the login path, with the route prefixes of its layouts, as the login view:
          * Vaadin navigates to it, rather than reloading the page. A path that is not a route of Vaadin stays a URL,
-         * to which the browser goes.
+         * to which the browser goes. So does the path of a view whose route has parameters, which navigating to
+         * the view would lose.
          */
         private synchronized void resolveLoginView(RouteRegistry registry) {
             if (loginPath == null || loginViewResolved) {
                 return;
             }
             loginViewResolved = true;
-            Optional<Class<? extends Component>> view = RouteConfiguration.forRegistry(registry)
-                .getRoute(trimSlashes(loginPath));
-            if (view.isPresent()) {
+            String path = trimSlashes(loginPath);
+            RouteConfiguration routes = RouteConfiguration.forRegistry(registry);
+            Optional<Class<? extends Component>> view = routes.getRoute(path);
+            if (view.isPresent() && path.equals(urlOf(routes, view.get()))) {
                 setLoginView(view.get());
             } else {
                 setLoginView(loginPath);
+            }
+        }
+
+        /**
+         * @return The URL of a view, without the parameters it may need, or {@code null} if its route needs some
+         */
+        private static @Nullable String urlOf(RouteConfiguration routes, Class<? extends Component> view) {
+            try {
+                return routes.getUrl(view);
+            } catch (NotFoundException | IllegalArgumentException e) {
+                return null;
             }
         }
 
