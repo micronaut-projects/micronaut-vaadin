@@ -12,6 +12,8 @@ import java.nio.file.Path;
 import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
+import java.util.jar.Attributes;
+import java.util.jar.Manifest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -26,20 +28,29 @@ class DevelopmentTypeNamesTest {
         Files.writeString(index.resolve("com.example.app.HelloView"), "com.example.app.HelloView");
         Files.writeString(index.resolve("com.example.app.HelloView$Badge"), "com.example.app.HelloView$Badge");
 
+        // a JAR file without entries for its directories, as some tools write them: found through its manifest
         Path jar = temp.resolve("library.jar");
-        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
-            out.putNextEntry(new JarEntry("META-INF/"));
-            out.putNextEntry(new JarEntry("META-INF/micronaut-vaadin/"));
-            out.putNextEntry(new JarEntry(INDEX));
+        Manifest manifest = new Manifest();
+        manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar), manifest)) {
             entry(out, INDEX + "com.example.lib.Chart");
             // below the index, but not one of its entries
             entry(out, INDEX + "nested/com.example.lib.Other");
             entry(out, "META-INF/micronaut-vaadin/com.example.lib.Elsewhere");
         }
 
-        try (URLClassLoader loader = new URLClassLoader(new URL[] {classes.toUri().toURL(), jar.toUri().toURL()}, null)) {
+        // a JAR file without a manifest: found through the entry for the directory of the index
+        Path other = temp.resolve("other.jar");
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(other))) {
+            out.putNextEntry(new JarEntry("META-INF/"));
+            out.putNextEntry(new JarEntry("META-INF/micronaut-vaadin/"));
+            out.putNextEntry(new JarEntry(INDEX));
+            entry(out, INDEX + "com.example.other.Map");
+        }
+
+        try (URLClassLoader loader = new URLClassLoader(new URL[] {classes.toUri().toURL(), jar.toUri().toURL(), other.toUri().toURL()}, null)) {
             assertEquals(
-                Set.of("com.example.app.HelloView", "com.example.app.HelloView$Badge", "com.example.lib.Chart"),
+                Set.of("com.example.app.HelloView", "com.example.app.HelloView$Badge", "com.example.lib.Chart", "com.example.other.Map"),
                 VaadinTypeIndex.developmentTypeNames(loader));
         }
     }

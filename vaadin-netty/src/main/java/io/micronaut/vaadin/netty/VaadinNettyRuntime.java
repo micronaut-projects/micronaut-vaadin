@@ -73,6 +73,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -234,26 +235,13 @@ final class VaadinNettyRuntime {
      * @return The result of the task
      */
     static <T> CompletionStage<T> dispatch(Executor executor, Supplier<CompletionStage<T>> task, Runnable release) {
-        CompletableFuture<T> result = new CompletableFuture<>();
         try {
-            executor.execute(() -> {
-                try {
-                    task.get().whenComplete((value, failure) -> {
-                        if (failure == null) {
-                            result.complete(value);
-                        } else {
-                            result.completeExceptionally(failure);
-                        }
-                    });
-                } catch (RuntimeException e) {
-                    result.completeExceptionally(e);
-                }
-            });
+            // the future of the executor fails with whatever the task throws, an error included: the response never hangs
+            return CompletableFuture.supplyAsync(task, executor).thenCompose(Function.identity());
         } catch (RejectedExecutionException e) {
             release.run();
-            result.completeExceptionally(e);
+            return CompletableFuture.failedFuture(e);
         }
-        return result;
     }
 
     private static boolean isMultipart(HttpRequest<?> request) {
