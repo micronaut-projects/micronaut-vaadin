@@ -4,10 +4,16 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.page.Page;
 import com.vaadin.flow.component.page.PendingJavaScriptResult;
 import com.vaadin.flow.internal.CurrentInstance;
+import com.vaadin.flow.server.VaadinContext;
 import com.vaadin.flow.server.VaadinRequest;
+import com.vaadin.flow.server.VaadinServletContext;
+import com.vaadin.flow.server.VaadinServletService;
+import com.vaadin.flow.server.VaadinSession;
 import io.micronaut.security.authentication.Authentication;
+import jakarta.servlet.ServletContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Proxy;
 import java.security.Principal;
@@ -87,15 +93,30 @@ class AuthenticationContextTest {
     }
 
     @Test
+    void loggingOutWithoutARequestPostsBelowTheContextPathOfTheSession() {
+        // a background UI.access callback: the UI is current, the request is not
+        List<Object> invocations = recordJavaScript(servletContext("/app"));
+
+        context.logout();
+
+        assertEquals("/app" + VaadinSecurityConfiguration.DEFAULT_LOGOUT_PATH, invocations.get(1));
+    }
+
+    @Test
     void theLogoutUrl() {
         assertEquals("/logout", AuthenticationContext.logoutUrl(null, "/logout"));
-        assertEquals("/app/logout", AuthenticationContext.logoutUrl(request(null, Set.of(), "/app"), "/logout"));
+        assertEquals("/app/logout", AuthenticationContext.logoutUrl("/app", "/logout"));
         // an absolute URL is left as it is
-        assertEquals("https://sso.example.com/logout", AuthenticationContext.logoutUrl(request(null, Set.of(), "/app"), "https://sso.example.com/logout"));
+        assertEquals("https://sso.example.com/logout", AuthenticationContext.logoutUrl("/app", "https://sso.example.com/logout"));
     }
 
     private List<Object> recordJavaScript() {
+        return recordJavaScript(null);
+    }
+
+    private List<Object> recordJavaScript(@Nullable ServletContext servletContext) {
         List<Object> invocations = new ArrayList<>();
+        VaadinSession session = servletContext == null ? null : session(servletContext);
         UI ui = new UI() {
             private final Page page = new Page(this) {
                 @Override
@@ -110,10 +131,36 @@ class AuthenticationContextTest {
             public Page getPage() {
                 return page;
             }
+
+            @Override
+            public VaadinSession getSession() {
+                return session;
+            }
         };
         current.add(ui);
         UI.setCurrent(ui);
         return invocations;
+    }
+
+    private VaadinSession session(ServletContext servletContext) {
+        VaadinServletService service = new VaadinServletService() {
+            private final VaadinContext context = new VaadinServletContext(servletContext);
+
+            @Override
+            public VaadinContext getContext() {
+                return context;
+            }
+        };
+        VaadinSession session = new VaadinSession(service);
+        current.add(service);
+        current.add(session);
+        return session;
+    }
+
+    private static ServletContext servletContext(String contextPath) {
+        return (ServletContext) Proxy.newProxyInstance(ServletContext.class.getClassLoader(),
+            new Class<?>[] {ServletContext.class},
+            (proxy, method, args) -> "getContextPath".equals(method.getName()) ? contextPath : null);
     }
 
     private void assertSignedOut() {
