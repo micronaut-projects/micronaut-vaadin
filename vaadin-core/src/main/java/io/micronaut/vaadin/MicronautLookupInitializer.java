@@ -23,8 +23,10 @@ import io.micronaut.context.BeanContext;
 import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiFunction;
 
 /**
@@ -108,6 +110,10 @@ public class MicronautLookupInitializer extends LookupInitializer {
             if (beans.isEmpty()) {
                 return service;
             }
+            if (service != null && implementations(beans).contains(service.getClass())) {
+                // the Java service is one of the beans
+                service = null;
+            }
             // a bean replaces Vaadin's default implementation of a service
             if (beans.size() == 1 && (service == null || service.getClass().getName().startsWith("com.vaadin.flow"))) {
                 return beans.iterator().next();
@@ -125,12 +131,25 @@ public class MicronautLookupInitializer extends LookupInitializer {
             List<T> all = new ArrayList<>(beans);
             // an implementation that is a bean and a Java service as well is the bean only: Vaadin rejects two instances of
             // some services, such as an InstantiatorFactory
+            Set<Class<?>> implementations = implementations(beans);
             for (T service : super.lookupAll(serviceClass)) {
-                if (service != null && !isBean(beanContext, serviceClass, service.getClass())) {
+                if (service != null && !implementations.contains(service.getClass())) {
                     all.add(service);
                 }
             }
             return all;
+        }
+
+        /**
+         * @param beans Beans
+         * @return Their concrete classes, which a factory method may not declare: a bean of a subclass is another implementation
+         */
+        private static Set<Class<?>> implementations(Collection<?> beans) {
+            Set<Class<?>> implementations = new HashSet<>();
+            for (Object bean : beans) {
+                implementations.add(bean.getClass());
+            }
+            return implementations;
         }
     }
 }
