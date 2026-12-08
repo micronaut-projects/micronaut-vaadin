@@ -17,6 +17,8 @@ package io.micronaut.vaadin.security;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.server.VaadinRequest;
+import com.vaadin.flow.server.VaadinServletContext;
+import com.vaadin.flow.server.VaadinSession;
 import io.micronaut.security.authentication.Authentication;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
@@ -100,16 +102,33 @@ public class AuthenticationContext {
      * redirects. The endpoint takes a {@code POST}, as Micronaut Security does by default.
      */
     public void logout() {
-        UI.getCurrentOrThrow().getPage().executeJs(SUBMIT_LOGOUT, logoutUrl(VaadinRequest.getCurrent(), configuration.getLogoutPath()));
+        UI ui = UI.getCurrentOrThrow();
+        ui.getPage().executeJs(SUBMIT_LOGOUT, logoutUrl(contextPath(ui), configuration.getLogoutPath()));
     }
 
     /**
-     * @param request    The current request, if any
-     * @param logoutPath The path of the logout endpoint
+     * @param ui The UI that signs out
+     * @return The context path of the application, from the current request, or from the servlet context of the
+     *         session of the UI when there is no request, as in a background {@code UI.access} callback
+     */
+    static @Nullable String contextPath(UI ui) {
+        VaadinRequest request = VaadinRequest.getCurrent();
+        if (request != null) {
+            return request.getContextPath();
+        }
+        VaadinSession session = ui.getSession();
+        if (session != null && session.getService().getContext() instanceof VaadinServletContext context) {
+            return context.getContext().getContextPath();
+        }
+        return null;
+    }
+
+    /**
+     * @param contextPath The context path of the application, if known
+     * @param logoutPath  The path of the logout endpoint
      * @return The URL of the logout endpoint, below the context path of the application
      */
-    static String logoutUrl(@Nullable VaadinRequest request, String logoutPath) {
-        String contextPath = request == null ? null : request.getContextPath();
+    static String logoutUrl(@Nullable String contextPath, String logoutPath) {
         if (contextPath == null || contextPath.isEmpty() || PATH_SEPARATOR.equals(contextPath) || !logoutPath.startsWith(PATH_SEPARATOR)) {
             return logoutPath;
         }
