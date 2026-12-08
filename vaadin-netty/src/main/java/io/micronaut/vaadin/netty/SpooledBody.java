@@ -181,8 +181,10 @@ final class SpooledBody extends OutputStream {
             return Files.createTempFile(PREFIX, ".tmp", PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         }
         File spooled = Files.createTempFile(PREFIX, ".tmp").toFile();
-        boolean restricted = spooled.setReadable(true, true) & spooled.setWritable(true, true);
-        if (!restricted) {
+        // both calls run: each narrows its own permission
+        boolean readable = spooled.setReadable(true, true);
+        boolean writable = spooled.setWritable(true, true);
+        if (!readable || !writable) {
             Files.deleteIfExists(spooled.toPath());
             throw new IOException("Cannot restrict the spooled body of a response to the user running the application");
         }
