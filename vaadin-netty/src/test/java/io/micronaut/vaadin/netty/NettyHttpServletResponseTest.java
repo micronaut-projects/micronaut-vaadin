@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintWriter;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -126,6 +127,17 @@ class NettyHttpServletResponseTest {
         assertTrue(body.isSpooled());
         body.discard();
         assertFalse(body.isSpooled());
+    }
+
+    @Test
+    void aPageTheWriterFailedToWriteIsNotSent() {
+        NettyHttpServletResponse response = new NettyHttpServletResponse();
+        PrintWriter writer = response.getWriter();
+        writer.print("<html>");
+        writer.close();
+        // the writer swallows the failure, and remembers it
+        writer.print("</html>");
+        assertThrows(UncheckedIOException.class, response::toHttpResponse);
     }
 
     @Test

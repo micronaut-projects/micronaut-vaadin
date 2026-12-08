@@ -8,7 +8,7 @@ Vaadin's requests are served by functional routes, on the blocking executor: Vaa
 
 `vaadin.url-mapping` and `vaadin.exclude-urls` work as on a servlet container. With the default `/*`, Vaadin serves the root of the application next to your controllers: the routes of the controllers win, and the paths of static resources and of `vaadin.exclude-urls` stay with Micronaut. Under a prefix such as `/ui/*`, Vaadin serves every path below it. Vaadin's paths are below `micronaut.server.context-path`, which the servlet API reports as the context path, and `vaadin.load-on-startup: false` defers the start of the servlet to the first request.
 
-Micronaut filters, including those of Micronaut Security, apply to Vaadin's requests like to any other route. `HttpServletRequest.isUserInRole`, which Flow's access control asks, is answered by the module that authenticates the user, as the Vaadin security module does with Micronaut Security.
+Micronaut filters, including those of Micronaut Security, apply to Vaadin's requests like to any other route. `HttpServletRequest.isUserInRole`, which Flow's access control asks, is answered by the `io.micronaut.vaadin.netty.VaadinUserRoles` beans of the application: the Netty module ships none, so the application, or the module that authenticates its users, defines one. Without such a bean, or for a request with no authenticated user, every role check returns `false`.
 
 === Sessions
 
