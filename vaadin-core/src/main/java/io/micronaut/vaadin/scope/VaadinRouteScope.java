@@ -41,6 +41,7 @@ import java.io.Serializable;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
@@ -121,10 +122,8 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
             }
         }
         CreatedBean<T> created = super.doCreate(creationContext);
-        RouteBeanStore store = store(ui, true);
-        if (store != null) {
-            store.own(creationContext.id(), owner);
-        }
+        // a store is created when the UI has none
+        Objects.requireNonNull(store(ui, true)).own(creationContext.id(), owner);
         return created;
     }
 
