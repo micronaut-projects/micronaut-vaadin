@@ -48,7 +48,7 @@ class AccessControlTest extends MicronautBrowserlessTest {
 
         navigate("admin", AdminView.class);
 
-        assertEquals("Hello admin", $(Span.class).single().getText());
+        assertEquals("Hello admin", find(Span.class).single().getText());
     }
 
     @Test
