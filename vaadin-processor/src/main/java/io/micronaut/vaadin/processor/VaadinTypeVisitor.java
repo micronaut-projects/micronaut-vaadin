@@ -67,7 +67,7 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
     }
 
     private static boolean isDevelopmentType(ClassElement element) {
-        if (element.isEnum() || element.isPrivate()) {
+        if (element.isEnum()) {
             return false;
         }
         for (String annotation : VaadinTypeNames.DEVELOPMENT_ANNOTATIONS) {
