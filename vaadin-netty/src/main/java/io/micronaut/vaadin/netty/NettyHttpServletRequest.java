@@ -16,11 +16,13 @@
 package io.micronaut.vaadin.netty;
 
 import io.micronaut.http.HttpHeaders;
+import io.micronaut.http.HttpMethod;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.MediaType;
 import io.micronaut.session.Session;
 import io.micronaut.session.SessionStore;
 import io.micronaut.session.http.HttpSessionFilter;
+import io.micronaut.session.http.CookieHttpSessionStrategy;
 import io.micronaut.session.http.HttpSessionIdResolver;
 import jakarta.servlet.AsyncContext;
 import jakarta.servlet.DispatcherType;
@@ -200,11 +202,18 @@ final class NettyHttpServletRequest implements HttpServletRequest {
 
     @Override
     public @Nullable String getRequestedSessionId() {
-        // the session the client asked for, which may have expired: not the current session
+        RequestedSessionId requested = requestedSessionId();
+        return requested == null ? null : requested.id();
+    }
+
+    /**
+     * @return The session the client asked for, which may have expired: not the current session
+     */
+    private @Nullable RequestedSessionId requestedSessionId() {
         for (HttpSessionIdResolver resolver : sessionIdResolvers) {
             List<String> ids = resolver.resolveIds(request);
             if (!ids.isEmpty()) {
-                return ids.getFirst();
+                return new RequestedSessionId(ids.getFirst(), resolver instanceof CookieHttpSessionStrategy);
             }
         }
         return null;
@@ -260,8 +269,9 @@ final class NettyHttpServletRequest implements HttpServletRequest {
 
     @Override
     public boolean isRequestedSessionIdFromCookie() {
-        String requested = getRequestedSessionId();
-        return requested != null && request.getCookies().getAll().stream().anyMatch(cookie -> requested.equals(cookie.getValue()));
+        // the cookie of Micronaut Session holds the identifier encoded: its resolver decodes it
+        RequestedSessionId requested = requestedSessionId();
+        return requested != null && requested.fromCookie();
     }
 
     @Override
@@ -407,7 +417,7 @@ final class NettyHttpServletRequest implements HttpServletRequest {
             for (String name : request.getParameters().names()) {
                 current.put(name, new ArrayList<>(request.getParameters().getAll(name)));
             }
-            if (!bodyRead && isForm()) {
+            if (!bodyRead && isPostedForm()) {
                 readForm(current);
             }
             parameters = current;
@@ -415,8 +425,9 @@ final class NettyHttpServletRequest implements HttpServletRequest {
         return current;
     }
 
-    private boolean isForm() {
-        return request.getContentType()
+    private boolean isPostedForm() {
+        // as in the servlet specification, only the form of a POST is parsed: the body of a PUT stays for its handler
+        return HttpMethod.POST.equals(request.getMethod()) && request.getContentType()
             .map(type -> MediaType.APPLICATION_FORM_URLENCODED_TYPE.getName().equalsIgnoreCase(type.getName()))
             .orElse(false);
     }
@@ -657,5 +668,14 @@ final class NettyHttpServletRequest implements HttpServletRequest {
 
     private static UnsupportedOperationException unsupported() {
         return new UnsupportedOperationException("Not supported by Vaadin on the Netty server of Micronaut");
+    }
+
+    /**
+     * The identifier of the session a client asked for.
+     *
+     * @param id         The identifier
+     * @param fromCookie Whether it came from the cookie of Micronaut Session
+     */
+    private record RequestedSessionId(String id, boolean fromCookie) {
     }
 }
