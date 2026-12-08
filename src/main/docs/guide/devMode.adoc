@@ -55,7 +55,13 @@ Micronaut's development mode (`micronaut-dev`) recompiles the application as its
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-dev[scope="developmentOnly"]
 
-WARNING: Micronaut's development mode is experimental and is not released yet: `micronaut-vaadin-dev` builds against its branch of Micronaut core.
+WARNING: Micronaut's development mode is experimental and is not released yet: `micronaut-vaadin-dev` builds against its branch of Micronaut core, and is not published with the snapshots of Micronaut Vaadin.
+
+To try it, build both from source:
+
+. Check out the development mode branch of Micronaut core next to Micronaut Vaadin.
+. Build Micronaut Vaadin with the core checkout as an included build, which adds the `vaadin-dev` module to the build: `./gradlew --include-build ../micronaut-core publishToMavenLocal`.
+. Add `mavenLocal()` to the repositories of the application, with the version of Micronaut Vaadin just built, and build the application with the same `--include-build`, so that it uses the development mode of that core checkout.
 
 Each change is handled as follows:
 

@@ -26,7 +26,7 @@ dependencies {
     testImplementation(mnTest.junit.jupiter.api)
     testImplementation(libs.playwright)
     // attaches micronaut-dev's agent to the test JVM, for edits applied in place
-    testImplementation("net.bytebuddy:byte-buddy-agent:1.18.13")
+    testImplementation(libs.byte.buddy.agent)
     testRuntimeOnly(mnTest.junit.jupiter.engine)
     testRuntimeOnly(mnTest.junit.platform.launcher)
     testRuntimeOnly(mnLogging.logback.classic)

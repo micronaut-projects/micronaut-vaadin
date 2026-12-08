@@ -1,5 +1,7 @@
 package io.micronaut.vaadin.scope;
 
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.Tag;
 import io.micronaut.context.scope.CreatedBean;
 import io.micronaut.inject.BeanDefinition;
 import io.micronaut.inject.BeanIdentifier;
@@ -10,6 +12,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -40,6 +43,15 @@ class RouteBeanStoreTest {
     }
 
     @Test
+    void aRestoredNavigationTakesTheChainOfItsUI() throws Exception {
+        VaadinRouteScope.Navigation restored = roundTrip(new VaadinRouteScope.Navigation());
+        restored.restoreChain(List.of(new Target(), new Layout()));
+        assertTrue(restored.isActive(Target.class));
+        assertTrue(restored.isActive(Layout.class));
+        assertFalse(restored.isActive(Number.class));
+    }
+
+    @Test
     void aRerouteBackGivesTheOwnerItsBeanAndDestroysTheOtherOnce() {
         VaadinRouteScope.RouteBeanStore store = new VaadinRouteScope.RouteBeanStore();
         BeanIdentifier id = BeanIdentifier.of("shared");
@@ -65,6 +77,14 @@ class RouteBeanStoreTest {
         assertEquals(1, ofB.closed);
     }
 
+    @Tag("x-target")
+    private static final class Target extends Component {
+    }
+
+    @Tag("x-layout")
+    private static final class Layout extends Component {
+    }
+
     private static Bean create(VaadinRouteScope.RouteBeanStore store, BeanIdentifier id, Class<?> owner) {
         Bean bean = new Bean(id);
         store.beans().put(id, bean);
@@ -72,7 +92,7 @@ class RouteBeanStoreTest {
         return bean;
     }
 
-    private static <T> T roundTrip(T store) throws IOException, ClassNotFoundException {
+    static <T> T roundTrip(T store) throws IOException, ClassNotFoundException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
             out.writeObject(store);
@@ -87,10 +107,10 @@ class RouteBeanStoreTest {
     /**
      * A created bean that counts its destructions.
      */
-    private static final class Bean implements CreatedBean<Object> {
+    static final class Bean implements CreatedBean<Object> {
 
         private final BeanIdentifier id;
-        private int closed;
+        int closed;
 
         Bean(BeanIdentifier id) {
             this.id = id;
