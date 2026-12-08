@@ -43,6 +43,10 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
 
     @Override
     public void visitClass(ClassElement element, VisitorContext context) {
+        if (isDevelopmentType(element)) {
+            // an index for development mode, which reads the frontend dependencies of every component, bean or not
+            context.visitServiceDescriptor(VaadinTypeNames.DEVELOPMENT_TYPES, element.getName(), element);
+        }
         // records too: one can implement a Vaadin interface, such as the application shell
         if (element.isAbstract() || element.isInterface() || element.isEnum() || element.hasStereotype(Bean.class)) {
             return;
@@ -60,5 +64,22 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
                 return;
             }
         }
+    }
+
+    private static boolean isDevelopmentType(ClassElement element) {
+        if (element.isEnum() || element.isPrivate()) {
+            return false;
+        }
+        for (String annotation : VaadinTypeNames.DEVELOPMENT_ANNOTATIONS) {
+            if (element.hasAnnotation(annotation)) {
+                return true;
+            }
+        }
+        for (String type : VaadinTypeNames.DEVELOPMENT_SUPERTYPES) {
+            if (element.isAssignable(type)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
