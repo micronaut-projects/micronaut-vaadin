@@ -39,17 +39,29 @@ class PushTest {
 
     @Test
     void updatesFromBackgroundThreadsArePushedOverTheWebSocket() throws Exception {
+        assertPushed(server, "/auto-push", "/VAADIN/push");
+    }
+
+    /**
+     * Opens a view that updates itself from a background thread, and receives the update over the WebSocket of its UI.
+     *
+     * @param server   The server
+     * @param view     The path of the view
+     * @param pushPath The path of the push endpoint
+     * @throws Exception If the update does not arrive
+     */
+    static void assertPushed(EmbeddedServer server, String view, String pushPath) throws Exception {
         // the session of the page carries the UI that the WebSocket connects to
         HttpClient client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
         HttpResponse<String> page = client.send(
-            HttpRequest.newBuilder(URI.create("http://localhost:" + server.getPort() + "/auto-push")).build(),
+            HttpRequest.newBuilder(URI.create("http://localhost:" + server.getPort() + view)).build(),
             HttpResponse.BodyHandlers.ofString());
         assertEquals(200, page.statusCode());
         String uiId = find(UI_ID, page.body());
         String pushId = find(PUSH_ID, page.body());
 
         CompletableFuture<String> pushed = new CompletableFuture<>();
-        URI uri = URI.create("ws://localhost:" + server.getPort() + "/VAADIN/push?v-r=push&v-uiId=" + uiId
+        URI uri = URI.create("ws://localhost:" + server.getPort() + pushPath + "?v-r=push&v-uiId=" + uiId
             + "&v-pushId=" + pushId + "&X-Atmosphere-Transport=websocket&X-Atmosphere-tracking-id=0");
         WebSocket webSocket = client.newWebSocketBuilder()
             .buildAsync(uri, new WebSocket.Listener() {

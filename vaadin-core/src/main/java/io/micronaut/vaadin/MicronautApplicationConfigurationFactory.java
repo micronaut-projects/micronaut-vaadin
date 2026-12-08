@@ -18,6 +18,7 @@ package io.micronaut.vaadin;
 import com.vaadin.flow.server.VaadinContext;
 import com.vaadin.flow.server.startup.ApplicationConfigurationFactory;
 import com.vaadin.flow.server.startup.DefaultApplicationConfigurationFactory;
+import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.env.Environment;
 import jakarta.inject.Singleton;
 
@@ -28,12 +29,14 @@ import java.util.Map;
  * configuration, under the {@code vaadin} prefix, as {@link MicronautVaadinServlet} does for each
  * servlet. Vaadin reads it before any servlet starts, for example to decide on development mode.
  *
- * <p>As a bean, it replaces Vaadin's {@link ApplicationConfigurationFactory} through the lookup.</p>
+ * <p>As a bean, it replaces Vaadin's {@link ApplicationConfigurationFactory} through the lookup, unless the application
+ * defines its own.</p>
  *
  * @author Graeme Rocher
  * @since 1.0.0
  */
 @Singleton
+@Requires(missingBeans = ApplicationConfigurationFactory.class)
 public class MicronautApplicationConfigurationFactory extends DefaultApplicationConfigurationFactory {
 
     private final transient Environment environment;
