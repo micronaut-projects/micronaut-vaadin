@@ -134,6 +134,49 @@ class MicronautBrowserlessTestTest extends MicronautBrowserlessTest {
     }
 
     @Test
+    void aWindowNameArrivingAfterTheLastLookupKeepsTheBeansForTheReloadedPage() {
+        UI current = UI.getCurrent();
+        try {
+            UI ui = openUI();
+            WizardState draft = ui.navigate(WizardView.class).orElseThrow().getState();
+            int destroyed = WizardState.DESTROYED.get();
+            // the window name arrives, and the page reloads before any other lookup
+            nameWindow(ui, "draft");
+            closeUI(ui);
+            assertEquals(destroyed, WizardState.DESTROYED.get());
+
+            UI reloaded = openUI();
+            nameWindow(reloaded, "draft");
+            assertSame(draft, reloaded.navigate(WizardView.class).orElseThrow().getState());
+            assertEquals(destroyed, WizardState.DESTROYED.get());
+        } finally {
+            UI.setCurrent(current);
+        }
+    }
+
+    @Test
+    void aPageOutsideTheWizardDoesNotTakeOverTheWizardBeansOfThePreviousPage() {
+        UI current = UI.getCurrent();
+        try {
+            UI previous = openUI();
+            nameWindow(previous, "away");
+            WizardState left = previous.navigate(WizardView.class).orElseThrow().getState();
+            closeUI(previous);
+
+            // the next page navigates to a view without route-scoped beans before its window name arrives
+            UI ui = openUI();
+            ui.navigate(OtherView.class).orElseThrow();
+            int destroyed = WizardState.DESTROYED.get();
+            nameWindow(ui, "away");
+            assertNotSame(left, context.getBean(WizardState.class));
+            // the bean of the wizard the previous page left is destroyed
+            assertEquals(destroyed + 1, WizardState.DESTROYED.get());
+        } finally {
+            UI.setCurrent(current);
+        }
+    }
+
+    @Test
     void routeScopedBeansOwnedByALayoutSurviveNavigationUnderIt() {
         navigate(HelloView.class);
         LayoutState state = layout().getState();
