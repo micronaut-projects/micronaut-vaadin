@@ -7,6 +7,7 @@ import com.vaadin.flow.router.Route;
 import io.micronaut.vaadin.security.AuthenticationContext;
 import jakarta.annotation.security.RolesAllowed;
 
+// tag::view[]
 @Route("admin")
 @RolesAllowed("ADMIN")
 public class AdminView extends VerticalLayout {
@@ -18,3 +19,4 @@ public class AdminView extends VerticalLayout {
         add(greeting, logout);
     }
 }
+// end::view[]
