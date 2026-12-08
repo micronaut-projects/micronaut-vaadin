@@ -238,13 +238,13 @@ final class NettyAsyncContext implements AsyncContext {
     }
 
     private AsyncEvent event(Registration registration) {
+        // a listener registered without a request and a response has none supplied: its events carry null for both
         ServletRequest registeredRequest = registration.request();
         ServletResponse registeredResponse = registration.response();
         if (registeredRequest != null && registeredResponse != null) {
             return new AsyncEvent(this, registeredRequest, registeredResponse);
         }
-        Supplied current = supplied.get();
-        return new AsyncEvent(this, current.request(), current.response());
+        return new AsyncEvent(this, null, null);
     }
 
     /**
