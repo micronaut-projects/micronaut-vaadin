@@ -74,7 +74,7 @@ final class NettyAsyncContext implements AsyncContext {
     private final TaskScheduler scheduler;
     private final Executor executor;
     private final CompletableFuture<Void> completion = new CompletableFuture<>();
-    private final List<AsyncListener> listeners = new CopyOnWriteArrayList<>();
+    private final List<Registration> listeners = new CopyOnWriteArrayList<>();
     private final AtomicReference<State> state = new AtomicReference<>(State.STARTED);
     private final AtomicReference<@Nullable ScheduledFuture<?>> timeoutTask = new AtomicReference<>();
     private volatile long timeout = DEFAULT_TIMEOUT;
@@ -166,20 +166,20 @@ final class NettyAsyncContext implements AsyncContext {
 
     @Override
     public void complete() {
-        State previous;
-        do {
-            previous = state.get();
-            if (previous == State.COMPLETE) {
-                return;
-            }
-        } while (!state.compareAndSet(previous, State.COMPLETE));
+        // while the timeout tells the listeners, the context completes once all of them were told
+        if (state.compareAndSet(State.STARTED, State.COMPLETE)) {
+            completed();
+        }
+    }
+
+    private void completed() {
         ScheduledFuture<?> task = timeoutTask.get();
         if (task != null) {
             task.cancel(false);
         }
-        for (AsyncListener listener : listeners) {
+        for (Registration registration : listeners) {
             try {
-                listener.onComplete(event());
+                registration.listener().onComplete(event(registration));
             } catch (IOException | RuntimeException e) {
                 LOG.debug("An asynchronous listener failed on completion", e);
             }
@@ -194,12 +194,13 @@ final class NettyAsyncContext implements AsyncContext {
 
     @Override
     public void addListener(AsyncListener listener) {
-        listeners.add(listener);
+        listeners.add(new Registration(listener, null, null));
     }
 
     @Override
     public void addListener(AsyncListener listener, ServletRequest servletRequest, ServletResponse servletResponse) {
-        listeners.add(listener);
+        // its events carry the request and the response it was registered with
+        listeners.add(new Registration(listener, servletRequest, servletResponse));
     }
 
     @Override
@@ -218,24 +219,30 @@ final class NettyAsyncContext implements AsyncContext {
     }
 
     /**
-     * The timeout expired: the listeners are told, unless the context completed first, and the context
-     * completes, unless a listener completed it.
+     * The timeout expired: the listeners are told, unless the context completed first, and then the context completes,
+     * even when a listener completed it while the others were still to be told.
      */
     void timeout() {
         if (!state.compareAndSet(State.STARTED, State.TIMING_OUT)) {
             return;
         }
-        for (AsyncListener listener : listeners) {
+        for (Registration registration : listeners) {
             try {
-                listener.onTimeout(event());
+                registration.listener().onTimeout(event(registration));
             } catch (IOException | RuntimeException e) {
                 LOG.debug("An asynchronous listener failed on timeout", e);
             }
         }
-        complete();
+        state.set(State.COMPLETE);
+        completed();
     }
 
-    private AsyncEvent event() {
+    private AsyncEvent event(Registration registration) {
+        ServletRequest registeredRequest = registration.request();
+        ServletResponse registeredResponse = registration.response();
+        if (registeredRequest != null && registeredResponse != null) {
+            return new AsyncEvent(this, registeredRequest, registeredResponse);
+        }
         Supplied current = supplied.get();
         return new AsyncEvent(this, current.request(), current.response());
     }
@@ -247,5 +254,15 @@ final class NettyAsyncContext implements AsyncContext {
      * @param response The response
      */
     private record Supplied(ServletRequest request, ServletResponse response) {
+    }
+
+    /**
+     * A listener, with the request and the response it was registered with, if any.
+     *
+     * @param listener The listener
+     * @param request  The request of its events
+     * @param response The response of its events
+     */
+    private record Registration(AsyncListener listener, @Nullable ServletRequest request, @Nullable ServletResponse response) {
     }
 }

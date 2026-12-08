@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.net.URI;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -35,7 +35,7 @@ class NestedPrefixPushTest {
     @Test
     void otherPrefixesDeclineTheUpgrade() {
         for (String path : new String[] {"/VAADIN/push", "/ui/VAADIN/push", "/other/VAADIN/push", "/apps/VAADIN/push"}) {
-            assertFalse(WebSockets.upgrades(URI.create("ws://localhost:" + server.getPort() + path)), path);
+            assertEquals(404, WebSockets.handshake(URI.create("ws://localhost:" + server.getPort() + path)), path);
         }
     }
 }
