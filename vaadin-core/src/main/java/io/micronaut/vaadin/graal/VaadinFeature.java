@@ -31,6 +31,7 @@ import org.graalvm.nativeimage.hosted.RuntimeReflection;
 import org.graalvm.nativeimage.hosted.RuntimeResourceAccess;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Registers the classes that Vaadin uses through reflection in a native image. Vaadin reads the
@@ -108,12 +109,18 @@ public final class VaadinFeature implements Feature {
     /**
      * Flow's default {@link com.vaadin.flow.i18n.I18NProvider} reads the translations of the application with
      * {@link java.util.ResourceBundle#getBundle(String, java.util.Locale, ClassLoader)}, which finds a bundle in
-     * a native image only when it is registered. The bundle is registered when the application has translations.
+     * a native image only when it is registered. The bundle is registered when the application has translations, for
+     * each locale it has translations of: the image includes only the locale of the build by default, which would
+     * leave the others to the default translations.
      */
     private static void registerTranslations(ClassLoader classLoader) {
-        if (I18NUtil.containsDefaultTranslation(classLoader)
-            || !I18NUtil.getDefaultTranslationLocales(classLoader).isEmpty()) {
-            RuntimeResourceAccess.addResourceBundle(classLoader.getUnnamedModule(), DefaultI18NProvider.BUNDLE_PREFIX);
+        List<Locale> locales = I18NUtil.getDefaultTranslationLocales(classLoader);
+        if (I18NUtil.containsDefaultTranslation(classLoader) || !locales.isEmpty()) {
+            Module module = classLoader.getUnnamedModule();
+            RuntimeResourceAccess.addResourceBundle(module, DefaultI18NProvider.BUNDLE_PREFIX);
+            if (!locales.isEmpty()) {
+                RuntimeResourceAccess.addResourceBundle(module, DefaultI18NProvider.BUNDLE_PREFIX, locales.toArray(Locale[]::new));
+            }
         }
     }
 
