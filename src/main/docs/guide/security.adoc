@@ -44,7 +44,7 @@ snippet::io.micronaut.vaadin.docs.security.AdminView[tags="admin", indent=0, tit
 <2> `AuthenticationContext` knows the user of the current request
 <3> Sign the user out
 
-`logout()` sends the browser to the logout endpoint of Micronaut Security, `vaadin.security.logout-path`, `/logout` by default.
+`logout()` has the browser post to the logout endpoint of Micronaut Security, `vaadin.security.logout-path`, `/logout` by default, below the context path of the application. The endpoint takes a `POST`, as Micronaut Security does by default, and redirects to `micronaut.security.redirect.logout`.
 
 === Signing in
 
@@ -76,9 +76,6 @@ micronaut:
       login-success: /
       login-failure: /login?error
       logout: /
-    endpoints:
-      logout:
-        get-allowed: true
 ----
 
 The views can also read the user from the request: `VaadinRequest.getCurrent().getUserPrincipal()` is the `Authentication` of Micronaut Security.

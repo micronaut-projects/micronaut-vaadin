@@ -72,6 +72,8 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Supplier;
 
 /**
  * Runs the Vaadin servlet on Netty: starts Vaadin with the types known at compile time, then serves the
@@ -175,8 +177,8 @@ final class VaadinNettyRuntime {
         if (isMultipart(request)) {
             // uploads: the parts are written to temporary files, which Vaadin reads through getParts(), without holding a
             // thread of the blocking executor, which writes the files; Vaadin then handles the request on that executor
-            return readParts(body).thenComposeAsync(
-                parts -> service(request, InputStream.nullInputStream(), parts, () -> deleteParts(parts)), executor);
+            return readParts(body).thenCompose(parts -> dispatch(executor,
+                () -> service(request, InputStream.nullInputStream(), parts, () -> deleteParts(parts)), () -> deleteParts(parts)));
         }
         // the body stays open while the request is asynchronous: the servlet may still read it
         CloseableByteBody byteBody = body.takeBody();
@@ -219,6 +221,39 @@ final class VaadinNettyRuntime {
                 release.run();
             }
         }
+    }
+
+    /**
+     * Runs a task on an executor. The task releases what it holds once it runs; if the executor rejects it, the release
+     * runs instead, so that nothing is left behind, such as the files of uploaded parts.
+     *
+     * @param executor The executor
+     * @param task     The task, which releases what it holds
+     * @param release  The release, for a task that never runs
+     * @param <T>      The type of the result
+     * @return The result of the task
+     */
+    static <T> CompletionStage<T> dispatch(Executor executor, Supplier<CompletionStage<T>> task, Runnable release) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        try {
+            executor.execute(() -> {
+                try {
+                    task.get().whenComplete((value, failure) -> {
+                        if (failure == null) {
+                            result.complete(value);
+                        } else {
+                            result.completeExceptionally(failure);
+                        }
+                    });
+                } catch (RuntimeException e) {
+                    result.completeExceptionally(e);
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            release.run();
+            result.completeExceptionally(e);
+        }
+        return result;
     }
 
     private static boolean isMultipart(HttpRequest<?> request) {
