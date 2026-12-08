@@ -7,6 +7,10 @@ import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -28,5 +32,13 @@ class DevModeTest {
         assertTrue(page.contains("Hello from Vaadin"), page);
         assertTrue(page.contains("\"flow/dev-bundle\""), "The page does not use the development bundle: " + page);
         assertTrue(page.contains("\"devToolsEnabled\":true"), "The development tools are not enabled: " + page);
+    }
+
+    @Test
+    void theModuleOfACustomComponentInsideAViewIsImported() throws IOException {
+        // no bean, and no view: development mode finds it in the index of the processor
+        Path imports = Path.of(System.getProperty("vaadin.project.basedir"), "src/main/frontend/generated/flow/generated-flow-imports.js");
+        String generated = Files.readString(imports);
+        assertTrue(generated.contains("@vaadin/details/src/vaadin-details.js"), generated);
     }
 }

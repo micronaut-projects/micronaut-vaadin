@@ -4,10 +4,12 @@ import com.vaadin.browserless.mocks.MockContext;
 import com.vaadin.flow.di.InstantiatorFactory;
 import com.vaadin.flow.di.Lookup;
 import com.vaadin.flow.server.VaadinServletContext;
+import io.micronaut.context.BeanContext;
 import io.micronaut.context.annotation.Property;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import io.micronaut.vaadin.startup.app.BaseInstantiatorFactory;
 import io.micronaut.vaadin.startup.app.DualInstantiatorFactory;
+import io.micronaut.vaadin.startup.app.FactoryMadeInstantiatorFactory;
 import io.micronaut.vaadin.startup.app.SubInstantiatorFactory;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
@@ -31,6 +33,9 @@ class DualServiceTest {
     @Inject
     DualInstantiatorFactory bean;
 
+    @Inject
+    BeanContext beanContext;
+
     @Test
     void theLookupReturnsTheBeanOnly() throws Exception {
         MockContext servletContext = new MockContext();
@@ -42,6 +47,24 @@ class DualServiceTest {
             .toList();
         assertEquals(1, factories.size(), factories::toString);
         assertSame(bean, factories.get(0));
+    }
+
+    @Test
+    void aBeanOfAFactoryMethodDeclaringTheServiceIsTheOnlyInstance() throws Exception {
+        MockContext servletContext = new MockContext();
+        startup.initialize(servletContext);
+        Lookup lookup = new VaadinServletContext(servletContext).getAttribute(Lookup.class);
+
+        List<InstantiatorFactory> factories = lookup.lookupAll(InstantiatorFactory.class).stream()
+            .filter(FactoryMadeInstantiatorFactory.class::isInstance)
+            .toList();
+        assertEquals(1, factories.size(), factories::toString);
+        // the bean, whose definition declares the service interface only
+        Object factoryMade = beanContext.getBeansOfType(InstantiatorFactory.class).stream()
+            .filter(FactoryMadeInstantiatorFactory.class::isInstance)
+            .findFirst()
+            .orElseThrow();
+        assertSame(factoryMade, factories.get(0));
     }
 
     @Test

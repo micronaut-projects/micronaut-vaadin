@@ -26,7 +26,7 @@ import java.util.Set;
  * Starts Vaadin's development mode, when {@code com.vaadin:vaadin-dev-server} is on the classpath. Only
  * loaded then, so that the rest of the integration does not depend on it.
  *
- * <p>Vaadin itself skips development mode in production mode.</p>
+ * <p>Only started outside production mode: Vaadin's own listener would start its watchers in production mode too.</p>
  *
  * @author Graeme Rocher
  * @since 1.0.0
