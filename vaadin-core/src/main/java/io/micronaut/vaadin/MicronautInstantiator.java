@@ -54,7 +54,7 @@ public class MicronautInstantiator extends DefaultInstantiator {
 
     private final transient BeanContext beanContext;
     // the provider for the locales recorded in a native image, or none, once the record has been looked up
-    private final transient AtomicReference<Optional<I18NProvider>> recordedI18NProvider = new AtomicReference<>();
+    private final transient AtomicReference<RecordedI18NProvider> recordedI18NProvider = new AtomicReference<>();
 
     /**
      * @param service     The Vaadin service
@@ -111,12 +111,12 @@ public class MicronautInstantiator extends DefaultInstantiator {
      * the translations, it provides the locales recorded when the image was built.
      */
     private I18NProvider defaultI18NProvider() {
-        Optional<I18NProvider> recorded = recordedI18NProvider.get();
+        RecordedI18NProvider recorded = recordedI18NProvider.get();
         if (recorded == null) {
-            recordedI18NProvider.compareAndSet(null, readRecordedI18NProvider());
+            recordedI18NProvider.compareAndSet(null, new RecordedI18NProvider(readRecordedI18NProvider()));
             recorded = recordedI18NProvider.get();
         }
-        return recorded.orElseGet(super::getI18NProvider);
+        return recorded.provider().orElseGet(super::getI18NProvider);
     }
 
     private Optional<I18NProvider> readRecordedI18NProvider() {
@@ -161,5 +161,13 @@ public class MicronautInstantiator extends DefaultInstantiator {
             }
         }
         return false;
+    }
+
+    /**
+     * The outcome of looking the record of a native image up: a provider, or none.
+     *
+     * @param provider The provider for the recorded locales
+     */
+    private record RecordedI18NProvider(Optional<I18NProvider> provider) {
     }
 }
