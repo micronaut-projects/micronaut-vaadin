@@ -14,6 +14,7 @@ import io.micronaut.vaadin.browserless.app.HelloView;
 import io.micronaut.vaadin.browserless.app.LayoutState;
 import io.micronaut.vaadin.browserless.app.MainLayout;
 import io.micronaut.vaadin.browserless.app.OtherView;
+import io.micronaut.vaadin.browserless.app.PlainView;
 import io.micronaut.vaadin.browserless.app.SessionState;
 import io.micronaut.vaadin.browserless.app.UiCounter;
 import io.micronaut.vaadin.browserless.app.WizardState;
@@ -163,9 +164,9 @@ class MicronautBrowserlessTestTest extends MicronautBrowserlessTest {
             WizardState left = previous.navigate(WizardView.class).orElseThrow().getState();
             closeUI(previous);
 
-            // the next page navigates to a view without route-scoped beans before its window name arrives
+            // the next page navigates to a view with no route-scoped beans in its whole chain before its window name arrives
             UI ui = openUI();
-            ui.navigate(OtherView.class).orElseThrow();
+            ui.navigate(PlainView.class).orElseThrow();
             int destroyed = WizardState.DESTROYED.get();
             nameWindow(ui, "away");
             assertNotSame(left, context.getBean(WizardState.class));
@@ -191,9 +192,15 @@ class MicronautBrowserlessTestTest extends MicronautBrowserlessTest {
 
     private static UI openUI() {
         VaadinSession session = VaadinSession.getCurrent();
+        // an id of its own: the UI of the test, which the session does not list, has one too
+        UI test = UI.getCurrent();
+        int id = session.getNextUIid();
+        while (session.getUIById(id) != null || test != null && test.getUIId() == id) {
+            id = session.getNextUIid();
+        }
         UI ui = new UI();
         ui.getInternals().setSession(session);
-        ui.doInit(VaadinRequest.getCurrent(), session.getNextUIid(), "ROOT");
+        ui.doInit(VaadinRequest.getCurrent(), id, "ROOT");
         session.addUI(ui);
         VaadinService.getCurrent().fireUIInitListeners(ui);
         UI.setCurrent(ui);
