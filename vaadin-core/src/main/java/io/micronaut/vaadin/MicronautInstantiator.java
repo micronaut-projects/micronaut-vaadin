@@ -31,8 +31,6 @@ import io.micronaut.context.exceptions.NonUniqueBeanException;
 import io.micronaut.core.type.Argument;
 
 import java.io.Serial;
-import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
@@ -55,7 +53,8 @@ public class MicronautInstantiator extends DefaultInstantiator {
     private static final String INTERCEPTED = "io.micronaut.aop.Intercepted";
 
     private final transient BeanContext beanContext;
-    private final transient AtomicReference<I18NProvider> nativeI18NProvider = new AtomicReference<>();
+    // the provider for the locales recorded in a native image, or none, once the record has been looked up
+    private final transient AtomicReference<Optional<I18NProvider>> recordedI18NProvider = new AtomicReference<>();
 
     /**
      * @param service     The Vaadin service
@@ -112,13 +111,20 @@ public class MicronautInstantiator extends DefaultInstantiator {
      * the translations, it provides the locales recorded when the image was built.
      */
     private I18NProvider defaultI18NProvider() {
-        if (getInitProperty(InitParameters.I18N_PROVIDER) == null) {
-            Optional<List<Locale>> recorded = TranslationLocales.read(getClassLoader());
-            if (recorded.isPresent()) {
-                return nativeI18NProvider.updateAndGet(provider -> provider != null ? provider : new DefaultI18NProvider(recorded.get(), getClassLoader()));
-            }
+        Optional<I18NProvider> recorded = recordedI18NProvider.get();
+        if (recorded == null) {
+            recordedI18NProvider.compareAndSet(null, readRecordedI18NProvider());
+            recorded = recordedI18NProvider.get();
         }
-        return super.getI18NProvider();
+        return recorded.orElseGet(super::getI18NProvider);
+    }
+
+    private Optional<I18NProvider> readRecordedI18NProvider() {
+        if (getInitProperty(InitParameters.I18N_PROVIDER) != null) {
+            return Optional.empty();
+        }
+        ClassLoader classLoader = getClassLoader();
+        return TranslationLocales.read(classLoader).map(locales -> new DefaultI18NProvider(locales, classLoader));
     }
 
     @Override
