@@ -26,6 +26,7 @@ import com.vaadin.flow.router.HasErrorParameter;
 import com.vaadin.flow.server.VaadinServiceInitListener;
 import com.vaadin.flow.server.startup.ClassLoaderAwareServletContainerInitializer;
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.vaadin.TranslationLocales;
 import org.graalvm.nativeimage.hosted.Feature;
 import org.graalvm.nativeimage.hosted.RuntimeReflection;
 import org.graalvm.nativeimage.hosted.RuntimeResourceAccess;
@@ -121,6 +122,8 @@ public final class VaadinFeature implements Feature {
             if (!locales.isEmpty()) {
                 RuntimeResourceAccess.addResourceBundle(module, DefaultI18NProvider.BUNDLE_PREFIX, locales.toArray(Locale[]::new));
             }
+            // the image cannot list the files of the translations, which Flow finds the locales by
+            RuntimeResourceAccess.addResource(module, TranslationLocales.RESOURCE, TranslationLocales.write(locales));
         }
     }
 
