@@ -5,7 +5,7 @@
 [![Maven Central](https://img.shields.io/maven-central/v/io.micronaut.vaadin/micronaut-vaadin-core.svg?label=Maven%20Central)](https://search.maven.org/search?q=g:%22io.micronaut.vaadin%22%20AND%20a:%22micronaut-vaadin-core%22)
 [![Build Status](https://github.com/micronaut-projects/micronaut-vaadin/workflows/Java%20CI/badge.svg)](https://github.com/micronaut-projects/micronaut-vaadin/actions)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=micronaut-projects_micronaut-vaadin&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=micronaut-projects_micronaut-vaadin)
-[![Revved up by Develocity](https://img.shields.io/badge/Revved%20up%20by-Develocity-06A0CE?logo=Gradle&labelColor=02303A)](https://ge.micronaut.io/scans)
+[![Revved up by Develocity](https://img.shields.io/badge/Revved%20up%20by-Develocity-06A0CE?logo=Gradle&labelColor=02303A)](https://develocity.micronaut.io/scans)
 
 Micronaut Vaadin integrates [Vaadin Flow](https://vaadin.com/flow) with Micronaut, on both the Netty server and the servlet containers of [Micronaut Servlet](https://github.com/micronaut-projects/micronaut-servlet). It targets Vaadin 25 and Micronaut 5.3.
 
