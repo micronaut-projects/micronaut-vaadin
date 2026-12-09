@@ -23,7 +23,7 @@ Annotate each view with who may see it. A view without an annotation is denied t
 |Nobody
 |===
 
-An anonymous user who opens a view that needs authentication is taken to the login view, when one is configured. When its path is the route of a view of the application, and the route has no parameters, Vaadin navigates to that view without reloading the page. Otherwise, as for a route with a required parameter such as `/tenant/acme/login` for `tenant/:tenant/login`, or a path that no view of the application serves, the browser is redirected to the configured URL. A signed-in user without the required role gets an access denied error, which production mode reports as a view that does not exist.
+An anonymous user who opens a view that needs authentication is taken to the login view, when one is configured. When its path is the URL Vaadin generates for a view of the application without parameters, Vaadin navigates to that view without reloading the page. Otherwise the browser is redirected to the configured URL: for a route with a required parameter, such as `/tenant/acme/login` for `tenant/:tenant/login`; for an alias of a view, such as a `@RouteAlias("signin")` of a view whose route is `login`; and for a path that no view of the application serves. A signed-in user without the required role gets an access denied error, which production mode reports as a view that does not exist.
 
 [configuration]
 ----
