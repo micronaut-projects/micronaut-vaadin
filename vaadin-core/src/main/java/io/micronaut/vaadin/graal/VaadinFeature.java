@@ -124,6 +124,9 @@ public final class VaadinFeature implements Feature {
             }
             // the image cannot list the files of the translations, which Flow finds the locales by
             RuntimeResourceAccess.addResource(module, TranslationLocales.RESOURCE, TranslationLocales.write(locales));
+        } else {
+            // registered though absent, so that looking it up finds nothing rather than failing under exact metadata
+            RuntimeResourceAccess.addResource(classLoader.getUnnamedModule(), TranslationLocales.RESOURCE);
         }
     }
 
