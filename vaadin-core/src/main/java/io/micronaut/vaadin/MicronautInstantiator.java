@@ -17,8 +17,10 @@ package io.micronaut.vaadin;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.di.DefaultInstantiator;
+import com.vaadin.flow.i18n.DefaultI18NProvider;
 import com.vaadin.flow.i18n.I18NProvider;
 import com.vaadin.flow.router.PageTitleGenerator;
+import com.vaadin.flow.server.InitParameters;
 import com.vaadin.flow.server.ServiceInitEvent;
 import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinServiceInitListener;
@@ -29,7 +31,10 @@ import io.micronaut.context.exceptions.NonUniqueBeanException;
 import io.micronaut.core.type.Argument;
 
 import java.io.Serial;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 /**
@@ -50,6 +55,7 @@ public class MicronautInstantiator extends DefaultInstantiator {
     private static final String INTERCEPTED = "io.micronaut.aop.Intercepted";
 
     private final transient BeanContext beanContext;
+    private final transient AtomicReference<I18NProvider> nativeI18NProvider = new AtomicReference<>();
 
     /**
      * @param service     The Vaadin service
@@ -98,7 +104,21 @@ public class MicronautInstantiator extends DefaultInstantiator {
 
     @Override
     public I18NProvider getI18NProvider() {
-        return findUnique(I18NProvider.class).orElseGet(super::getI18NProvider);
+        return findUnique(I18NProvider.class).orElseGet(this::defaultI18NProvider);
+    }
+
+    /**
+     * The provider of Flow for the translations of the application. In a native image, which cannot list the files of
+     * the translations, it provides the locales recorded when the image was built.
+     */
+    private I18NProvider defaultI18NProvider() {
+        if (getInitProperty(InitParameters.I18N_PROVIDER) == null) {
+            Optional<List<Locale>> recorded = TranslationLocales.read(getClassLoader());
+            if (recorded.isPresent()) {
+                return nativeI18NProvider.updateAndGet(provider -> provider != null ? provider : new DefaultI18NProvider(recorded.get(), getClassLoader()));
+            }
+        }
+        return super.getI18NProvider();
     }
 
     @Override
