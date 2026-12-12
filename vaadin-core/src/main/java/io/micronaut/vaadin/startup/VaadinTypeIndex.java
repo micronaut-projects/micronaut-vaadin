@@ -1,0 +1,163 @@
+/*
+ * Copyright 2017-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.vaadin.startup;
+
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.WebComponentExporter;
+import com.vaadin.flow.component.WebComponentExporterFactory;
+import com.vaadin.flow.component.page.AppShellConfigurator;
+import com.vaadin.flow.component.page.BodySize;
+import com.vaadin.flow.component.page.Inline;
+import com.vaadin.flow.component.page.Meta;
+import com.vaadin.flow.component.page.Push;
+import com.vaadin.flow.component.page.Viewport;
+import com.vaadin.flow.router.HasErrorParameter;
+import com.vaadin.flow.router.Layout;
+import com.vaadin.flow.router.Route;
+import com.vaadin.flow.server.PWA;
+import com.vaadin.flow.theme.NoTheme;
+import com.vaadin.flow.theme.Theme;
+import io.micronaut.context.BeanContext;
+import io.micronaut.inject.BeanDefinition;
+import io.micronaut.inject.qualifiers.Qualifiers;
+import io.micronaut.vaadin.VaadinConfigurationProperties;
+import jakarta.inject.Singleton;
+
+import java.lang.annotation.Annotation;
+import java.util.Collections;
+import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+/**
+ * The Vaadin types of the application, known at compile time. The Micronaut Vaadin processor makes every
+ * view, layout, error view, application shell and web component exporter a bean, so their bean
+ * definitions replace the classpath scanning of a servlet container. As that scanning does, the index keeps
+ * the types of the packages that {@code vaadin.allowed-packages} allows, and drops those of
+ * {@code vaadin.blocked-packages}.
+ *
+ * @author Graeme Rocher
+ * @since 1.0.0
+ */
+@Singleton
+public class VaadinTypeIndex {
+
+    private static final Class<?>[] INSTANTIATED_TYPES = {
+        HasErrorParameter.class,
+        AppShellConfigurator.class,
+        WebComponentExporter.class,
+        WebComponentExporterFactory.class
+    };
+
+    /**
+     * Annotations that Vaadin only accepts on the application shell, or on a web component exporter: the processor makes
+     * any other class carrying one a bean, so that Vaadin's validation reports it.
+     */
+    private static final List<Class<? extends Annotation>> SHELL_ANNOTATIONS = List.of(
+        Viewport.class, BodySize.class, Inline.class, Inline.Container.class, Meta.class, Meta.Container.class,
+        Push.class, PWA.class, Theme.class, NoTheme.class
+    );
+
+    private final BeanContext beanContext;
+    private final List<String> allowedPackages;
+    private final List<String> blockedPackages;
+
+    /**
+     * @param beanContext   The bean context
+     * @param configuration The configuration of Vaadin, with the packages to search
+     */
+    public VaadinTypeIndex(BeanContext beanContext, VaadinConfigurationProperties configuration) {
+        this.beanContext = beanContext;
+        this.allowedPackages = List.copyOf(configuration.getAllowedPackages());
+        this.blockedPackages = List.copyOf(configuration.getBlockedPackages());
+    }
+
+    /**
+     * @return The views: the classes annotated with {@code @Route}
+     */
+    public Set<Class<? extends Component>> getRoutes() {
+        return componentsWith(Route.class);
+    }
+
+    /**
+     * @return The automatic layouts: the classes annotated with {@code @Layout}
+     */
+    public Set<Class<? extends Component>> getLayouts() {
+        return componentsWith(Layout.class);
+    }
+
+    /**
+     * @return The error views: the classes implementing {@code HasErrorParameter}
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public Set<Class<? extends HasErrorParameter<?>>> getErrorViews() {
+        return (Set) typesOf(HasErrorParameter.class);
+    }
+
+    /**
+     * @return Every Vaadin type of the application
+     */
+    public Set<Class<?>> getTypes() {
+        Set<Class<?>> types = new LinkedHashSet<>();
+        types.addAll(getRoutes());
+        types.addAll(getLayouts());
+        for (Class<?> type : INSTANTIATED_TYPES) {
+            types.addAll(typesOf(type));
+        }
+        for (Class<? extends Annotation> annotation : SHELL_ANNOTATIONS) {
+            for (BeanDefinition<?> definition : beanContext.getBeanDefinitions(Qualifiers.byStereotype(annotation))) {
+                if (isSearched(definition.getBeanType())) {
+                    types.add(definition.getBeanType());
+                }
+            }
+        }
+        return Collections.unmodifiableSet(types);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Set<Class<? extends Component>> componentsWith(Class<? extends Annotation> annotation) {
+        Set<Class<? extends Component>> types = new LinkedHashSet<>();
+        for (BeanDefinition<?> definition : beanContext.getBeanDefinitions(Qualifiers.byStereotype(annotation))) {
+            Class<?> type = definition.getBeanType();
+            if (Component.class.isAssignableFrom(type) && isSearched(type)) {
+                types.add((Class<? extends Component>) type);
+            }
+        }
+        return Collections.unmodifiableSet(types);
+    }
+
+    private Set<Class<?>> typesOf(Class<?> type) {
+        Set<Class<?>> types = new LinkedHashSet<>();
+        for (BeanDefinition<?> definition : beanContext.getBeanDefinitions(type)) {
+            if (isSearched(definition.getBeanType())) {
+                types.add(definition.getBeanType());
+            }
+        }
+        return Collections.unmodifiableSet(types);
+    }
+
+    private boolean isSearched(Class<?> type) {
+        String packageName = type.getPackageName();
+        if (!allowedPackages.isEmpty() && allowedPackages.stream().noneMatch(allowed -> isInPackage(packageName, allowed))) {
+            return false;
+        }
+        return blockedPackages.stream().noneMatch(blocked -> isInPackage(packageName, blocked));
+    }
+
+    private static boolean isInPackage(String packageName, String parent) {
+        return packageName.equals(parent) || packageName.startsWith(parent + ".");
+    }
+}
