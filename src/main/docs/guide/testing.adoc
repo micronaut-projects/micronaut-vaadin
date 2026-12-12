@@ -10,3 +10,15 @@ snippet::io.micronaut.vaadin.docs.views.GreetingViewTest[tags="test", indent=0, 
 <4> Scoped beans, here a UI-scoped one, behave as in the running application.
 
 The views, components and testers are those of the `com.vaadin:browserless-test` library: see the https://vaadin.com/docs/latest/flow/testing/browserless[Vaadin documentation].
+
+=== End-to-end tests
+
+Browserless tests run the views on the server. To test the application in a real browser, start it with `@MicronautTest` and drive it with a browser automation library such as https://playwright.dev/java/[Playwright]:
+
+snippet::io.micronaut.vaadin.docs.e2e.CounterViewBrowserTest[tags="test", indent=0, title="Testing a view in a browser", project="test-suite-e2e", languages="java"]
+
+<1> `@MicronautTest` starts the application on a random port.
+<2> The browser opens the view at the root of the application.
+<3> A click on the button runs on the server, and the browser shows the result.
+
+In development mode with only Vaadin's own components, the application serves Vaadin's pre-built development bundle, so these tests need no Node.js either.
