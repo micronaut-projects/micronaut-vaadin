@@ -423,6 +423,13 @@ final class VaadinNettyRuntime {
     }
 
     /**
+     * @return The servlet WebSocket container, where Vaadin registers its endpoints
+     */
+    NettyServerContainer serverContainer() {
+        return servletContext.getServerContainer();
+    }
+
+    /**
      * @param request A request of Vaadin
      * @return Its path below the context path of the server
      */
