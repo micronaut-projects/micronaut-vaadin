@@ -28,7 +28,7 @@ With Maven, add it in a profile that production builds leave out:
 
 While the application uses only Vaadin's own components, Vaadin serves its pre-built development bundle and no Node.js installation is needed. Custom frontend code, themes or add-ons with frontend dependencies make Vaadin build the bundle, which needs Node.js.
 
-Vaadin starts development mode with the views, the components and the other types with frontend dependencies that the Micronaut Vaadin processor indexes at compile time, so it finds the frontend dependencies of the application without scanning the classpath. A custom component used inside a view brings its own `@JsModule` or `@CssImport` this way.
+Vaadin starts development mode with the views, the components and the other types with frontend dependencies that the Micronaut Vaadin processor indexes at compile time, so it finds the frontend dependencies of the application without scanning the classpath: a custom component used inside a view brings its own `@JsModule` or `@CssImport` this way. It also follows the classes those views use, as a production build does, so the components of add-ons, with their frontend modules and npm packages, are found too: an add-on with frontend code of its own makes Vaadin build a development bundle, with Node.js, the first time. Set `vaadin.devmode.optimize-bundle` to `false` to have Vaadin take only the classes it is given instead.
 
 === Live updates of the frontend
 
