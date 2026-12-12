@@ -17,8 +17,10 @@ package io.micronaut.vaadin;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.di.DefaultInstantiator;
+import com.vaadin.flow.i18n.DefaultI18NProvider;
 import com.vaadin.flow.i18n.I18NProvider;
 import com.vaadin.flow.router.PageTitleGenerator;
+import com.vaadin.flow.server.InitParameters;
 import com.vaadin.flow.server.ServiceInitEvent;
 import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinServiceInitListener;
@@ -30,6 +32,7 @@ import io.micronaut.core.type.Argument;
 
 import java.io.Serial;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 /**
@@ -50,6 +53,8 @@ public class MicronautInstantiator extends DefaultInstantiator {
     private static final String INTERCEPTED = "io.micronaut.aop.Intercepted";
 
     private final transient BeanContext beanContext;
+    // the provider for the locales recorded in a native image, or none, once the record has been looked up
+    private final transient AtomicReference<RecordedI18NProvider> recordedI18NProvider = new AtomicReference<>();
 
     /**
      * @param service     The Vaadin service
@@ -98,7 +103,28 @@ public class MicronautInstantiator extends DefaultInstantiator {
 
     @Override
     public I18NProvider getI18NProvider() {
-        return findUnique(I18NProvider.class).orElseGet(super::getI18NProvider);
+        return findUnique(I18NProvider.class).orElseGet(this::defaultI18NProvider);
+    }
+
+    /**
+     * The provider of Flow for the translations of the application. In a native image, which cannot list the files of
+     * the translations, it provides the locales recorded when the image was built.
+     */
+    private I18NProvider defaultI18NProvider() {
+        RecordedI18NProvider recorded = recordedI18NProvider.get();
+        if (recorded == null) {
+            recordedI18NProvider.compareAndSet(null, new RecordedI18NProvider(readRecordedI18NProvider()));
+            recorded = recordedI18NProvider.get();
+        }
+        return recorded.provider().orElseGet(super::getI18NProvider);
+    }
+
+    private Optional<I18NProvider> readRecordedI18NProvider() {
+        if (getInitProperty(InitParameters.I18N_PROVIDER) != null) {
+            return Optional.empty();
+        }
+        ClassLoader classLoader = getClassLoader();
+        return TranslationLocales.read(classLoader).map(locales -> new DefaultI18NProvider(locales, classLoader));
     }
 
     @Override
@@ -135,5 +161,13 @@ public class MicronautInstantiator extends DefaultInstantiator {
             }
         }
         return false;
+    }
+
+    /**
+     * The outcome of looking the record of a native image up: a provider, or none.
+     *
+     * @param provider The provider for the recorded locales
+     */
+    private record RecordedI18NProvider(Optional<I18NProvider> provider) {
     }
 }
