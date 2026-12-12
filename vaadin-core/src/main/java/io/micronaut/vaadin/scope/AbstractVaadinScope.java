@@ -15,10 +15,13 @@
  */
 package io.micronaut.vaadin.scope;
 
+import com.vaadin.flow.server.VaadinService;
 import io.micronaut.context.scope.AbstractConcurrentCustomScope;
 import io.micronaut.context.scope.CreatedBean;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.inject.BeanIdentifier;
+import io.micronaut.vaadin.MicronautVaadinServletService;
+import org.jspecify.annotations.Nullable;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -37,6 +40,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Internal
 abstract class AbstractVaadinScope<A extends Annotation> extends AbstractConcurrentCustomScope<A> {
 
+    private final ScopeHandle handle = new ScopeHandle(this);
+
     AbstractVaadinScope(Class<A> annotationType) {
         super(annotationType, true);
     }
@@ -52,12 +57,66 @@ abstract class AbstractVaadinScope<A extends Annotation> extends AbstractConcurr
     }
 
     /**
+     * @return A serializable reference to this scope, for the listeners that the scope adds to UIs and
+     * sessions, which Vaadin serializes with them
+     */
+    final ScopeHandle handle() {
+        return handle;
+    }
+
+    /**
      * Destroys the beans of a store.
      *
      * @param store The store
      */
     final void destroy(BeanStore store) {
         destroyScope(store.beans());
+    }
+
+    /**
+     * A reference to a scope that survives the serialization of a session without serializing the scope: once
+     * read back, it refers to the scope of the same type of the application that serves the session, through the
+     * current Vaadin service, so that the beans created in a restored session are destroyed with it too. The beans
+     * of the stores are not serialized: those of before the serialization are gone.
+     */
+    static final class ScopeHandle implements Serializable {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private final Class<?> type;
+        // resolved again after a serialization, under the lock of the handle
+        private transient @Nullable AbstractVaadinScope<?> scope;
+
+        ScopeHandle(AbstractVaadinScope<?> scope) {
+            this.type = scope.getClass();
+            this.scope = scope;
+        }
+
+        /**
+         * Destroys the beans of a store, with the scope of the current Vaadin service if the handle was read back
+         * from a serialized session.
+         *
+         * @param store The store
+         */
+        void destroy(BeanStore store) {
+            AbstractVaadinScope<?> current = scope();
+            if (current != null) {
+                current.destroy(store);
+            }
+        }
+
+        private synchronized @Nullable AbstractVaadinScope<?> scope() {
+            AbstractVaadinScope<?> current = scope;
+            if (current == null && VaadinService.getCurrent() instanceof MicronautVaadinServletService service) {
+                current = service.getBeanContext().findBean(type)
+                    .filter(AbstractVaadinScope.class::isInstance)
+                    .map(AbstractVaadinScope.class::cast)
+                    .orElse(null);
+                scope = current;
+            }
+            return current;
+        }
     }
 
     /**

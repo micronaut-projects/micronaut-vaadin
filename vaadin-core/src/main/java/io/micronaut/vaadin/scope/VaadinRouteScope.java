@@ -38,6 +38,7 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -76,15 +77,17 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         UI ui = event.getUI();
         Navigation navigation = new Navigation();
         ComponentUtil.setData(ui, Navigation.class, navigation);
-        // a navigation follows the beans the UI has, and allocates none
-        Registration beforeEnter = ui.addBeforeEnterListener(e -> navigation.beforeEnter(e, store(ui, false)));
-        Registration afterNavigation = ui.addAfterNavigationListener(e -> navigation.afterNavigation(e, store(ui, false)));
+        // the listeners refer to the scope through its handle: Vaadin serializes them with the session. A navigation
+        // follows the beans the UI has, and allocates none
+        ScopeHandle handle = handle();
+        Registration beforeEnter = ui.addBeforeEnterListener(e -> navigation.beforeEnter(e, store(handle, ui, false)));
+        Registration afterNavigation = ui.addAfterNavigationListener(e -> navigation.afterNavigation(e, store(handle, ui, false)));
         ui.addDetachListener(e -> {
             if (ui.isClosing()) {
                 beforeEnter.remove();
                 afterNavigation.remove();
                 ComponentUtil.setData(ui, Navigation.class, null);
-                close(ui, navigation);
+                close(handle, ui, navigation);
             }
         });
     }
@@ -95,7 +98,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         if (ui == null) {
             return null;
         }
-        RouteBeanStore store = store(ui, forCreation);
+        RouteBeanStore store = store(handle(), ui, forCreation);
         return store == null ? null : store.beans();
     }
 
@@ -106,6 +109,8 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         if (navigation == null) {
             throw new IllegalStateException("The route scope is not available for this UI: the Vaadin service in use is not a MicronautVaadinServletService");
         }
+        // a UI read back from a serialized session has its chain, but no navigation has told the scope yet
+        navigation.restoreChain(ui.getInternals().getActiveRouterTargetsChain());
         Class<?> declaredOwner = creationContext.definition().classValue(RouteScopeOwner.class).orElse(null);
         Class<?> owner;
         if (declaredOwner != null) {
@@ -123,7 +128,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         }
         CreatedBean<T> created = super.doCreate(creationContext);
         // a store is created when the UI has none
-        Objects.requireNonNull(store(ui, true)).own(creationContext.id(), owner);
+        Objects.requireNonNull(store(handle(), ui, true)).own(creationContext.id(), owner);
         return created;
     }
 
@@ -131,13 +136,14 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
      * The store of a UI: the one it holds, or the store of its window when no other open UI holds it, such as
      * the store a reloaded page left, or a store of its own otherwise.
      *
+     * @param handle The handle of the scope
      * @param ui     The UI
      * @param create Whether to create the store of a UI that has none
      * @return The store, now held by the UI, or {@code null} if the UI has none and none was to be created
      */
-    private @Nullable RouteBeanStore store(UI ui, boolean create) {
+    private static @Nullable RouteBeanStore store(ScopeHandle handle, UI ui, boolean create) {
         VaadinSession session = ui.getSession();
-        RouteStores stores = create ? stores(session) : session.getAttribute(RouteStores.class);
+        RouteStores stores = create ? stores(handle, session) : session.getAttribute(RouteStores.class);
         if (stores == null) {
             return null;
         }
@@ -202,12 +208,12 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         return holder != null && holder != ui && !holder.isClosing();
     }
 
-    private RouteStores stores(VaadinSession session) {
+    private static RouteStores stores(ScopeHandle handle, VaadinSession session) {
         RouteStores stores = session.getAttribute(RouteStores.class);
         if (stores == null) {
             RouteStores created = new RouteStores();
             session.setAttribute(RouteStores.class, created);
-            session.addSessionDestroyListener(e -> created.byKey().values().forEach(this::destroyRoutes));
+            session.addSessionDestroyListener(e -> created.byKey().values().forEach(store -> destroyRoutes(handle, store)));
             stores = created;
         }
         return stores;
@@ -219,7 +225,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
      * those whose owners it does not navigate to, and go with the session otherwise. The beans of a UI
      * without a window name of its own are destroyed, and so is the empty store of a window.
      */
-    private void close(UI ui, Navigation navigation) {
+    private static void close(ScopeHandle handle, UI ui, Navigation navigation) {
         reconcileWindowName(ui, navigation);
         RouteBeanStore store = navigation.store;
         String key = navigation.key;
@@ -235,7 +241,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
             if (stores != null) {
                 stores.byKey().remove(key, store);
             }
-            destroyRoutes(store);
+            destroyRoutes(handle, store);
         }
     }
 
@@ -257,9 +263,9 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         }
     }
 
-    private void destroyRoutes(RouteBeanStore store) {
+    private static void destroyRoutes(ScopeHandle handle, RouteBeanStore store) {
         store.closeLeaving();
-        destroy(store);
+        handle.destroy(store);
     }
 
     private static String key(UI ui) {
@@ -294,6 +300,24 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         private transient @Nullable RouteBeanStore store;
         private transient @Nullable String key;
         private transient @Nullable String windowKey;
+
+        /**
+         * Takes the chain of a UI that shows a view but whose navigation the scope did not follow, such as a UI
+         * read back from a serialized session.
+         *
+         * @param chain The active chain of the UI: its navigation target, then its layouts
+         */
+        void restoreChain(List<? extends HasElement> chain) {
+            if (currentTarget != null || chain.isEmpty()) {
+                return;
+            }
+            currentTarget = chain.get(0).getClass();
+            List<Class<?>> layouts = new ArrayList<>();
+            for (HasElement layout : chain.subList(1, chain.size())) {
+                layouts.add(layout.getClass());
+            }
+            currentLayouts = List.copyOf(layouts);
+        }
 
         boolean isActive(Class<?> owner) {
             return owner.equals(currentTarget) || currentLayouts.contains(owner);

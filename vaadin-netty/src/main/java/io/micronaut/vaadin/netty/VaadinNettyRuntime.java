@@ -105,11 +105,11 @@ final class VaadinNettyRuntime {
     private final List<VaadinUserRoles> userRoles;
     private volatile boolean servletInitialized;
     private final AtmosphereFramework atmosphere;
+    // by connection: the attributes of a WebSocket session are those of the HTTP session when Micronaut Session is
+    // present, which the push connections of every tab of the browser share
+    private final Map<String, AtmosphereWebSocket> webSockets = new ConcurrentHashMap<>();
     // guarded by this
     private @Nullable Path uploadDirectory;
-    // the WebSockets of Vaadin's push, by connection: the attributes of a WebSocket session are those of the HTTP
-    // session when the handshake has one, which the tabs of a browser share
-    private final Map<String, AtmosphereWebSocket> webSockets = new ConcurrentHashMap<>();
 
     @SuppressWarnings("unchecked")
     VaadinNettyRuntime(ApplicationContext applicationContext,
@@ -496,6 +496,7 @@ final class VaadinNettyRuntime {
         if (servletInitialized) {
             servlet.destroy();
         }
+        servletContext.destroy();
         deleteUploadDirectory();
     }
 
