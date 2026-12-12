@@ -31,7 +31,7 @@ class AccessControlTest extends MicronautBrowserlessTest {
     void anAnonymousVisitorOfAnAdminViewSignsInFirst() {
         navigate("admin", LoginView.class);
 
-        LoginForm form = $(LoginForm.class).single();
+        LoginForm form = find(LoginForm.class).single();
         assertEquals("login", form.getAction());
         assertFalse(form.isError());
     }
@@ -40,7 +40,7 @@ class AccessControlTest extends MicronautBrowserlessTest {
     void theLoginViewShowsAFailedSignIn() {
         navigate("login?error", LoginView.class);
 
-        assertTrue($(LoginForm.class).single().isError());
+        assertTrue(find(LoginForm.class).single().isError());
     }
 
     @Test
@@ -49,7 +49,7 @@ class AccessControlTest extends MicronautBrowserlessTest {
 
         navigate("admin", AdminView.class);
 
-        assertEquals("Hello admin", $(Span.class).single().getText());
+        assertEquals("Hello admin", find(Span.class).single().getText());
     }
 
     @Test
