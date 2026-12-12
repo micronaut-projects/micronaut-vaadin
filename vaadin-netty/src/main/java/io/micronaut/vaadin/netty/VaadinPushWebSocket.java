@@ -40,18 +40,23 @@ import io.micronaut.websocket.annotation.ServerWebSocket;
 @Secured("isAnonymous()") // Vaadin controls the access to its views
 final class VaadinPushWebSocket {
 
+    // the push path of the configured mapping: Micronaut routes only WebSocket upgrades to the endpoint, so the long
+    // polling of push, a plain GET of the same path, goes to Vaadin's route
+    private static final String PUSH_PATH = "#{ctx[io.micronaut.vaadin.netty.VaadinNettyRuntime].isPushPath(request.path)}";
+
     private final VaadinNettyRuntime runtime;
 
     VaadinPushWebSocket(VaadinNettyRuntime runtime) {
         this.runtime = runtime;
     }
 
+    @RouteCondition(PUSH_PATH)
     @OnOpen
-    @RouteCondition("#{ ctx[io.micronaut.vaadin.netty.VaadinNettyRuntime].isPushPath(request.path) }")
-    void open(WebSocketSession session, HttpRequest<?> request) {
-        runtime.openPush(session, request);
+    void open(WebSocketSession session, HttpRequest<?> upgradeRequest) {
+        runtime.openPush(session, upgradeRequest);
     }
 
+    @RouteCondition(PUSH_PATH)
     @OnMessage
     void message(String message, WebSocketSession session) {
         runtime.pushMessage(session, message);
