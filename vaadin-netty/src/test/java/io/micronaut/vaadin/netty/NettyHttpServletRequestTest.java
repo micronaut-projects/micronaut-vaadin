@@ -11,13 +11,17 @@ import io.micronaut.session.http.HeadersHttpSessionIdStrategy;
 import io.micronaut.session.http.HttpSessionConfiguration;
 import io.micronaut.session.http.HttpSessionIdResolver;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
@@ -261,5 +265,34 @@ class NettyHttpServletRequestTest {
         NettyHttpServletRequest request = request(micronaut, "name=value");
         assertEquals("name=value", new String(request.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
         assertNull(request.getParameter("name"));
+    }
+
+    @Test
+    void thePartsOfAMultipartRequest() throws Exception {
+        NettyHttpServletRequest request = request(HttpRequest.POST("/ui/view", ""), "");
+        assertThrows(ServletException.class, request::getParts);
+
+        NettyPart file = new NettyPart("file", "hello.txt", "text/plain", Path.of("hello.part"));
+        request.setParts(List.of(file));
+        assertEquals(List.of(file), List.copyOf(request.getParts()));
+        assertSame(file, request.getPart("file"));
+        assertNull(request.getPart("missing"));
+    }
+
+    @Test
+    void theFieldsOfAFormAreParameters(@TempDir Path directory) throws Exception {
+        MutableHttpRequest<?> micronaut = HttpRequest.POST("/ui/view?name=query&page=1", "");
+        micronaut.getParameters().add("name", List.of("query")).add("page", List.of("1"));
+        NettyHttpServletRequest request = request(micronaut, "");
+        request.setParts(List.of(
+            new NettyPart("file", "hello.txt", "text/plain", Files.writeString(directory.resolve("file.part"), "Hello")),
+            new NettyPart("name", null, null, Files.writeString(directory.resolve("name.part"), "välue", StandardCharsets.UTF_8)),
+            new NettyPart("name", null, "text/plain; charset=ISO-8859-1", Files.write(directory.resolve("other.part"), "öther".getBytes(StandardCharsets.ISO_8859_1)))));
+
+        assertEquals("query", request.getParameter("name"));
+        assertArrayEquals(new String[] {"query", "välue", "öther"}, request.getParameterValues("name"));
+        assertNull(request.getParameter("file"));
+        assertEquals(List.of("name", "page"), Collections.list(request.getParameterNames()));
+        assertArrayEquals(new String[] {"1"}, request.getParameterMap().get("page"));
     }
 }

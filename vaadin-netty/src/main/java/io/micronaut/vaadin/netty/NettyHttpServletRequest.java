@@ -30,6 +30,7 @@ import jakarta.servlet.ReadListener;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletConnection;
 import jakarta.servlet.ServletContext;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
@@ -84,6 +85,7 @@ final class NettyHttpServletRequest implements HttpServletRequest {
     private @Nullable NettyHttpSession session;
     private @Nullable Supplier<NettyAsyncContext> asyncContextFactory;
     private @Nullable NettyAsyncContext asyncContext;
+    private @Nullable List<NettyPart> parts;
     private List<HttpSessionIdResolver> sessionIdResolvers = List.of();
     private List<VaadinUserRoles> userRoles = List.of();
     private @Nullable Map<String, List<String>> parameters;
@@ -294,14 +296,30 @@ final class NettyHttpServletRequest implements HttpServletRequest {
         throw unsupported();
     }
 
-    @Override
-    public Collection<Part> getParts() {
-        throw unsupported();
+    /**
+     * @param parts The parts of the multipart request, read before the servlet handles it
+     */
+    void setParts(List<NettyPart> parts) {
+        this.parts = parts;
+        this.parameters = null;
     }
 
     @Override
-    public @Nullable Part getPart(String name) {
-        throw unsupported();
+    public Collection<Part> getParts() throws ServletException {
+        if (parts == null) {
+            throw new ServletException("The request is not a multipart request");
+        }
+        return List.copyOf(parts);
+    }
+
+    @Override
+    public @Nullable Part getPart(String name) throws ServletException {
+        for (Part part : getParts()) {
+            if (part.getName().equals(name)) {
+                return part;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -407,8 +425,8 @@ final class NettyHttpServletRequest implements HttpServletRequest {
     }
 
     /**
-     * @return The parameters of the query, followed by the fields of a form that the body holds, unless the servlet
-     * read the body itself
+     * @return The parameters of the query, followed by the fields of a form: those of a URL-encoded body, unless the
+     * servlet read the body itself, or the parts of a multipart form without a file name
      */
     private Map<String, List<String>> parameters() {
         Map<String, List<String>> current = parameters;
@@ -417,12 +435,28 @@ final class NettyHttpServletRequest implements HttpServletRequest {
             for (String name : request.getParameters().names()) {
                 current.put(name, new ArrayList<>(request.getParameters().getAll(name)));
             }
+            if (parts != null) {
+                for (NettyPart part : parts) {
+                    if (part.getSubmittedFileName() == null) {
+                        current.computeIfAbsent(part.getName(), _ -> new ArrayList<>()).add(fieldValue(part));
+                    }
+                }
+            }
             if (!bodyRead && isPostedForm()) {
                 readForm(current);
             }
             parameters = current;
         }
         return current;
+    }
+
+    private String fieldValue(NettyPart part) {
+        Charset charset = part.charset().orElseGet(() -> characterEncoding == null ? StandardCharsets.UTF_8 : Charset.forName(characterEncoding));
+        try (InputStream in = part.getInputStream()) {
+            return new String(in.readAllBytes(), charset);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the form field " + part.getName(), e);
+        }
     }
 
     private boolean isPostedForm() {

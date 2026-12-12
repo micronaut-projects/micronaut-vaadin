@@ -19,10 +19,13 @@ import com.vaadin.flow.server.Constants;
 import com.vaadin.flow.server.VaadinServlet;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Context;
+import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
+import io.micronaut.http.MediaType;
 import io.micronaut.http.body.AsyncRequestBody;
 import io.micronaut.http.body.CloseableByteBody;
+import io.micronaut.http.form.FormPart;
 import io.micronaut.http.server.HttpServerConfiguration;
 import io.micronaut.runtime.event.annotation.EventListener;
 import io.micronaut.scheduling.TaskExecutors;
@@ -54,14 +57,24 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Runs the Vaadin servlet on Netty: starts Vaadin with the types known at compile time, then serves the
@@ -74,6 +87,7 @@ import java.util.concurrent.Executor;
 final class VaadinNettyRuntime {
 
     static final String SERVLET_NAME = "vaadinServlet";
+    private static final String UPLOAD_PREFIX = "vaadin-uploads-";
     private static final Logger LOG = LoggerFactory.getLogger(VaadinNettyRuntime.class);
     private static final String PATH_SEPARATOR = "/";
     private static final String PUSH = "push";
@@ -91,6 +105,8 @@ final class VaadinNettyRuntime {
     private final List<VaadinUserRoles> userRoles;
     private volatile boolean servletInitialized;
     private final AtmosphereFramework atmosphere;
+    // guarded by this
+    private @Nullable Path uploadDirectory;
     // the WebSockets of Vaadin's push, by connection: the attributes of a WebSocket session are those of the HTTP
     // session when the handshake has one, which the tabs of a browser share
     private final Map<String, AtmosphereWebSocket> webSockets = new ConcurrentHashMap<>();
@@ -159,24 +175,40 @@ final class VaadinNettyRuntime {
      * @return The response
      */
     CompletionStage<HttpResponse<?>> service(HttpRequest<?> request, AsyncRequestBody body) {
-        String path = relativePath(request.getPath());
-        String servletPath = servletPath(path);
-        @Nullable String pathInfo = pathInfo(path);
+        if (isMultipart(request)) {
+            // uploads: the parts are written to temporary files, which Vaadin reads through getParts(), without holding a
+            // thread of the blocking executor, which writes the files; Vaadin then handles the request on that executor
+            return readParts(body).thenCompose(parts -> dispatch(executor,
+                () -> service(request, InputStream.nullInputStream(), parts, () -> deleteParts(parts)), () -> deleteParts(parts)));
+        }
         // the body stays open while the request is asynchronous: the servlet may still read it
         CloseableByteBody byteBody = body.takeBody();
         InputStream in = byteBody.toInputStream();
+        return service(request, in, null, () -> release(in, byteBody));
+    }
+
+    /**
+     * Serves a request, then releases its body, or its parts, once the response is ready: when the servlet returns,
+     * or when the request completes if it is asynchronous.
+     */
+    private CompletionStage<HttpResponse<?>> service(HttpRequest<?> request, InputStream in, @Nullable List<NettyPart> parts,
+                                                     Runnable release) {
+        String path = relativePath(request.getPath());
+        NettyHttpServletRequest servletRequest = newRequest(request, in, servletPath(path), pathInfo(path));
+        if (parts != null) {
+            servletRequest.setParts(parts);
+        }
+        NettyHttpServletResponse servletResponse = new NettyHttpServletResponse();
+        servletRequest.setAsyncContextFactory(() -> new NettyAsyncContext(servletRequest, servletResponse, scheduler, executor));
         boolean releasedLater = false;
         try {
-            NettyHttpServletRequest servletRequest = newRequest(request, in, servletPath, pathInfo);
-            NettyHttpServletResponse servletResponse = new NettyHttpServletResponse();
-            servletRequest.setAsyncContextFactory(() -> new NettyAsyncContext(servletRequest, servletResponse, scheduler, executor));
             serve(servletRequest, servletResponse);
             NettyAsyncContext asyncContext = servletRequest.asyncContext();
             if (asyncContext == null) {
                 return CompletableFuture.<HttpResponse<?>>completedFuture(servletResponse.toHttpResponse());
             }
             CompletionStage<HttpResponse<?>> response = asyncContext.whenComplete()
-                .whenComplete((done, failure) -> release(in, byteBody))
+                .whenComplete((done, failure) -> release.run())
                 .thenApply(done -> servletResponse.toHttpResponse());
             releasedLater = true;
             return response;
@@ -187,7 +219,119 @@ final class VaadinNettyRuntime {
         } finally {
             // an asynchronous request releases its body once it completes
             if (!releasedLater) {
-                release(in, byteBody);
+                release.run();
+            }
+        }
+    }
+
+    /**
+     * Runs a task on an executor. The task releases what it holds once it runs; if the executor rejects it, the release
+     * runs instead, so that nothing is left behind, such as the files of uploaded parts.
+     *
+     * @param executor The executor
+     * @param task     The task, which releases what it holds
+     * @param release  The release, for a task that never runs
+     * @param <T>      The type of the result
+     * @return The result of the task
+     */
+    static <T> CompletionStage<T> dispatch(Executor executor, Supplier<CompletionStage<T>> task, Runnable release) {
+        try {
+            // the future of the executor fails with whatever the task throws, an error included: the response never hangs
+            return CompletableFuture.supplyAsync(task, executor).thenCompose(Function.identity());
+        } catch (RejectedExecutionException e) {
+            release.run();
+            return CompletableFuture.failedFuture(e);
+        }
+    }
+
+    private static boolean isMultipart(HttpRequest<?> request) {
+        return request.getContentType()
+            .map(type -> MediaType.MULTIPART_FORM_DATA_TYPE.getName().equalsIgnoreCase(type.getName()))
+            .orElse(false);
+    }
+
+    /**
+     * The directory of the files of uploaded parts, which only the user running the application may read or write:
+     * the temporary directory is shared with the other users of the machine. Created on the first upload.
+     */
+    private synchronized Path uploadDirectory() throws IOException {
+        Path directory = uploadDirectory;
+        if (directory == null || !Files.isDirectory(directory)) {
+            directory = createPrivateDirectory();
+            uploadDirectory = directory;
+        }
+        return directory;
+    }
+
+    private synchronized void deleteUploadDirectory() {
+        if (uploadDirectory != null) {
+            try {
+                Files.deleteIfExists(uploadDirectory);
+            } catch (IOException e) {
+                LOG.debug("Cannot delete the directory of uploaded parts {}", uploadDirectory, e);
+            }
+        }
+    }
+
+    private static Path createPrivateDirectory() throws IOException {
+        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            return Files.createTempDirectory(UPLOAD_PREFIX, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+        }
+        // elsewhere, as on Windows, the temporary directory of the JVM is in the profile of the user, whose permissions
+        // the directory inherits
+        return Files.createTempDirectory(Path.of(System.getProperty("java.io.tmpdir")), UPLOAD_PREFIX);
+    }
+
+    /**
+     * Writes the parts of a form to temporary files.
+     *
+     * @param body The body of the form
+     * @return The parts, once all of them are written; their files are deleted if one of them cannot be read
+     */
+    private CompletionStage<List<NettyPart>> readParts(AsyncRequestBody body) {
+        List<NettyPart> parts = new ArrayList<>();
+        CompletionStage<Void> read;
+        try {
+            read = body.parts().forEach(part -> {
+                Path file;
+                try {
+                    // a new file, which the part creates
+                    file = uploadDirectory().resolve(UUID.randomUUID() + ".part");
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+                String contentType = part.contentType().map(MediaType::toString).orElse(null);
+                parts.add(new NettyPart(part.name(), part.fileName(), contentType, file, headersOf(part)));
+                return part.transferTo(file);
+            });
+        } catch (RuntimeException e) {
+            deleteParts(parts);
+            return CompletableFuture.failedFuture(e);
+        }
+        return read.handle((done, failure) -> {
+            if (failure != null) {
+                deleteParts(parts);
+                throw failure instanceof CompletionException completion ? completion : new CompletionException(failure);
+            }
+            return parts;
+        });
+    }
+
+    private static Map<String, List<String>> headersOf(FormPart part) {
+        Map<String, List<String>> headers = new LinkedHashMap<>();
+        HttpHeaders partHeaders = part.headers();
+        for (String name : partHeaders.names()) {
+            headers.put(name, partHeaders.getAll(name));
+        }
+        return headers;
+    }
+
+    private static void deleteParts(List<NettyPart> parts) {
+        for (NettyPart part : parts) {
+            try {
+                part.delete();
+            } catch (IOException e) {
+                LOG.debug("Cannot delete the temporary file of an uploaded part", e);
             }
         }
     }
@@ -352,6 +496,7 @@ final class VaadinNettyRuntime {
         if (servletInitialized) {
             servlet.destroy();
         }
+        deleteUploadDirectory();
     }
 
     private static String contextPathOf(@Nullable String contextPath) {
