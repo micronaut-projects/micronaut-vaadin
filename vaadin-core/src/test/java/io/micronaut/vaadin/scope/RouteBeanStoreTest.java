@@ -10,10 +10,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,29 +25,34 @@ class RouteBeanStoreTest {
     @Test
     void aDeserializedStoreFollowsTheNextNavigation() throws Exception {
         VaadinRouteScope.RouteBeanStore store = new VaadinRouteScope.RouteBeanStore();
-        store.enter(String.class, List.of());
+        store.enter(Set.of(String.class));
 
         VaadinRouteScope.RouteBeanStore restored = roundTrip(store);
-        restored.enter(Integer.class, List.of(Number.class));
-        assertTrue(restored.isActive(Number.class));
+        restored.enter(Set.of(Integer.class, Number.class));
         restored.navigated(Set.of(Integer.class, Number.class));
         assertTrue(restored.beans().isEmpty());
+    }
+
+    @Test
+    void aDeserializedNavigationHasNoChain() throws Exception {
+        VaadinRouteScope.Navigation restored = roundTrip(new VaadinRouteScope.Navigation());
+        assertFalse(restored.isActive(Number.class));
     }
 
     @Test
     void aRerouteBackGivesTheOwnerItsBeanAndDestroysTheOtherOnce() {
         VaadinRouteScope.RouteBeanStore store = new VaadinRouteScope.RouteBeanStore();
         BeanIdentifier id = BeanIdentifier.of("shared");
-        store.enter(String.class, List.of());
+        store.enter(Set.of(String.class));
         Bean ofA = create(store, id, String.class);
 
         // navigating to the second view sets the first view's bean aside, and the second view creates its own
-        store.enter(Integer.class, List.of());
+        store.enter(Set.of(Integer.class));
         assertTrue(store.beans().isEmpty());
         Bean ofB = create(store, id, Integer.class);
 
         // the second view reroutes back to the first
-        store.enter(String.class, List.of());
+        store.enter(Set.of(String.class));
         assertSame(ofA, store.beans().get(id));
         assertEquals(0, ofA.closed);
         assertEquals(0, ofB.closed);
@@ -67,13 +72,15 @@ class RouteBeanStoreTest {
         return bean;
     }
 
-    private static VaadinRouteScope.RouteBeanStore roundTrip(VaadinRouteScope.RouteBeanStore store) throws IOException, ClassNotFoundException {
+    private static <T> T roundTrip(T store) throws IOException, ClassNotFoundException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
             out.writeObject(store);
         }
         try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            return (VaadinRouteScope.RouteBeanStore) in.readObject();
+            @SuppressWarnings("unchecked")
+            T restored = (T) in.readObject();
+            return restored;
         }
     }
 

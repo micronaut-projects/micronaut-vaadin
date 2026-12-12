@@ -18,33 +18,43 @@ package io.micronaut.vaadin.scope;
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.HasElement;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.page.ExtendedClientDetails;
 import com.vaadin.flow.router.AfterNavigationEvent;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.server.UIInitEvent;
 import com.vaadin.flow.server.UIInitListener;
+import com.vaadin.flow.server.VaadinSession;
 import com.vaadin.flow.shared.Registration;
 import io.micronaut.context.scope.BeanCreationContext;
 import io.micronaut.context.scope.CreatedBean;
 import io.micronaut.core.annotation.Internal;
-import org.jspecify.annotations.Nullable;
 import io.micronaut.inject.BeanIdentifier;
 import io.micronaut.vaadin.annotation.RouteScope;
 import io.micronaut.vaadin.annotation.RouteScopeOwner;
 import jakarta.inject.Singleton;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serial;
+import java.io.Serializable;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 /**
- * Implements {@link RouteScope}: the beans are stored on the current {@code UI} and each belongs to a
- * navigation target or layout, its owner. A bean is destroyed when its owner leaves the navigation
- * chain, or when the UI closes.
+ * Implements {@link RouteScope}: each bean belongs to a navigation target or layout, its owner, and is
+ * destroyed when its owner leaves the navigation chain.
+ *
+ * <p>The beans of a browser window are kept in the {@code VaadinSession}, under the name of the window, as
+ * the Spring integration of Vaadin does: when the page is reloaded, the new UI of the window takes the
+ * beans of the old one over, as long as their owners stay in its navigation chain. The beans of a closed
+ * window go with the session. A UI without a window name keeps its beans to itself, and they are destroyed
+ * when it closes, as does a UI whose window name another open UI already holds, such as a duplicated tab.</p>
  *
  * <p>It is also the {@link UIInitListener} that follows the navigation of every UI.</p>
  *
@@ -64,20 +74,187 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
     @Override
     public void uiInit(UIInitEvent event) {
         UI ui = event.getUI();
-        RouteBeanStore store = new RouteBeanStore();
-        ComponentUtil.setData(ui, RouteBeanStore.class, store);
-        Registration beforeEnter = ui.addBeforeEnterListener(store::beforeEnter);
-        Registration afterNavigation = ui.addAfterNavigationListener(store::afterNavigation);
-        Registration sessionDestroy = ui.getSession().addSessionDestroyListener(e -> destroyRoutes(store));
+        Navigation navigation = new Navigation();
+        ComponentUtil.setData(ui, Navigation.class, navigation);
+        // a navigation follows the beans the UI has, and allocates none
+        Registration beforeEnter = ui.addBeforeEnterListener(e -> navigation.beforeEnter(e, store(ui, false)));
+        Registration afterNavigation = ui.addAfterNavigationListener(e -> navigation.afterNavigation(e, store(ui, false)));
         ui.addDetachListener(e -> {
             if (ui.isClosing()) {
                 beforeEnter.remove();
                 afterNavigation.remove();
-                sessionDestroy.remove();
-                ComponentUtil.setData(ui, RouteBeanStore.class, null);
-                destroyRoutes(store);
+                ComponentUtil.setData(ui, Navigation.class, null);
+                close(ui, navigation);
             }
         });
+    }
+
+    @Override
+    protected @Nullable Map<BeanIdentifier, CreatedBean<?>> getScopeMap(boolean forCreation) {
+        UI ui = currentUI(forCreation);
+        if (ui == null) {
+            return null;
+        }
+        RouteBeanStore store = store(ui, forCreation);
+        return store == null ? null : store.beans();
+    }
+
+    @Override
+    protected <T> CreatedBean<T> doCreate(BeanCreationContext<T> creationContext) {
+        UI ui = currentUI(true);
+        Navigation navigation = ComponentUtil.getData(ui, Navigation.class);
+        if (navigation == null) {
+            throw new IllegalStateException("The route scope is not available for this UI: the Vaadin service in use is not a MicronautVaadinServletService");
+        }
+        Class<?> declaredOwner = creationContext.definition().classValue(RouteScopeOwner.class).orElse(null);
+        Class<?> owner;
+        if (declaredOwner != null) {
+            if (!navigation.isActive(declaredOwner)) {
+                throw new IllegalStateException("Cannot create the @RouteScope bean " + creationContext.definition().getBeanType().getName()
+                    + ": its owner " + declaredOwner.getName() + " is not in the navigation chain of the current UI");
+            }
+            owner = declaredOwner;
+        } else {
+            owner = navigation.currentTarget;
+            if (owner == null) {
+                throw new IllegalStateException("Cannot create the @RouteScope bean " + creationContext.definition().getBeanType().getName()
+                    + ": the current UI has no navigation target. Name its owner with @RouteScopeOwner");
+            }
+        }
+        CreatedBean<T> created = super.doCreate(creationContext);
+        // a store is created when the UI has none
+        Objects.requireNonNull(store(ui, true)).own(creationContext.id(), owner);
+        return created;
+    }
+
+    /**
+     * The store of a UI: the one it holds, or the store of its window when no other open UI holds it, such as
+     * the store a reloaded page left, or a store of its own otherwise.
+     *
+     * @param ui     The UI
+     * @param create Whether to create the store of a UI that has none
+     * @return The store, now held by the UI, or {@code null} if the UI has none and none was to be created
+     */
+    private @Nullable RouteBeanStore store(UI ui, boolean create) {
+        VaadinSession session = ui.getSession();
+        RouteStores stores = create ? stores(session) : session.getAttribute(RouteStores.class);
+        if (stores == null) {
+            return null;
+        }
+        Map<String, RouteBeanStore> byKey = stores.byKey();
+        String windowKey = key(ui);
+        Navigation navigation = ComponentUtil.getData(ui, Navigation.class);
+        RouteBeanStore held = navigation == null ? null : navigation.store;
+        if (navigation != null && held != null && navigation.key != null && byKey.get(navigation.key) == held) {
+            if (!windowKey.equals(navigation.windowKey)) {
+                lateWindowName(ui, navigation, byKey, windowKey);
+            }
+            return held;
+        }
+        String key = windowKey;
+        RouteBeanStore store = byKey.get(key);
+        if (store != null && heldByAnother(store, ui)) {
+            key = uiKey(ui);
+            store = byKey.get(key);
+        }
+        if (store == null) {
+            if (!create) {
+                return null;
+            }
+            store = new RouteBeanStore();
+            byKey.put(key, store);
+        }
+        if (store.ui != ui && navigation != null && navigation.currentTarget != null) {
+            // the UI navigated before it took the store over, as when its window name arrived after the navigation:
+            // the beans of the owners outside its chain are destroyed, as the navigation would have done
+            store.navigated(navigation.active());
+        }
+        // a reload: the new UI of the window takes the beans over
+        store.ui = ui;
+        if (navigation != null) {
+            navigation.hold(store, key, windowKey);
+        }
+        return store;
+    }
+
+    /**
+     * The window name of a UI arrived after it stored beans: its store becomes the one of the window, and takes over
+     * the beans a previous page of the window left there, unless another open UI holds them.
+     */
+    private static void lateWindowName(UI ui, Navigation navigation, Map<String, RouteBeanStore> byKey, String windowKey) {
+        RouteBeanStore held = navigation.store;
+        RouteBeanStore window = byKey.get(windowKey);
+        if (held != null && (window == null || !heldByAnother(window, ui))) {
+            if (window != null) {
+                // the beans the UI already uses win: those of the window it also has, or whose owners it is not on,
+                // are destroyed
+                held.absorb(window, navigation::isActive);
+            }
+            byKey.remove(navigation.key, held);
+            byKey.put(windowKey, held);
+            navigation.key = windowKey;
+        }
+        navigation.windowKey = windowKey;
+    }
+
+    private static boolean heldByAnother(RouteBeanStore store, UI ui) {
+        UI holder = store.ui;
+        return holder != null && holder != ui && !holder.isClosing();
+    }
+
+    private RouteStores stores(VaadinSession session) {
+        RouteStores stores = session.getAttribute(RouteStores.class);
+        if (stores == null) {
+            RouteStores created = new RouteStores();
+            session.setAttribute(RouteStores.class, created);
+            session.addSessionDestroyListener(e -> created.byKey().values().forEach(this::destroyRoutes));
+            stores = created;
+        }
+        return stores;
+    }
+
+    /**
+     * Releases the beans of a closing UI. Vaadin closes the UI of a page that unloads, before the UI that
+     * reloads the page exists: the beans of a named window are therefore kept for its next UI, which drops
+     * those whose owners it does not navigate to, and go with the session otherwise. The beans of a UI
+     * without a window name of its own are destroyed, and so is the empty store of a window.
+     */
+    private void close(UI ui, Navigation navigation) {
+        reconcileWindowName(ui, navigation);
+        RouteBeanStore store = navigation.store;
+        String key = navigation.key;
+        navigation.hold(null, null, null);
+        if (store == null || key == null || store.ui != ui) {
+            // a newer UI of the window holds the beans
+            return;
+        }
+        store.ui = null;
+        if (key.equals(uiKey(ui)) || store.isEmpty()) {
+            VaadinSession session = ui.getSession();
+            RouteStores stores = session == null ? null : session.getAttribute(RouteStores.class);
+            if (stores != null) {
+                stores.byKey().remove(key, store);
+            }
+            destroyRoutes(store);
+        }
+    }
+
+    /**
+     * The window name of a closing UI may have arrived after its last lookup: its store becomes the one of the window
+     * first, so that the next page of the window takes the beans over rather than losing them.
+     */
+    private static void reconcileWindowName(UI ui, Navigation navigation) {
+        RouteBeanStore held = navigation.store;
+        String key = navigation.key;
+        VaadinSession session = ui.getSession();
+        RouteStores stores = session == null ? null : session.getAttribute(RouteStores.class);
+        if (held == null || key == null || stores == null || held.ui != ui) {
+            return;
+        }
+        String windowKey = key(ui);
+        if (!windowKey.equals(navigation.windowKey) && stores.byKey().get(key) == held) {
+            lateWindowName(ui, navigation, stores.byKey(), windowKey);
+        }
     }
 
     private void destroyRoutes(RouteBeanStore store) {
@@ -85,49 +262,106 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         destroy(store);
     }
 
-    @Override
-    protected @Nullable Map<BeanIdentifier, CreatedBean<?>> getScopeMap(boolean forCreation) {
-        RouteBeanStore store = currentStore(forCreation);
-        return store == null ? null : store.beans();
+    private static String key(UI ui) {
+        ExtendedClientDetails details = ui.getInternals().getExtendedClientDetails();
+        String windowName = details == null ? null : details.getWindowName();
+        return windowName == null ? uiKey(ui) : "window:" + windowName;
     }
 
-    @Override
-    protected <T> CreatedBean<T> doCreate(BeanCreationContext<T> creationContext) {
-        RouteBeanStore store = currentStore(true);
-        Class<?> declaredOwner = creationContext.definition().classValue(RouteScopeOwner.class).orElse(null);
-        Class<?> owner;
-        if (declaredOwner != null) {
-            if (!store.isActive(declaredOwner)) {
-                throw new IllegalStateException("Cannot create the @RouteScope bean " + creationContext.definition().getBeanType().getName()
-                    + ": its owner " + declaredOwner.getName() + " is not in the navigation chain of the current UI");
-            }
-            owner = declaredOwner;
-        } else {
-            owner = store.currentTarget;
-            if (owner == null) {
-                throw new IllegalStateException("Cannot create the @RouteScope bean " + creationContext.definition().getBeanType().getName()
-                    + ": the current UI has no navigation target. Name its owner with @RouteScopeOwner");
-            }
-        }
-        CreatedBean<T> created = super.doCreate(creationContext);
-        store.own(creationContext.id(), owner);
-        return created;
+    private static String uiKey(UI ui) {
+        return "ui:" + ui.getUIId();
     }
 
-    private static @Nullable RouteBeanStore currentStore(boolean required) {
+    private static @Nullable UI currentUI(boolean required) {
         UI ui = UI.getCurrent();
-        RouteBeanStore store = ui == null ? null : ComponentUtil.getData(ui, RouteBeanStore.class);
-        if (store == null && required) {
-            if (ui == null) {
-                throw new IllegalStateException("No UI is bound to the current thread: a @RouteScope bean can only be resolved while Vaadin processes a request");
-            }
-            throw new IllegalStateException("The route scope is not available for this UI: the Vaadin service in use is not a MicronautVaadinServletService");
+        if (ui == null && required) {
+            throw new IllegalStateException("No UI is bound to the current thread: a @RouteScope bean can only be resolved while Vaadin processes a request");
         }
-        return store;
+        return ui;
     }
 
     /**
-     * The beans of one UI, with the owner of each and the current navigation chain.
+     * The navigation chain of one UI, and the store it holds.
+     */
+    static final class Navigation implements Serializable {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private transient @Nullable Class<?> currentTarget;
+        private transient List<Class<?>> currentLayouts = List.of();
+        // the store the UI holds, under its key in the session, and the key of the window when the UI took it
+        private transient @Nullable RouteBeanStore store;
+        private transient @Nullable String key;
+        private transient @Nullable String windowKey;
+
+        boolean isActive(Class<?> owner) {
+            return owner.equals(currentTarget) || currentLayouts.contains(owner);
+        }
+
+        Set<Class<?>> active() {
+            Set<Class<?>> active = new HashSet<>(currentLayouts);
+            if (currentTarget != null) {
+                active.add(currentTarget);
+            }
+            return active;
+        }
+
+        void hold(@Nullable RouteBeanStore store, @Nullable String key, @Nullable String windowKey) {
+            this.store = store;
+            this.key = key;
+            this.windowKey = windowKey;
+        }
+
+        void beforeEnter(BeforeEnterEvent event, @Nullable RouteBeanStore store) {
+            currentTarget = event.getNavigationTarget();
+            currentLayouts = List.copyOf(event.getLayouts());
+            if (store != null) {
+                Set<Class<?>> active = new HashSet<>(currentLayouts);
+                active.add(currentTarget);
+                store.enter(active);
+            }
+        }
+
+        void afterNavigation(AfterNavigationEvent event, @Nullable RouteBeanStore store) {
+            if (store == null) {
+                return;
+            }
+            Set<Class<?>> active = new HashSet<>();
+            for (HasElement element : event.getActiveChain()) {
+                active.add(element.getClass());
+            }
+            store.navigated(active);
+        }
+
+        @Serial
+        private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+            in.defaultReadObject();
+            // the next navigation sets the chain again, and the next lookup the store
+            currentLayouts = List.of();
+        }
+    }
+
+    /**
+     * The stores of the windows of a session, by window name, or by UI for a UI without one.
+     */
+    static final class RouteStores implements Serializable {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private transient @Nullable Map<String, RouteBeanStore> byKey;
+
+        synchronized Map<String, RouteBeanStore> byKey() {
+            if (byKey == null) {
+                byKey = new ConcurrentHashMap<>();
+            }
+            return byKey;
+        }
+    }
+
+    /**
+     * The beans of one window, with the owner of each, and the UI that holds them.
      */
     static final class RouteBeanStore extends BeanStore {
 
@@ -138,38 +372,15 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         // the beans whose owners left the chain of a navigation that has not completed: a reroute back to their owner
         // keeps them, and they are destroyed once the navigation completes otherwise
         private transient Map<OwnedId, CreatedBean<?>> leaving = new ConcurrentHashMap<>();
-        private transient @Nullable Class<?> currentTarget;
-        private transient List<Class<?>> currentLayouts = List.of();
-
-        boolean isActive(Class<?> owner) {
-            return owner.equals(currentTarget) || currentLayouts.contains(owner);
-        }
-
-        void beforeEnter(BeforeEnterEvent event) {
-            List<Class<?>> layouts = List.copyOf(event.getLayouts());
-            enter(event.getNavigationTarget(), layouts);
-        }
-
-        void afterNavigation(AfterNavigationEvent event) {
-            Set<Class<?>> active = new HashSet<>();
-            for (HasElement element : event.getActiveChain()) {
-                active.add(element.getClass());
-            }
-            navigated(active);
-        }
+        private transient @Nullable UI ui;
 
         /**
-         * A navigation enters a target below its layouts: the beans of the owners outside that chain are set aside,
-         * so that the target does not see them, until the navigation completes.
+         * A navigation enters a chain: the beans of the owners outside it are set aside, so that the chain does not
+         * see them, until the navigation completes.
          *
-         * @param target  The navigation target
-         * @param layouts Its layouts
+         * @param active The classes of the chain entered
          */
-        void enter(Class<?> target, List<Class<?>> layouts) {
-            currentTarget = target;
-            currentLayouts = List.copyOf(layouts);
-            Set<Class<?>> active = new HashSet<>(currentLayouts);
-            active.add(target);
+        void enter(Set<Class<?>> active) {
             // the departing beans go aside first: a bean of the same identifier may be returning to its owner
             owners.entrySet().removeIf(entry -> {
                 if (active.contains(entry.getValue())) {
@@ -203,6 +414,37 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
          */
         void own(BeanIdentifier id, Class<?> owner) {
             owners.put(id, owner);
+        }
+
+        /**
+         * @return Whether the store has no beans
+         */
+        boolean isEmpty() {
+            return beans().isEmpty() && leaving.isEmpty();
+        }
+
+        /**
+         * Takes over the beans of another store of the same window, those of the owners in the navigation chain of
+         * the UI: the others, and those this store already has under the same identifier, are destroyed.
+         *
+         * @param other  The other store, left empty
+         * @param active Whether an owner is in the navigation chain of the UI
+         */
+        void absorb(RouteBeanStore other, Predicate<Class<?>> active) {
+            other.closeLeaving();
+            for (BeanIdentifier id : List.copyOf(other.beans().keySet())) {
+                CreatedBean<?> bean = other.beans().remove(id);
+                Class<?> owner = other.owners.remove(id);
+                if (bean == null) {
+                    continue;
+                }
+                if (owner != null && active.test(owner) && beans().putIfAbsent(id, bean) == null) {
+                    owners.put(id, owner);
+                } else {
+                    bean.close();
+                }
+            }
+            other.owners.clear();
         }
 
         /**
@@ -242,7 +484,6 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
             // like the beans, the bookkeeping of the routes is not carried over a serialization of the session
             owners = new ConcurrentHashMap<>();
             leaving = new ConcurrentHashMap<>();
-            currentLayouts = List.of();
         }
 
         /**
