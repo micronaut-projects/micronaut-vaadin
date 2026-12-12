@@ -18,11 +18,10 @@ Vaadin keeps its state in a session of https://micronaut-projects.github.io/micr
 
 Vaadin's response is buffered until Vaadin has written it. A body larger than 256 KiB, a download for example, is spooled to a temporary file, which only the user running the application may read, and deleted once it is sent.
 
+=== Push
+
+Push runs over Micronaut's WebSocket support, which the integration brings in, at `/VAADIN/push` or below the prefix of `vaadin.url-mapping`. The live reload of Vaadin's development tools uses the same endpoint. Each connection's messages are handed to Vaadin one at a time, in order, on the blocking executor.
+
 === Limitations
 
-The Netty integration does not support yet:
-
-* push, which also means that the live reload of Vaadin's development tools does not connect
-* file uploads, which need the multipart support of the servlet API
-
-Use a servlet container for these until they are available.
+The Netty integration does not support file uploads yet: they need the multipart support of the servlet API. Use a servlet container for them until they are available.

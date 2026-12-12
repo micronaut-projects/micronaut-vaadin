@@ -14,6 +14,8 @@ import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
+import java.net.URI;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -76,5 +78,10 @@ class RootMappingTest {
         String body = e.getResponse().getBody(String.class).orElse("");
         assertFalse(body.contains("Could not navigate"), body);
         assertEquals(MediaType.APPLICATION_JSON_TYPE, e.getResponse().getContentType().orElse(null), body);
+    }
+
+    @Test
+    void pushOpensAWebSocketAtTheRootPath() {
+        assertEquals(WebSockets.SWITCHING_PROTOCOLS, WebSockets.handshake(URI.create("ws://localhost:" + server.getPort() + "/VAADIN/push?v-r=push&v-uiId=0&v-pushId=none")));
     }
 }

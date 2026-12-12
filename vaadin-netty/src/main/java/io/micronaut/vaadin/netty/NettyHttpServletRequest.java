@@ -62,6 +62,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * A request of the servlet API over a request of Micronaut, with the parts of the API that Vaadin uses.
@@ -81,6 +82,8 @@ final class NettyHttpServletRequest implements HttpServletRequest {
     private final Map<String, Object> attributes = new ConcurrentHashMap<>();
     private @Nullable String characterEncoding;
     private @Nullable NettyHttpSession session;
+    private @Nullable Supplier<NettyAsyncContext> asyncContextFactory;
+    private @Nullable NettyAsyncContext asyncContext;
     private List<HttpSessionIdResolver> sessionIdResolvers = List.of();
     private List<VaadinUserRoles> userRoles = List.of();
     private @Nullable Map<String, List<String>> parameters;
@@ -551,29 +554,66 @@ final class NettyHttpServletRequest implements HttpServletRequest {
         return servletContext;
     }
 
+    /**
+     * Makes the request support the asynchronous servlet API.
+     *
+     * @param factory Creates its asynchronous context
+     */
+    void setAsyncContextFactory(Supplier<NettyAsyncContext> factory) {
+        this.asyncContextFactory = factory;
+    }
+
     @Override
     public AsyncContext startAsync() {
-        throw unsupported();
+        NettyAsyncContext context = startedAsyncContext();
+        context.useOriginals();
+        return context;
     }
 
     @Override
     public AsyncContext startAsync(ServletRequest servletRequest, ServletResponse servletResponse) {
-        throw unsupported();
+        // the pair the application gives, which may wrap the originals
+        NettyAsyncContext context = startedAsyncContext();
+        context.use(servletRequest, servletResponse);
+        return context;
+    }
+
+    private NettyAsyncContext startedAsyncContext() {
+        if (asyncContextFactory == null) {
+            throw new IllegalStateException("The request is not asynchronous");
+        }
+        if (asyncContext != null) {
+            // as the servlet specification requires: the request is never dispatched again, so it starts once
+            throw new IllegalStateException("The request is already asynchronous");
+        }
+        NettyAsyncContext context = asyncContextFactory.get();
+        asyncContext = context;
+        return context;
     }
 
     @Override
     public boolean isAsyncStarted() {
-        return false;
+        return asyncContext != null;
     }
 
     @Override
     public boolean isAsyncSupported() {
-        return false;
+        return asyncContextFactory != null;
     }
 
     @Override
     public AsyncContext getAsyncContext() {
-        throw new IllegalStateException("The request is not asynchronous");
+        if (asyncContext == null) {
+            throw new IllegalStateException("The request is not asynchronous");
+        }
+        return asyncContext;
+    }
+
+    /**
+     * @return The asynchronous context, if the servlet started one
+     */
+    @Nullable NettyAsyncContext asyncContext() {
+        return asyncContext;
     }
 
     @Override
