@@ -23,9 +23,7 @@ Annotate each view with who may see it. A view without an annotation is denied t
 |Nobody
 |===
 
-snippet::io.micronaut.vaadin.e2e.security.app.AdminView[project="test-suite-e2e-security", tags="view", indent=0, title="A view for administrators"]
-
-An anonymous user who opens a view that needs authentication is taken to the login view, when one is configured. A signed-in user without the required role gets an access denied error, which production mode reports as a view that does not exist.
+An anonymous user who opens a view that needs authentication is taken to the login view, when one is configured. When its path is the URL Vaadin generates for a view of the application without parameters, Vaadin navigates to that view without reloading the page. Otherwise the browser is redirected to the configured URL: for a route with a required parameter, such as `/tenant/acme/login` for `tenant/:tenant/login`; for an alias of a view, such as a `@RouteAlias("signin")` of a view whose route is `login`; and for a path that no view of the application serves. A signed-in user without the required role gets an access denied error, which production mode reports as a view that does not exist.
 
 [configuration]
 ----
@@ -38,7 +36,13 @@ Set `vaadin.security.enabled` to `false` to turn the access control off. To chan
 
 === The current user
 
-Inject `AuthenticationContext` to know who is signed in, with which roles, and to sign out, as `AdminView` above does to greet the user and to offer a button that signs them out.
+Inject `AuthenticationContext` to know who is signed in, with which roles, and to sign out:
+
+snippet::io.micronaut.vaadin.docs.security.AdminView[tags="admin", indent=0, title="A view for administrators", languages="java,kotlin,groovy"]
+
+<1> Only the users with the `ADMIN` role may see the view
+<2> `AuthenticationContext` knows the user of the current request
+<3> Sign the user out
 
 `logout()` has the browser post to the logout endpoint of Micronaut Security, `vaadin.security.logout-path`, `/logout` by default, below the context path of the application. The endpoint takes a `POST`, as Micronaut Security does by default, and redirects to `micronaut.security.redirect.logout`.
 
@@ -46,9 +50,11 @@ Inject `AuthenticationContext` to know who is signed in, with which roles, and t
 
 Vaadin's `LoginForm` can post the credentials straight to the login endpoint of Micronaut Security, which authenticates them with the authentication providers of the application:
 
-snippet::io.micronaut.vaadin.e2e.security.app.LoginView[project="test-suite-e2e-security", tags="view", indent=0, title="A login view"]
-<1> The form posts to `/login`, the login endpoint of Micronaut Security, which wins over the view of the same path for a `POST`
-<2> Micronaut Security redirects to the login failure URL, configured below, when the credentials are wrong
+snippet::io.micronaut.vaadin.docs.security.LoginView[tags="login", indent=0, title="A login view", languages="java,kotlin,groovy"]
+
+<1> Everyone may see the login view
+<2> The form posts to `/login`, the login endpoint of Micronaut Security, which wins over the view of the same path for a `POST`
+<3> Micronaut Security redirects to the login failure URL, configured below, when the credentials are wrong
 
 Keep the user in a cookie, for example a JWT with `micronaut-security-jwt`, and configure where Micronaut Security redirects:
 
