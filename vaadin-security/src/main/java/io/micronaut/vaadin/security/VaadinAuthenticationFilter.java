@@ -46,8 +46,9 @@ import java.util.concurrent.CompletableFuture;
  * Micronaut Security, which only run for Micronaut's own routes there, and makes the
  * {@link Authentication} the principal of the request, with its roles.
  *
- * <p>The fetchers see the method, URI, headers and cookies of the request, which suits stateless
- * authentication: HTTP Basic, or a token in a cookie or a header.</p>
+ * <p>The fetchers see the method, URI, headers and cookies of the request, and its Micronaut session when
+ * Micronaut Session is present: HTTP Basic, a token in a cookie or a header, or an authentication kept in
+ * the session.</p>
  *
  * @author Graeme Rocher
  * @since 1.0.0
@@ -58,22 +59,34 @@ import java.util.concurrent.CompletableFuture;
 final class VaadinAuthenticationFilter implements VaadinServletFilter {
 
     private final List<AuthenticationFetcher<HttpRequest<?>>> fetchers;
+    private final @Nullable VaadinSessionResolver sessionResolver;
 
-    VaadinAuthenticationFilter(List<AuthenticationFetcher<HttpRequest<?>>> fetchers) {
+    VaadinAuthenticationFilter(List<AuthenticationFetcher<HttpRequest<?>>> fetchers, @Nullable VaadinSessionResolver sessionResolver) {
         this.fetchers = fetchers;
+        this.sessionResolver = sessionResolver;
     }
 
     @Override
     public void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
-        Authentication authentication = authenticate(request);
+        if (fetchers.isEmpty()) {
+            chain.doFilter(request, response);
+            return;
+        }
+        MutableHttpRequest<?> micronautRequest = toMicronautRequest(request);
+        if (sessionResolver != null) {
+            try {
+                sessionResolver.attachSession(micronautRequest, response);
+            } catch (IllegalArgumentException _) {
+                // a malformed session ID: Micronaut Session's filter answers with 400 too
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+                return;
+            }
+        }
+        Authentication authentication = authenticate(micronautRequest);
         chain.doFilter(authentication == null ? request : new AuthenticatedRequest(request, authentication), response);
     }
 
-    private @Nullable Authentication authenticate(HttpServletRequest request) {
-        if (fetchers.isEmpty()) {
-            return null;
-        }
-        HttpRequest<?> micronautRequest = toMicronautRequest(request);
+    private @Nullable Authentication authenticate(MutableHttpRequest<?> micronautRequest) {
         for (AuthenticationFetcher<HttpRequest<?>> fetcher : fetchers) {
             Authentication authentication = first(fetcher.fetchAuthentication(micronautRequest));
             if (authentication != null) {
@@ -119,8 +132,14 @@ final class VaadinAuthenticationFilter implements VaadinServletFilter {
         return result.join();
     }
 
-    private static HttpRequest<?> toMicronautRequest(HttpServletRequest request) {
-        MutableHttpRequest<Object> micronautRequest = new SimpleHttpRequest<>(HttpMethod.parse(request.getMethod()), LocalUri.of(request.getRequestURI(), request.getQueryString()), null);
+    private static MutableHttpRequest<?> toMicronautRequest(HttpServletRequest request) {
+        MutableHttpRequest<Object> micronautRequest = new SimpleHttpRequest<>(HttpMethod.parse(request.getMethod()), LocalUri.of(request.getRequestURI(), request.getQueryString()), null) {
+            @Override
+            public boolean isSecure() {
+                // the URI is relative: the session cookie is secure when the request is
+                return request.isSecure();
+            }
+        };
         for (String name : Collections.list(request.getHeaderNames())) {
             for (String value : Collections.list(request.getHeaders(name))) {
                 micronautRequest.getHeaders().add(name, value);
