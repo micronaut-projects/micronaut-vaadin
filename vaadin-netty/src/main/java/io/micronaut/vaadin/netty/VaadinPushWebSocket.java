@@ -17,6 +17,7 @@ package io.micronaut.vaadin.netty;
 
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.annotation.RouteCondition;
+import io.micronaut.security.annotation.Secured;
 import io.micronaut.websocket.CloseReason;
 import io.micronaut.websocket.WebSocketSession;
 import io.micronaut.websocket.annotation.OnClose;
@@ -36,6 +37,7 @@ import io.micronaut.websocket.annotation.ServerWebSocket;
 // the template matches the push path below any prefix, and the condition only the one of the configured mapping:
 // the upgrade of any other path finds no route
 @ServerWebSocket("/{+prefix:.*}VAADIN/push")
+@Secured("isAnonymous()") // Vaadin controls the access to its views
 final class VaadinPushWebSocket {
 
     private final VaadinNettyRuntime runtime;

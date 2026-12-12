@@ -25,14 +25,19 @@ import io.micronaut.web.router.Router;
 import io.micronaut.web.router.resource.StaticResourceResolver;
 import jakarta.inject.Singleton;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterRegistration;
 import jakarta.servlet.MultipartConfigElement;
 import jakarta.servlet.ServletContainerInitializer;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRegistration;
+import jakarta.servlet.http.HttpFilter;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.atmosphere.cpr.ApplicationConfig;
 
+import java.io.IOException;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
@@ -101,6 +106,25 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
             pushPath = mapping.substring(0, mapping.length() - 2) + PATH_SEPARATOR + Constants.PUSH_MAPPING;
         }
         registration.setInitParameter(ApplicationConfig.JSR356_MAPPING_PATH, pushPath);
+
+        // the filters of the Vaadin servlet, for its own requests and for those forwarded to it
+        int filterIndex = 0;
+        for (VaadinServletFilter filter : applicationContext.getBeansOfType(VaadinServletFilter.class)) {
+            HttpFilter servletFilter = new HttpFilter() {
+                @Override
+                protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
+                    filter.doFilter(request, response, chain);
+                }
+            };
+            // by position as well as by class: several beans may share an implementation
+            String filterName = SERVLET_NAME + ":" + filterIndex++ + ":" + filter.getClass().getName();
+            FilterRegistration.Dynamic filterRegistration = servletContext.addFilter(filterName, servletFilter);
+            if (filterRegistration == null) {
+                throw new ServletException("Cannot register the filter " + filterName + " of the Vaadin servlet: another filter has the name");
+            }
+            filterRegistration.setAsyncSupported(true);
+            filterRegistration.addMappingForServletNames(EnumSet.of(DispatcherType.REQUEST, DispatcherType.FORWARD, DispatcherType.ASYNC), true, SERVLET_NAME);
+        }
 
         if (rootMapping) {
             Optional<StaticResourceResolver> staticResources = applicationContext.findBean(StaticResourceResolver.class);
