@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Vaadin mapped under a prefix: the rest of the application belongs to Micronaut.
  */
 @MicronautTest
+@Property(name = "spec.name", value = "PrefixMappingTest")
 @Property(name = "vaadin.production-mode", value = "true")
 @Property(name = "vaadin.eager-server-load", value = "true")
 @Property(name = "vaadin.url-mapping", value = "/ui/*")
@@ -35,6 +36,13 @@ class PrefixMappingTest {
 
     @Test
     void vaadinServesItsPrefix() {
+        String body = client.toBlocking().retrieve("/ui/");
+        assertTrue(body.contains("Hello from Vaadin"), body);
+    }
+
+    @Test
+    void aRouteOfTheApplicationBelowThePrefixWins() {
+        assertEquals("Served by a controller", client.toBlocking().retrieve("/ui/status"));
         String body = client.toBlocking().retrieve("/ui/");
         assertTrue(body.contains("Hello from Vaadin"), body);
     }

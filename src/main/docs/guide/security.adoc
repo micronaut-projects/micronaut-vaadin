@@ -23,13 +23,7 @@ Annotate each view with who may see it. A view without an annotation is denied t
 |Nobody
 |===
 
-[source,java]
-----
-@Route("admin")
-@RolesAllowed("ADMIN")
-public class AdminView extends VerticalLayout {
-}
-----
+snippet::io.micronaut.vaadin.e2e.security.app.AdminView[project="test-suite-e2e-security", tags="view", indent=0, title="A view for administrators"]
 
 An anonymous user who opens a view that needs authentication is taken to the login view, when one is configured. A signed-in user without the required role gets an access denied error, which production mode reports as a view that does not exist.
 
@@ -44,7 +38,41 @@ Set `vaadin.security.enabled` to `false` to turn the access control off. To chan
 
 === The current user
 
-Views see the user through the request, for example `VaadinRequest.getCurrent().getUserPrincipal()`: it is the `Authentication` of Micronaut Security, with the name and the roles of the user.
+Inject `AuthenticationContext` to know who is signed in, with which roles, and to sign out, as `AdminView` above does to greet the user and to offer a button that signs them out.
+
+`logout()` has the browser post to the logout endpoint of Micronaut Security, `vaadin.security.logout-path`, `/logout` by default, below the context path of the application. The endpoint takes a `POST`, as Micronaut Security does by default, and redirects to `micronaut.security.redirect.logout`.
+
+=== Signing in
+
+Vaadin's `LoginForm` can post the credentials straight to the login endpoint of Micronaut Security, which authenticates them with the authentication providers of the application:
+
+snippet::io.micronaut.vaadin.e2e.security.app.LoginView[project="test-suite-e2e-security", tags="view", indent=0, title="A login view"]
+<1> The form posts to `/login`, the login endpoint of Micronaut Security, which wins over the view of the same path for a `POST`
+<2> Micronaut Security redirects to the login failure URL, configured below, when the credentials are wrong
+
+Keep the user in a cookie, for example a JWT with `micronaut-security-jwt`, and configure where Micronaut Security redirects:
+
+[configuration]
+----
+vaadin:
+  security:
+    login-view: /login
+micronaut:
+  security:
+    authentication: cookie
+    token:
+      jwt:
+        signatures:
+          secret:
+            generator:
+              secret: "${JWT_GENERATOR_SIGNATURE_SECRET}"
+    redirect:
+      login-success: /
+      login-failure: /login?error
+      logout: /
+----
+
+The views can also read the user from the request: `VaadinRequest.getCurrent().getUserPrincipal()` is the `Authentication` of Micronaut Security.
 
 === How users are authenticated
 
