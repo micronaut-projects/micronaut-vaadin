@@ -28,6 +28,8 @@ import com.vaadin.flow.router.HasErrorParameter;
 import com.vaadin.flow.router.Layout;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.PWA;
+import com.vaadin.flow.server.UIInitListener;
+import com.vaadin.flow.server.VaadinServiceInitListener;
 import com.vaadin.flow.theme.NoTheme;
 import com.vaadin.flow.theme.Theme;
 import io.micronaut.context.BeanContext;
@@ -36,11 +38,24 @@ import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.vaadin.VaadinConfigurationProperties;
 import jakarta.inject.Singleton;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.JarURLConnection;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Enumeration;
 import java.lang.annotation.Annotation;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.stream.Stream;
 
 /**
  * The Vaadin types of the application, known at compile time. The Micronaut Vaadin processor makes every
@@ -70,6 +85,9 @@ public class VaadinTypeIndex {
         Viewport.class, BodySize.class, Inline.class, Inline.Container.class, Meta.class, Meta.Container.class,
         Push.class, PWA.class, Theme.class, NoTheme.class
     );
+
+    // written by the Micronaut Vaadin processor: one file per type, named after it
+    private static final String DEVELOPMENT_TYPES = "META-INF/micronaut-vaadin/development-types/";
 
     private final BeanContext beanContext;
     private final List<String> allowedPackages;
@@ -125,6 +143,112 @@ public class VaadinTypeIndex {
             }
         }
         return Collections.unmodifiableSet(types);
+    }
+
+    /**
+     * The types from which Vaadin's development mode finds the frontend dependencies of the application:
+     * every Vaadin type, the {@code UIInitListener} and {@code VaadinServiceInitListener} beans, and the components and
+     * the other types with frontend dependencies that the Micronaut Vaadin processor indexed: a custom component used
+     * inside a view brings its own modules, and is no bean.
+     *
+     * @return The entry points of the application for development mode
+     */
+    public Set<Class<?>> getDevelopmentTypes() {
+        Set<Class<?>> types = new LinkedHashSet<>(getTypes());
+        types.addAll(typesOf(UIInitListener.class));
+        types.addAll(typesOf(VaadinServiceInitListener.class));
+        types.addAll(indexedDevelopmentTypes());
+        return Collections.unmodifiableSet(types);
+    }
+
+    private Set<Class<?>> indexedDevelopmentTypes() {
+        Set<Class<?>> types = new LinkedHashSet<>();
+        ClassLoader classLoader = beanContext.getClassLoader();
+        try {
+            for (String name : developmentTypeNames(classLoader)) {
+                load(classLoader, name).filter(this::isSearched).ifPresent(types::add);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the index of the types for development mode", e);
+        }
+        return types;
+    }
+
+    /**
+     * The names of the types in the index for development mode, in the directories and the JAR files of a class loader.
+     *
+     * @param classLoader The class loader
+     * @return The names of the types
+     * @throws IOException If the index cannot be read
+     */
+    static Set<String> developmentTypeNames(ClassLoader classLoader) throws IOException {
+        Set<String> names = new LinkedHashSet<>();
+        Set<URI> jars = new LinkedHashSet<>();
+        Enumeration<URL> locations = classLoader.getResources(DEVELOPMENT_TYPES);
+        while (locations.hasMoreElements()) {
+            URL location = locations.nextElement();
+            switch (location.getProtocol()) {
+                case "file" -> addFileNames(location, names);
+                case "jar" -> jars.add(jarFile(location));
+                default -> {
+                    // a location that cannot be listed, such as one of a custom class loader: development mode reads none of it
+                }
+            }
+        }
+        // a JAR file without an entry for the directory of the index is not found through it: the JAR files that have a
+        // manifest are searched too
+        Enumeration<URL> manifests = classLoader.getResources(JarFile.MANIFEST_NAME);
+        while (manifests.hasMoreElements()) {
+            URL manifest = manifests.nextElement();
+            if ("jar".equals(manifest.getProtocol())) {
+                jars.add(jarFile(manifest));
+            }
+        }
+        for (URI jar : jars) {
+            addJarEntryNames(jar, names);
+        }
+        return names;
+    }
+
+    private static URI jarFile(URL entry) throws IOException {
+        URL jar = ((JarURLConnection) entry.openConnection()).getJarFileURL();
+        try {
+            return jar.toURI();
+        } catch (URISyntaxException e) {
+            throw new IOException("Cannot read the JAR file " + jar, e);
+        }
+    }
+
+    private static void addFileNames(URL directory, Set<String> names) throws IOException {
+        try (Stream<Path> files = Files.list(Path.of(directory.toURI()))) {
+            files.filter(Files::isRegularFile).forEach(file -> names.add(file.getFileName().toString()));
+        } catch (URISyntaxException e) {
+            throw new IOException("Cannot list the index for development mode at " + directory, e);
+        }
+    }
+
+    private static void addJarEntryNames(URI jar, Set<String> names) throws IOException {
+        JarURLConnection connection = (JarURLConnection) URI.create("jar:" + jar + "!/").toURL().openConnection();
+        connection.setUseCaches(false);
+        try (JarFile file = connection.getJarFile()) {
+            Enumeration<JarEntry> entries = file.entries();
+            while (entries.hasMoreElements()) {
+                String entry = entries.nextElement().getName();
+                if (entry.length() > DEVELOPMENT_TYPES.length() && entry.startsWith(DEVELOPMENT_TYPES)
+                    && entry.indexOf('/', DEVELOPMENT_TYPES.length()) < 0) {
+                    names.add(entry.substring(DEVELOPMENT_TYPES.length()));
+                }
+            }
+        }
+    }
+
+    private static Optional<Class<?>> load(ClassLoader classLoader, String name) {
+        try {
+            return Optional.of(Class.forName(name, false, classLoader));
+        } catch (ClassNotFoundException | LinkageError _) {
+            // a type of the index whose dependencies are missing: development mode cannot read it either
+            return Optional.empty();
+        }
     }
 
     @SuppressWarnings("unchecked")
