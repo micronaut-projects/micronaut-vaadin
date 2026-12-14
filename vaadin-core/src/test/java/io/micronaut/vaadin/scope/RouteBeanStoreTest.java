@@ -96,6 +96,22 @@ class RouteBeanStoreTest {
         assertEquals(1, ofOther.closed);
     }
 
+    @Test
+    void aSubclassOfALayoutThatExtendsAnotherLayoutOfTheChainKeepsTheBeansOfBoth() {
+        VaadinRouteScope.RouteBeanStore store = new VaadinRouteScope.RouteBeanStore();
+        VaadinRouteScope.Navigation navigation = new VaadinRouteScope.Navigation();
+        navigation.enter(String.class, List.of(BaseLayout.class, AdminLayout.class), store);
+        Bean ofBase = create(store, BeanIdentifier.of("base"), BaseLayout.class);
+        Bean ofAdmin = create(store, BeanIdentifier.of("admin"), AdminLayout.class);
+
+        // a custom instantiator creates the admin layout as a subclass, which is also an instance of the base layout
+        navigation.navigated(List.of(String.class, BaseLayout.class, CustomAdminLayout.class), store);
+        assertSame(ofBase, store.beans().get(BeanIdentifier.of("base")));
+        assertSame(ofAdmin, store.beans().get(BeanIdentifier.of("admin")));
+        assertEquals(0, ofBase.closed);
+        assertEquals(0, ofAdmin.closed);
+    }
+
     @Tag("x-target")
     private static final class Target extends Component {
     }
@@ -154,5 +170,23 @@ class RouteBeanStoreTest {
         public void close() {
             closed++;
         }
+    }
+
+    /**
+     * A layout that other layouts extend.
+     */
+    private static class BaseLayout {
+    }
+
+    /**
+     * A layout below the base layout in the chain, that extends it.
+     */
+    private static class AdminLayout extends BaseLayout {
+    }
+
+    /**
+     * The admin layout as a custom instantiator creates it.
+     */
+    private static final class CustomAdminLayout extends AdminLayout {
     }
 }
