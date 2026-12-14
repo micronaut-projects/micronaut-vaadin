@@ -10,6 +10,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,13 +69,14 @@ class RouteBeanStoreTest {
     @Test
     void theBeansOfARouteSurviveWhenItsComponentIsASubclassOfTheRegisteredClass() {
         VaadinRouteScope.RouteBeanStore store = new VaadinRouteScope.RouteBeanStore();
+        VaadinRouteScope.Navigation navigation = new VaadinRouteScope.Navigation();
         // a custom instantiator creates an Integer for the route registered as Number, below the layout CharSequence
-        store.enter(Number.class, List.of(CharSequence.class));
+        navigation.enter(Number.class, List.of(CharSequence.class), store);
         Bean ofRoute = create(store, BeanIdentifier.of("route"), Number.class);
         Bean ofLayout = create(store, BeanIdentifier.of("layout"), CharSequence.class);
         Bean ofOther = create(store, BeanIdentifier.of("other"), Double.class);
 
-        store.navigated(Set.of(Integer.class, String.class));
+        navigation.navigated(List.of(Integer.class, String.class), store);
         assertSame(ofRoute, store.beans().get(BeanIdentifier.of("route")));
         assertSame(ofLayout, store.beans().get(BeanIdentifier.of("layout")));
         assertEquals(0, ofRoute.closed);
