@@ -21,7 +21,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -57,7 +56,7 @@ class MicronautInstantiatorTest {
         MicronautInstantiator instantiator = instantiator();
         HomeView first = instantiator.createComponent(HomeView.class);
         assertNotSame(first, instantiator.createComponent(HomeView.class));
-        assertInstanceOf(Div.class, instantiator.createComponent(Div.class));
+        assertEquals(Div.class, instantiator.createComponent(Div.class).getClass());
     }
 
     @Test
