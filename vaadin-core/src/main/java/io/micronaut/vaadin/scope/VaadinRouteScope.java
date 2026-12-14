@@ -38,6 +38,7 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -314,24 +315,69 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         }
 
         void beforeEnter(BeforeEnterEvent event, @Nullable RouteBeanStore store) {
-            currentTarget = event.getNavigationTarget();
-            currentLayouts = List.copyOf(event.getLayouts());
+            enter(event.getNavigationTarget(), List.copyOf(event.getLayouts()), store);
+        }
+
+        /**
+         * A navigation enters a target below its layouts.
+         *
+         * @param target  The navigation target
+         * @param layouts Its layouts
+         * @param store   The store of the UI, if it has one
+         */
+        void enter(Class<?> target, List<Class<?>> layouts, @Nullable RouteBeanStore store) {
+            currentTarget = target;
+            currentLayouts = List.copyOf(layouts);
             if (store != null) {
-                Set<Class<?>> active = new HashSet<>(currentLayouts);
-                active.add(currentTarget);
-                store.enter(active);
+                store.enter(active());
             }
         }
 
         void afterNavigation(AfterNavigationEvent event, @Nullable RouteBeanStore store) {
+            List<Class<?>> chain = new ArrayList<>();
+            for (HasElement element : event.getActiveChain()) {
+                chain.add(element.getClass());
+            }
+            navigated(chain, store);
+        }
+
+        /**
+         * A navigation completed: the store keeps the beans of the owners in its chain.
+         *
+         * @param chain The classes of the components of the navigation chain
+         * @param store The store of the UI, if it has one
+         */
+        void navigated(List<Class<?>> chain, @Nullable RouteBeanStore store) {
             if (store == null) {
                 return;
             }
             Set<Class<?>> active = new HashSet<>();
-            for (HasElement element : event.getActiveChain()) {
-                active.add(element.getClass());
+            for (Class<?> type : chain) {
+                active.add(registeredType(type));
             }
             store.navigated(active);
+        }
+
+        /**
+         * The class that the navigation entered for a component of its chain: a custom instantiator may create the
+         * route or a layout as a subclass of the class that is registered for it.
+         *
+         * @param type The class of the component
+         * @return The registered class that the component is an instance of, else its own class
+         */
+        private Class<?> registeredType(Class<?> type) {
+            if (isActive(type)) {
+                return type;
+            }
+            if (currentTarget != null && currentTarget.isAssignableFrom(type)) {
+                return currentTarget;
+            }
+            for (Class<?> layout : currentLayouts) {
+                if (layout.isAssignableFrom(type)) {
+                    return layout;
+                }
+            }
+            return type;
         }
 
         @Serial
@@ -450,7 +496,7 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         /**
          * A navigation completed: the beans of the owners outside its chain are destroyed.
          *
-         * @param active The classes of the navigation chain
+         * @param active The owners of the navigation chain
          */
         void navigated(Set<Class<?>> active) {
             owners.entrySet().removeIf(entry -> {
