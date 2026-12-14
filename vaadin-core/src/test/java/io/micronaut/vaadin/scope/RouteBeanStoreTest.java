@@ -10,6 +10,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -63,6 +64,25 @@ class RouteBeanStoreTest {
         assertEquals(1, ofB.closed);
         store.closeLeaving();
         assertEquals(1, ofB.closed);
+    }
+
+    @Test
+    void theBeansOfARouteSurviveWhenItsComponentIsASubclassOfTheRegisteredClass() {
+        VaadinRouteScope.RouteBeanStore store = new VaadinRouteScope.RouteBeanStore();
+        VaadinRouteScope.Navigation navigation = new VaadinRouteScope.Navigation();
+        // a custom instantiator creates an Integer for the route registered as Number, below the layout CharSequence
+        navigation.enter(Number.class, List.of(CharSequence.class), store);
+        Bean ofRoute = create(store, BeanIdentifier.of("route"), Number.class);
+        Bean ofLayout = create(store, BeanIdentifier.of("layout"), CharSequence.class);
+        Bean ofOther = create(store, BeanIdentifier.of("other"), Double.class);
+
+        navigation.navigated(List.of(Integer.class, String.class), store);
+        assertSame(ofRoute, store.beans().get(BeanIdentifier.of("route")));
+        assertSame(ofLayout, store.beans().get(BeanIdentifier.of("layout")));
+        assertEquals(0, ofRoute.closed);
+        assertEquals(0, ofLayout.closed);
+        // a registered class that is not in the chain still loses its beans
+        assertEquals(1, ofOther.closed);
     }
 
     private static Bean create(VaadinRouteScope.RouteBeanStore store, BeanIdentifier id, Class<?> owner) {
