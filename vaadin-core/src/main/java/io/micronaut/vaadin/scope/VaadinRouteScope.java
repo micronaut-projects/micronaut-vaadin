@@ -369,15 +369,20 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
             if (isActive(type)) {
                 return type;
             }
-            if (currentTarget != null && currentTarget.isAssignableFrom(type)) {
-                return currentTarget;
-            }
+            // the most specific of the registered classes that the component is an instance of: a layout may extend
+            // another layout of the chain
+            Class<?> match = mostSpecific(null, currentTarget, type);
             for (Class<?> layout : currentLayouts) {
-                if (layout.isAssignableFrom(type)) {
-                    return layout;
-                }
+                match = mostSpecific(match, layout, type);
             }
-            return type;
+            return match == null ? type : match;
+        }
+
+        private static @Nullable Class<?> mostSpecific(@Nullable Class<?> match, @Nullable Class<?> registered, Class<?> type) {
+            if (registered != null && registered.isAssignableFrom(type) && (match == null || match.isAssignableFrom(registered))) {
+                return registered;
+            }
+            return match;
         }
 
         @Serial
