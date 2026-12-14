@@ -450,9 +450,13 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
         /**
          * A navigation completed: the beans of the owners outside its chain are destroyed.
          *
-         * @param active The classes of the navigation chain
+         * @param chain The classes of the components of the navigation chain
          */
-        void navigated(Set<Class<?>> active) {
+        void navigated(Set<Class<?>> chain) {
+            Set<Class<?>> active = new HashSet<>();
+            for (Class<?> type : chain) {
+                active.add(registeredType(type));
+            }
             owners.entrySet().removeIf(entry -> {
                 if (active.contains(entry.getValue())) {
                     return false;
@@ -464,6 +468,28 @@ final class VaadinRouteScope extends AbstractVaadinScope<RouteScope> implements 
                 return true;
             });
             closeLeaving();
+        }
+
+        /**
+         * The class that the navigation entered for a component of its chain: a custom instantiator may create the
+         * route or a layout as a subclass of the class that is registered for it.
+         *
+         * @param type The class of the component
+         * @return The registered class that the component is an instance of, else its own class
+         */
+        private Class<?> registeredType(Class<?> type) {
+            if (isActive(type)) {
+                return type;
+            }
+            if (currentTarget != null && currentTarget.isAssignableFrom(type)) {
+                return currentTarget;
+            }
+            for (Class<?> layout : currentLayouts) {
+                if (layout.isAssignableFrom(type)) {
+                    return layout;
+                }
+            }
+            return type;
         }
 
         /**
