@@ -16,7 +16,6 @@
 package io.micronaut.vaadin;
 
 import io.micronaut.context.annotation.ConfigurationProperties;
-import io.micronaut.core.annotation.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,9 +52,15 @@ public class VaadinConfigurationProperties {
      */
     public static final boolean DEFAULT_LOAD_ON_STARTUP = true;
 
+    /**
+     * The default executor name used by the Netty runtime to run blocking Vaadin work.
+     */
+    public static final String DEFAULT_EXECUTOR = "blocking";
+
     private String urlMapping = DEFAULT_URL_MAPPING;
     private boolean asyncSupported = DEFAULT_ASYNC_SUPPORTED;
     private boolean loadOnStartup = DEFAULT_LOAD_ON_STARTUP;
+    private String executor = DEFAULT_EXECUTOR;
     private List<String> allowedPackages = new ArrayList<>();
     private List<String> blockedPackages = new ArrayList<>();
     private List<String> excludeUrls = new ArrayList<>();
@@ -63,17 +68,32 @@ public class VaadinConfigurationProperties {
     /**
      * @return The URL mapping of the Vaadin servlet
      */
-    public @NonNull String getUrlMapping() {
+    public String getUrlMapping() {
         return urlMapping;
     }
 
     /**
-     * The URL mapping of the Vaadin servlet. Default value: {@value #DEFAULT_URL_MAPPING}.
+     * The URL mapping of the Vaadin servlet. Default value: {@value #DEFAULT_URL_MAPPING}. Either {@code /*} or
+     * {@code /}, for Vaadin to serve the root of the application, or a path prefix ending in {@code /*}, such as
+     * {@code /ui/*}.
      *
      * @param urlMapping The URL mapping
+     * @throws IllegalArgumentException If the mapping is none of these forms, such as an exact path
      */
-    public void setUrlMapping(@NonNull String urlMapping) {
+    public void setUrlMapping(String urlMapping) {
+        if (!isSupportedUrlMapping(urlMapping)) {
+            throw new IllegalArgumentException("Unsupported vaadin.url-mapping '" + urlMapping
+                + "': use /* or / to serve the root of the application, or a path prefix such as /ui/*");
+        }
         this.urlMapping = urlMapping;
+    }
+
+    private static boolean isSupportedUrlMapping(String urlMapping) {
+        if ("/".equals(urlMapping) || DEFAULT_URL_MAPPING.equals(urlMapping)) {
+            return true;
+        }
+        return urlMapping.length() > 2 && urlMapping.startsWith("/") && urlMapping.endsWith("/*")
+            && urlMapping.indexOf('*') == urlMapping.length() - 1 && !urlMapping.startsWith("//");
     }
 
     /**
@@ -111,7 +131,7 @@ public class VaadinConfigurationProperties {
     /**
      * @return The packages searched for Vaadin types
      */
-    public @NonNull List<String> getAllowedPackages() {
+    public List<String> getAllowedPackages() {
         return allowedPackages;
     }
 
@@ -120,14 +140,14 @@ public class VaadinConfigurationProperties {
      *
      * @param allowedPackages The allowed packages
      */
-    public void setAllowedPackages(@NonNull List<String> allowedPackages) {
+    public void setAllowedPackages(List<String> allowedPackages) {
         this.allowedPackages = allowedPackages;
     }
 
     /**
      * @return The packages never searched for Vaadin types
      */
-    public @NonNull List<String> getBlockedPackages() {
+    public List<String> getBlockedPackages() {
         return blockedPackages;
     }
 
@@ -136,14 +156,14 @@ public class VaadinConfigurationProperties {
      *
      * @param blockedPackages The blocked packages
      */
-    public void setBlockedPackages(@NonNull List<String> blockedPackages) {
+    public void setBlockedPackages(List<String> blockedPackages) {
         this.blockedPackages = blockedPackages;
     }
 
     /**
      * @return The URL patterns that Vaadin does not handle
      */
-    public @NonNull List<String> getExcludeUrls() {
+    public List<String> getExcludeUrls() {
         return excludeUrls;
     }
 
@@ -152,7 +172,30 @@ public class VaadinConfigurationProperties {
      *
      * @param excludeUrls The excluded URL patterns
      */
-    public void setExcludeUrls(@NonNull List<String> excludeUrls) {
+    public void setExcludeUrls(List<String> excludeUrls) {
         this.excludeUrls = excludeUrls;
+    }
+
+    /**
+     * @return The name of the executor used by the Netty runtime for Vaadin requests and push
+     * @since 1.0.0
+     */
+    public String getExecutor() {
+        return executor;
+    }
+
+    /**
+     * The name of the executor used by the Netty runtime to run Vaadin requests and push handlers, which
+     * block while holding session locks. Default value: {@value #DEFAULT_EXECUTOR}.
+     *
+     * @param executor The executor bean name
+     * @throws IllegalArgumentException If the executor name is blank
+     * @since 1.0.0
+     */
+    public void setExecutor(String executor) {
+        if (executor.isBlank()) {
+            throw new IllegalArgumentException("vaadin.executor must not be blank");
+        }
+        this.executor = executor;
     }
 }

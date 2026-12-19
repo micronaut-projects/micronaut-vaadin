@@ -1,6 +1,20 @@
-Add the Micronaut Vaadin dependency to your build:
+Add the Micronaut Vaadin dependency and its annotation processor to your build:
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-core[]
+
+dependency:io.micronaut.vaadin:micronaut-vaadin-processor[scope="annotationProcessor"]
+
+The annotation processor makes `@Route`, `@Layout`, and other Vaadin types into beans at compile time so views receive dependency injection and Vaadin starts without classpath scanning:
+
+[source,java]
+----
+@Route("")
+public class HelloView extends Div {
+    public HelloView(GreetingService greetings) {
+        setText(greetings.greet());
+    }
+}
+----
 
 The integration is configured under the `vaadin` prefix. The property names match those of Vaadin's Spring Boot integration, so the Vaadin documentation applies unchanged:
 
