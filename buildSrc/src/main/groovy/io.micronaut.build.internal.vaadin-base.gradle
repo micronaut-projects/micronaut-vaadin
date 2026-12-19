@@ -1,6 +1,10 @@
 // Settings shared by every project of the build
 
 repositories {
+    maven {
+        name = providers.gradleProperty('mavenCentralMirrorName').get()
+        url = uri(providers.gradleProperty('mavenCentralMirrorUrl').get())
+    }
     mavenCentral()
     // Micronaut 5.3 is unreleased. micronaut-build adds Maven Central to published modules, which
     // hides the repositories declared in settings, so the snapshots repository is declared here too.
