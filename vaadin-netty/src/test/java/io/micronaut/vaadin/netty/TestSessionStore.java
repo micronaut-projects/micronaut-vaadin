@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 final class TestSessionStore implements SessionStore<Session> {
 
     final Map<String, Session> sessions = new ConcurrentHashMap<>();
+    volatile boolean failDeletes;
 
     @Override
     public Session newSession() {
@@ -30,6 +31,9 @@ final class TestSessionStore implements SessionStore<Session> {
 
     @Override
     public CompletableFuture<Boolean> deleteSession(String id) {
+        if (failDeletes) {
+            return CompletableFuture.failedFuture(new IllegalStateException("The store is unavailable"));
+        }
         return CompletableFuture.completedFuture(sessions.remove(id) != null);
     }
 

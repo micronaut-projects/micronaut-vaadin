@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -334,13 +335,71 @@ class NettyHttpServletResponseTest {
         assertTrue(header.contains("; Partitioned"), header);
 
         NettyHttpServletResponse badValue = new NettyHttpServletResponse();
-        badValue.addCookie(new Cookie("sid", "abc\r\nX-Injected: 1"));
-        assertThrows(IllegalArgumentException.class, badValue::toHttpResponse);
+        assertThrows(IllegalArgumentException.class, () -> badValue.addCookie(new Cookie("sid", "abc\r\nX-Injected: 1")));
 
         NettyHttpServletResponse badPath = new NettyHttpServletResponse();
         Cookie withBadPath = new Cookie("sid", "abc");
         withBadPath.setPath("/\nSet-Cookie: evil=1");
-        badPath.addCookie(withBadPath);
-        assertThrows(IllegalArgumentException.class, badPath::toHttpResponse);
+        assertThrows(IllegalArgumentException.class, () -> badPath.addCookie(withBadPath));
+        assertTrue(badPath.toHttpResponse().getHeaders().getAll(HttpHeaders.SET_COOKIE).isEmpty());
+    }
+
+    @Test
+    void cookiesAreValidatedAsRfc6265Does() {
+        Cookie valid = new Cookie("sid", "\"a1!#$%&'()*+-./:<=>?@[]^_`{|}~\"");
+        valid.setPath("/app path");
+        valid.setDomain(".example.com");
+        valid.setMaxAge(0);
+        valid.setSecure(true);
+        valid.setHttpOnly(true);
+        valid.setAttribute("SameSite", "Lax");
+        valid.setAttribute("Partitioned", "");
+        NettyHttpServletResponse response = new NettyHttpServletResponse();
+        response.addCookie(valid);
+        assertEquals("sid=\"a1!#$%&'()*+-./:<=>?@[]^_`{|}~\"; Path=/app path; Domain=.example.com; Max-Age=0; Secure; HttpOnly; Partitioned; SameSite=Lax",
+            response.toHttpResponse().getHeaders().get(HttpHeaders.SET_COOKIE));
+
+        for (String value : List.of("a;b", "a b", "a,b", "a\\b", "a\"b", "\"a", "\"a\"b\"", "a\tb", "ä")) {
+            assertRejected(new Cookie("sid", value), "cookie value", value);
+        }
+        for (String path : List.of("/a;b", "/a\tb", "/ä")) {
+            Cookie cookie = new Cookie("sid", "abc");
+            cookie.setPath(path);
+            assertRejected(cookie, "cookie path", path);
+        }
+        Cookie badDomain = new Cookie("sid", "abc");
+        badDomain.setDomain("example.com;b");
+        assertRejected(badDomain, "cookie domain", "example.com;b");
+        Cookie badAttribute = new Cookie("sid", "abc");
+        badAttribute.setAttribute("SameSite", "Lax;b");
+        assertRejected(badAttribute, "cookie attribute value", "Lax;b");
+        assertRejected(new Cookie("sid", "abc") {
+            @Override
+            public String getName() {
+                return "s;d";
+            }
+        }, "cookie name", "s;d");
+        assertRejected(new Cookie("sid", "abc") {
+            @Override
+            public Map<String, String> getAttributes() {
+                return Map.of("Same Site", "Lax");
+            }
+        }, "cookie attribute name", "Same Site");
+    }
+
+    @Test
+    void cookiesChangedAfterTheyWereAddedAreValidatedWhenSent() {
+        NettyHttpServletResponse response = new NettyHttpServletResponse();
+        Cookie cookie = new Cookie("sid", "abc");
+        response.addCookie(cookie);
+        cookie.setValue("a;b");
+        assertThrows(IllegalArgumentException.class, response::toHttpResponse);
+    }
+
+    private static void assertRejected(Cookie cookie, String part, String rejected) {
+        NettyHttpServletResponse response = new NettyHttpServletResponse();
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> response.addCookie(cookie));
+        assertTrue(e.getMessage().contains(part), e.getMessage());
+        assertFalse(e.getMessage().contains(rejected), e.getMessage());
     }
 }

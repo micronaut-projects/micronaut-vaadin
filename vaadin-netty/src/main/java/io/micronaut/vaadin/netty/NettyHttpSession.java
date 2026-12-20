@@ -157,8 +157,18 @@ final class NettyHttpSession implements HttpSession {
         return session.isNew();
     }
 
-    static void markMigrated(Session old) {
+    /**
+     * @param old The session whose id is changed
+     * @return Whether it was not marked before
+     */
+    static boolean markMigrated(Session old) {
+        boolean unmarked = old.get(UNBOUND).isEmpty();
         old.put(UNBOUND, Boolean.TRUE);
+        return unmarked;
+    }
+
+    static void unmarkMigrated(Session old) {
+        old.remove(UNBOUND);
     }
 
     void replace(Session next) {
