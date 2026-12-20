@@ -4,6 +4,14 @@ dependency:io.micronaut.vaadin:micronaut-vaadin-core[]
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-processor[scope="annotationProcessor"]
 
+Vaadin runs on a servlet container of https://micronaut-projects.github.io/micronaut-servlet/latest/guide/[Micronaut Servlet]. Add the servlet runtime of Micronaut Vaadin and one of the supported servers, Jetty, Tomcat, or Undertow:
+
+dependency:io.micronaut.vaadin:micronaut-vaadin-servlet[]
+
+dependency:io.micronaut.servlet:micronaut-http-server-jetty[]
+
+For Tomcat use `micronaut-http-server-tomcat`, and for Undertow `micronaut-http-server-undertow`, in place of `micronaut-http-server-jetty`.
+
 The annotation processor makes `@Route`, `@Layout`, and other Vaadin types into beans at compile time so views receive dependency injection and Vaadin starts without classpath scanning:
 
 [source,java]
