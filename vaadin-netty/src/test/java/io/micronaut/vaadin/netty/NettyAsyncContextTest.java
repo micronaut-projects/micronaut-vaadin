@@ -16,9 +16,12 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -26,6 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -319,6 +323,31 @@ class NettyAsyncContextTest {
             schedulerExecutor.shutdownNow();
             blockingExecutor.shutdownNow();
         }
+    }
+
+    @Test
+    void aRejectedTimeoutFailsTheRequestAndReleasesIt() throws Exception {
+        Executor rejecting = task -> {
+            throw new RejectedExecutionException("shut down");
+        };
+        NettyHttpServletRequest fresh = new NettyHttpServletRequest(HttpRequest.GET("/push"),
+            new ByteArrayInputStream(new byte[0]), servletContext, new TestSessionStore(), "", "/push");
+        fresh.setAsyncContextFactory(() -> new NettyAsyncContext(fresh, response, new ScheduledExecutorTaskScheduler(executor), rejecting));
+        NettyAsyncContext asyncContext = (NettyAsyncContext) fresh.startAsync();
+        asyncContext.setTimeout(10);
+        asyncContext.addListener(listener("listener"));
+        // as the runtime does: the body is released once the request completes, normally or not
+        CompletableFuture<Boolean> released = new CompletableFuture<>();
+        CompletableFuture<Void> done = asyncContext.whenComplete();
+        done.whenComplete((ignored, failure) -> released.complete(failure != null));
+
+        assertTrue(released.get(5, TimeUnit.SECONDS), "the request fails");
+        ExecutionException failure = assertThrows(ExecutionException.class, () -> done.get(5, TimeUnit.SECONDS));
+        assertInstanceOf(RejectedExecutionException.class, failure.getCause());
+        assertEquals(NettyAsyncContext.State.COMPLETE, asyncContext.state());
+        // a late completion neither tells the listeners again nor changes the outcome
+        asyncContext.complete();
+        assertEquals(List.of("listener error"), events);
     }
 
     @Test

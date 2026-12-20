@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -102,6 +103,9 @@ final class NettyServletRegistration implements ServletRegistration {
 
     @Override
     public boolean setInitParameter(String name, String value) {
+        if (name == null || value == null) {
+            throw new IllegalArgumentException("The name and value of an init parameter must not be null");
+        }
         return initParameters.putIfAbsent(name, value) == null;
     }
 
@@ -112,8 +116,20 @@ final class NettyServletRegistration implements ServletRegistration {
 
     @Override
     public Set<String> setInitParameters(Map<String, String> initParameters) {
-        initParameters.forEach(this::setInitParameter);
-        return Set.of();
+        // as Registration.setInitParameters requires: if any name is already set, none of the batch is applied
+        Set<String> conflicts = new LinkedHashSet<>();
+        initParameters.forEach((parameter, value) -> {
+            if (parameter == null || value == null) {
+                throw new IllegalArgumentException("The names and values of init parameters must not be null");
+            }
+            if (this.initParameters.containsKey(parameter)) {
+                conflicts.add(parameter);
+            }
+        });
+        if (conflicts.isEmpty()) {
+            this.initParameters.putAll(initParameters);
+        }
+        return conflicts;
     }
 
     @Override

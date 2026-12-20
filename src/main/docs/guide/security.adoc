@@ -80,6 +80,27 @@ micronaut:
 
 The views can also read the user from the request: `VaadinRequest.getCurrent().getUserPrincipal()` is the `Authentication` of Micronaut Security.
 
+=== Configuration
+
+The integration is configured under the `vaadin.security` prefix:
+
+.Vaadin security configuration
+|===
+|Property |Default |Description
+
+|`vaadin.security.enabled`
+|`true`
+|Whether Vaadin checks the access to its views. Set it to `false` to turn off the access control of views.
+
+|`vaadin.security.login-view`
+|none
+|The path where an anonymous user who navigates to a view that needs authentication is taken. When the path is the route of a view whose route has no parameters, Vaadin navigates to that view; any other path is a URL the browser goes to, such as a login page that is not a Vaadin view. Without it, the user gets an access denied error.
+
+|`vaadin.security.logout-path`
+|`/logout`
+|The path the browser goes to when a view calls `AuthenticationContext.logout()`: the logout endpoint of Micronaut Security. The browser posts a form to it, below the context path of the application, and the Vaadin session is closed. The endpoint takes a `POST`, as Micronaut Security does by default.
+|===
+
 === How users are authenticated
 
 * On the Netty server, Micronaut Security authenticates Vaadin's requests like any other request, with every authentication mechanism it supports. Vaadin's routes let every request through Micronaut Security's rules: Vaadin checks the access to its views itself.

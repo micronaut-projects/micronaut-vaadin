@@ -60,6 +60,30 @@ class NettyServletContextTest {
     }
 
     @Test
+    void aBatchOfInitParametersIsAppliedOnlyWithoutConflicts() {
+        NettyServletRegistration fresh = new NettyServletRegistration("vaadinServlet", MicronautVaadinServlet.class.getName(), List.of("/*"));
+        assertTrue(fresh.setInitParameter("existing", "original"));
+        java.util.Map<String, String> batch = new java.util.LinkedHashMap<>();
+        batch.put("existing", "replaced");
+        batch.put("fresh", "value");
+        // one name is set already: the conflict is returned, and none of the batch is applied
+        assertEquals(Set.of("existing"), fresh.setInitParameters(batch));
+        assertEquals("original", fresh.getInitParameter("existing"));
+        assertNull(fresh.getInitParameter("fresh"));
+        assertEquals(java.util.Map.of("existing", "original"), fresh.getInitParameters());
+
+        batch.remove("existing");
+        assertTrue(fresh.setInitParameters(batch).isEmpty());
+        assertEquals("value", fresh.getInitParameter("fresh"));
+
+        java.util.Map<String, String> withNull = new java.util.HashMap<>();
+        withNull.put("other", null);
+        assertThrows(IllegalArgumentException.class, () -> fresh.setInitParameters(withNull));
+        assertThrows(IllegalArgumentException.class, () -> fresh.setInitParameter("other", null));
+        assertNull(fresh.getInitParameter("other"));
+    }
+
+    @Test
     void theContainer() {
         assertEquals("", context.getContextPath());
         // the one context of the application

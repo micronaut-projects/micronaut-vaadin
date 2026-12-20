@@ -16,7 +16,23 @@ dependency:com.vaadin:vaadin-text-field-flow[]
 
 To add all the free components of Vaadin at once, use `com.vaadin:vaadin-core`. The `micronaut-vaadin-bom` manages `com.vaadin:vaadin-core`, `com.vaadin:vaadin-dev`, and `com.vaadin:vaadin-dev-bundle`, so no explicit version is needed when importing the BOM.
 
+Then add the runtime of the server Vaadin runs on. To run Vaadin on the default Netty server of Micronaut, add the Netty runtime:
+
+dependency:io.micronaut.vaadin:micronaut-vaadin-netty[]
+
+It serves Vaadin through Micronaut's routing, with the session of Micronaut Session and push over WebSockets, so no servlet container is needed.
+
+To run Vaadin on a servlet container of https://micronaut-projects.github.io/micronaut-servlet/latest/guide/[Micronaut Servlet] instead, add the servlet runtime of Micronaut Vaadin and one of the supported servers, Jetty, Tomcat, or Undertow:
+
+dependency:io.micronaut.vaadin:micronaut-vaadin-servlet[]
+
+dependency:io.micronaut.servlet:micronaut-http-server-jetty[]
+
+For Tomcat use `micronaut-http-server-tomcat`, and for Undertow `micronaut-http-server-undertow`, in place of `micronaut-http-server-jetty`.
+
 The processor makes the classes Vaadin creates, such as views, into beans, and lets the application start Vaadin without scanning the classpath. See <<views, Views and Dependency Injection>>.
+
+snippet::io.micronaut.vaadin.docs.quickstart.HelloView[tags="view", indent=0, title="A view that receives a bean"]
 
 The integration is configured under the `vaadin` prefix. The property names match those of Vaadin's Spring Boot integration, so the Vaadin documentation applies unchanged:
 
@@ -37,3 +53,10 @@ snippet::io.micronaut.vaadin.docs.quickstart.VaadinConfigurationTest[tags="confi
 
 <1> Inject the `VaadinConfigurationProperties` bean.
 <2> The URL mapping of the Vaadin servlet, `/*` by default.
+
+The `vaadin.url-mapping` property chooses where Vaadin serves its views:
+
+* `/*` (the default) or `/` makes Vaadin serve the root of the application. On Netty, the routes of the application's controllers and of other Micronaut modules still take precedence, and requests for static resources and for paths that match a `vaadin.exclude-urls` pattern stay with Micronaut.
+* A path prefix ending in `/*`, such as `/ui/*`, makes Vaadin serve only the paths below that prefix, plus its frontend resources under `/VAADIN`. Every other path stays with Micronaut, so `vaadin.exclude-urls` applies only to a root mapping.
+
+Other forms, such as an exact path, are rejected at startup. Paths are relative to the context path of the server (`micronaut.server.context-path`), when one is set.

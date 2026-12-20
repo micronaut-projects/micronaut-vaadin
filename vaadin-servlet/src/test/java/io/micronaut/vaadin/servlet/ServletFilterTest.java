@@ -4,6 +4,8 @@ import io.micronaut.context.annotation.Bean;
 import io.micronaut.context.annotation.Factory;
 import io.micronaut.context.annotation.Property;
 import io.micronaut.context.annotation.Requires;
+import io.micronaut.core.annotation.Order;
+import io.micronaut.core.order.Ordered;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.client.HttpClient;
 import io.micronaut.http.client.annotation.Client;
@@ -17,6 +19,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -40,6 +43,13 @@ class ServletFilterTest {
         assertEquals("second", response.header("X-Second"));
     }
 
+    @Test
+    void filtersRunInTheOrderOfTheirBeans() {
+        // the @Order of a bean definition ranks with the order of an Ordered bean: the filter of order -10 runs first
+        HttpResponse<String> response = client.toBlocking().exchange("/", String.class);
+        assertEquals(List.of("annotated", "ordered"), response.getHeaders().getAll("X-Order"));
+    }
+
     @Factory
     @Requires(property = "spec.name", value = "ServletFilterTest")
     static class Filters {
@@ -55,6 +65,19 @@ class ServletFilterTest {
         VaadinServletFilter second() {
             return new HeaderFilter("X-Second", "second");
         }
+
+        @Bean
+        @Named("ordered")
+        VaadinServletFilter ordered() {
+            return new OrderedFilter("ordered", 0);
+        }
+
+        @Bean
+        @Named("annotated")
+        @Order(-10)
+        VaadinServletFilter annotated() {
+            return new OrderFilter("annotated");
+        }
     }
 
     record HeaderFilter(String name, String value) implements VaadinServletFilter {
@@ -62,6 +85,27 @@ class ServletFilterTest {
         public void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
             response.setHeader(name, value);
             chain.doFilter(request, response);
+        }
+    }
+
+    record OrderFilter(String name) implements VaadinServletFilter {
+        @Override
+        public void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
+            response.addHeader("X-Order", name);
+            chain.doFilter(request, response);
+        }
+    }
+
+    record OrderedFilter(String name, int order) implements VaadinServletFilter, Ordered {
+        @Override
+        public void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
+            response.addHeader("X-Order", name);
+            chain.doFilter(request, response);
+        }
+
+        @Override
+        public int getOrder() {
+            return order;
         }
     }
 }
