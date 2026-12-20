@@ -115,6 +115,13 @@ final class NettyHttpServletResponse implements HttpServletResponse {
         body.discard();
     }
 
+    /**
+     * @return Whether the body was spooled to a file
+     */
+    synchronized boolean isSpooled() {
+        return body.isSpooled();
+    }
+
     @Override
     public synchronized void addCookie(Cookie cookie) {
         validateCookie(cookie);
@@ -319,7 +326,8 @@ final class NettyHttpServletResponse implements HttpServletResponse {
         }
         if (writer == null) {
             if (characterEncoding == null) {
-                characterEncoding = StandardCharsets.UTF_8.name();
+                // the writer uses the encoding the response reports, which then goes with the content type
+                characterEncoding = getCharacterEncoding();
             }
             writer = new PrintWriter(new OutputStreamWriter(body, Charset.forName(characterEncoding)));
         }

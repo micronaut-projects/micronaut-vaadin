@@ -258,7 +258,8 @@ final class NettyAsyncContext implements AsyncContext {
 
     /**
      * The request failed before it completed: the listeners are told of the error, at most once, and the completion
-     * fails. A context that completed or timed out first is left as it is.
+     * fails, after what the response spooled to a file is deleted. A context that completed or timed out first is
+     * left as it is.
      *
      * @param failure The failure
      */
@@ -274,6 +275,8 @@ final class NettyAsyncContext implements AsyncContext {
                 LOG.debug("An asynchronous listener failed on error", e);
             }
         }
+        // the response is not sent: what it spooled to a file is deleted
+        response.discard();
         completion.completeExceptionally(failure);
     }
 

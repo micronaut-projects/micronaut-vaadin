@@ -36,25 +36,27 @@ final class LocalUri {
     }
 
     /**
-     * The path and query of a request, from the decoded parts of its path that the servlet container gives:
-     * the path is encoded again, and anything but an absolute path without dot segments, such as
-     * {@code //host/path}, falls back to the root.
+     * The path and query of a request, from the parts of its path that the servlet container gives: the context
+     * path, which the container gives encoded, is kept as it is, and the decoded servlet path and path info are
+     * encoded again. Anything but an absolute path without dot segments, such as {@code //host/path}, falls back
+     * to the root.
      *
-     * @param contextPath The context path, as {@code HttpServletRequest.getContextPath()} gives it
-     * @param servletPath The servlet path, as {@code HttpServletRequest.getServletPath()} gives it
-     * @param pathInfo The path info, as {@code HttpServletRequest.getPathInfo()} gives it
+     * @param contextPath The context path, as {@code HttpServletRequest.getContextPath()} gives it: encoded
+     * @param servletPath The servlet path, as {@code HttpServletRequest.getServletPath()} gives it: decoded
+     * @param pathInfo The path info, as {@code HttpServletRequest.getPathInfo()} gives it: decoded
      * @param query The raw query, if any
      * @return A relative URI
      */
     static String of(@Nullable String contextPath, @Nullable String servletPath, @Nullable String pathInfo, @Nullable String query) {
-        String path = nullToEmpty(contextPath) + nullToEmpty(servletPath) + nullToEmpty(pathInfo);
-        if (path.isEmpty()) {
+        String context = nullToEmpty(contextPath);
+        String path = nullToEmpty(servletPath) + nullToEmpty(pathInfo);
+        if (context.isEmpty() && path.isEmpty()) {
             path = PATH_SEPARATOR;
         }
-        if (!isPlainAbsolutePath(path)) {
+        if (!isEncodedContextPath(context) || !(path.isEmpty() || isPlainAbsolutePath(path))) {
             return PATH_SEPARATOR;
         }
-        String encodedPath = encodePath(path);
+        String encodedPath = context + encodePath(path);
         if (query == null) {
             return encodedPath;
         }
@@ -64,6 +66,25 @@ final class LocalUri {
             return combined;
         } catch (URISyntaxException _) {
             return encodedPath;
+        }
+    }
+
+    /**
+     * Whether a context path, as the container gives it, is empty or an absolute path without dot segments that is
+     * already a valid URI path.
+     */
+    private static boolean isEncodedContextPath(String context) {
+        if (context.isEmpty()) {
+            return true;
+        }
+        if (!isPlainAbsolutePath(context)) {
+            return false;
+        }
+        try {
+            URI uri = new URI(context);
+            return context.equals(uri.getRawPath()) && uri.getRawQuery() == null && uri.getRawFragment() == null;
+        } catch (URISyntaxException _) {
+            return false;
         }
     }
 
