@@ -1,11 +1,10 @@
 Vaadin's development mode adds the development tools to the page, reloads the browser when the frontend changes, and builds the frontend on the fly when the application needs it. It starts when Vaadin's development server is on the classpath and production mode is off.
 
-Add it for development only. `micronaut-vaadin-bom` does not manage `com.vaadin:vaadin-dev`: take its version from the Vaadin platform release that matches the integration, 25.3.1 for this release. With Gradle:
+Add it for development only. `micronaut-vaadin-bom` manages `com.vaadin:vaadin-dev`, so it needs no version once the BOM is imported. With Gradle:
 
 [source,groovy]
 ----
 dependencies {
-    developmentOnly(platform("com.vaadin:vaadin-bom:25.3.1"))
     developmentOnly("com.vaadin:vaadin-dev")
 }
 ----
@@ -20,7 +19,6 @@ With Maven, add it in a profile that production builds leave out:
         <dependency>
             <groupId>com.vaadin</groupId>
             <artifactId>vaadin-dev</artifactId>
-            <version>25.3.1</version>
         </dependency>
     </dependencies>
 </profile>

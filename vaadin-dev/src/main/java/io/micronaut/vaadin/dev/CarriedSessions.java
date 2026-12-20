@@ -62,9 +62,10 @@ final class CarriedSessions {
      *
      * @param id            The id of the session, which the browser's cookie names
      * @param creationTime  When the session was created
+     * @param lastAccessedTime When the browser last used the session, from which its inactivity deadline counts
      * @param maxInactive   How long the session lives without a request
      * @param attributes    The serialized attributes of the session
      */
-    record SerializedSession(String id, Instant creationTime, Duration maxInactive, byte[] attributes) {
+    record SerializedSession(String id, Instant creationTime, Instant lastAccessedTime, Duration maxInactive, byte[] attributes) {
     }
 }

@@ -48,11 +48,10 @@ import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Lock;
@@ -90,7 +89,11 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
     private final InMemorySessionStore sessionStore;
     private final CarriedSessions carried;
     private final ClassLoader classLoader;
-    private final Set<String> sessionIds = ConcurrentHashMap.newKeySet();
+    /**
+     * The live sessions. The carrier reads them directly: a lookup in the store counts as an access, and would
+     * move the inactivity deadline of every session to the restart.
+     */
+    private final Map<String, InMemorySession> sessions = new ConcurrentHashMap<>();
 
     VaadinSessionCarrier(BeanContext beanContext, InMemorySessionStore sessionStore, CarriedSessions carried) {
         this.sessionStore = sessionStore;
@@ -105,10 +108,10 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
     @Override
     public void onApplicationEvent(AbstractSessionEvent event) {
         String id = event.getSource().getId();
-        if (event instanceof SessionCreatedEvent) {
-            sessionIds.add(id);
+        if (event instanceof SessionCreatedEvent && event.getSource() instanceof InMemorySession session) {
+            sessions.put(id, session);
         } else if (event instanceof SessionDeletedEvent || event instanceof SessionExpiredEvent || event instanceof SessionDestroyedEvent) {
-            sessionIds.remove(id);
+            sessions.remove(id);
         }
     }
 
@@ -122,17 +125,22 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
         }
     }
 
-    private List<CarriedSessions.SerializedSession> capture() {
+    /**
+     * @return The live sessions, serialized; a session that cannot be serialized is left out alone
+     */
+    List<CarriedSessions.SerializedSession> capture() {
         List<CarriedSessions.SerializedSession> captured = new ArrayList<>();
-        for (String id : sessionIds) {
-            Optional<InMemorySession> session = sessionStore.findSession(id).join();
-            if (session.isEmpty() || session.get().isExpired()) {
-                continue;
-            }
+        for (Map.Entry<String, InMemorySession> entry : sessions.entrySet()) {
+            String id = entry.getKey();
             try {
-                captured.add(new CarriedSessions.SerializedSession(id, session.get().getCreationTime(),
-                    session.get().getMaxInactiveInterval(), serialize(id, session.get())));
-            } catch (IOException | LockTimeoutException e) {
+                InMemorySession session = entry.getValue();
+                if (session.isExpired()) {
+                    continue;
+                }
+                captured.add(new CarriedSessions.SerializedSession(id, session.getCreationTime(),
+                    session.getLastAccessedTime(), session.getMaxInactiveInterval(), serialize(id, session)));
+            } catch (IOException | LockTimeoutException | RuntimeException e) {
+                // an application's writeObject may throw anything: only this session is left behind
                 LOG.info("The session {} is not carried over the restart: {}", id, e.toString());
             }
         }
@@ -140,45 +148,71 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
     }
 
     /**
-     * Serializes the attributes of a session one by one, so that an attribute that is not serializable is
-     * left behind alone.
+     * Serializes the attributes of a session in one stream, so that an object shared by two attributes is
+     * still one object after the restart. Each attribute is first written on its own, and one that cannot be
+     * written is left out of the stream, alone: a failure in the middle of the shared stream would lose the
+     * whole session.
      */
     private static byte[] serialize(String id, Session session) throws IOException, LockTimeoutException {
-        Map<String, byte[]> attributes = new LinkedHashMap<>();
+        Map<String, Object> values = new LinkedHashMap<>();
         for (String name : session.names()) {
             Object value = session.get(name).orElse(null);
-            if (value == null) {
-                continue;
-            }
-            try {
-                attributes.put(name, serialize(value));
-            } catch (IOException e) {
-                LOG.info("The attribute {} of the session {} is not carried over the restart, as it is not serializable: {}", name, id, e.toString());
+            if (value != null) {
+                values.put(name, value);
             }
         }
-        return writeBytes(attributes);
+        List<Lock> locks = lockVaadinSessions(values.values());
+        try {
+            Map<String, Object> attributes = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> attribute : values.entrySet()) {
+                String name = attribute.getKey();
+                try {
+                    writeBytes(attribute.getValue());
+                    attributes.put(name, attribute.getValue());
+                } catch (IOException | RuntimeException e) {
+                    LOG.info("The attribute {} of the session {} is not carried over the restart, as it is not serializable: {}", name, id, e.toString());
+                }
+            }
+            return writeBytes(attributes);
+        } finally {
+            for (int i = locks.size() - 1; i >= 0; i--) {
+                locks.get(i).unlock();
+            }
+        }
     }
 
-    private static byte[] serialize(Object value) throws IOException, LockTimeoutException {
-        if (value instanceof VaadinSession vaadinSession) {
-            Lock lock = vaadinSession.getLockInstance();
-            try {
-                if (!lock.tryLock(5, TimeUnit.SECONDS)) {
-                    LOG.warn("Timed out waiting for VaadinSession lock; skipping session carry-over");
-                    throw new LockTimeoutException();
+    /**
+     * Locks every {@code VaadinSession} among the attributes, for as long as the session is serialized.
+     */
+    private static List<Lock> lockVaadinSessions(Collection<Object> values) throws LockTimeoutException {
+        List<Lock> locks = new ArrayList<>();
+        boolean locked = false;
+        try {
+            for (Object value : values) {
+                if (value instanceof VaadinSession vaadinSession) {
+                    Lock lock = vaadinSession.getLockInstance();
+                    try {
+                        if (!lock.tryLock(5, TimeUnit.SECONDS)) {
+                            LOG.warn("Timed out waiting for VaadinSession lock; skipping session carry-over");
+                            throw new LockTimeoutException();
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        LOG.warn("Interrupted waiting for VaadinSession lock; skipping session carry-over");
+                        throw new LockTimeoutException();
+                    }
+                    locks.add(lock);
                 }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                LOG.warn("Interrupted waiting for VaadinSession lock; skipping session carry-over");
-                throw new LockTimeoutException();
             }
-            try {
-                return writeBytes(value);
-            } finally {
-                lock.unlock();
+            locked = true;
+            return locks;
+        } finally {
+            if (!locked) {
+                for (int i = locks.size() - 1; i >= 0; i--) {
+                    locks.get(i).unlock();
+                }
             }
         }
-        return writeBytes(value);
     }
 
     private static byte[] writeBytes(Object value) throws IOException {
@@ -192,16 +226,43 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
     private void restore() {
         for (CarriedSessions.SerializedSession serialized : carried.take()) {
             try {
-                Map<?, ?> attributes = (Map<?, ?>) deserialize(serialized.attributes());
                 CarriedSession session = new CarriedSession(serialized.id(), serialized.creationTime(), serialized.maxInactive());
-                for (Map.Entry<?, ?> attribute : attributes.entrySet()) {
-                    session.put((String) attribute.getKey(), deserialize((byte[]) attribute.getValue()));
+                session.setLastAccessedTime(serialized.lastAccessedTime());
+                if (session.isExpired()) {
+                    // the session's deadline passed while the application restarted
+                    continue;
                 }
-                sessionStore.save(session).join();
-                sessionIds.add(session.getId());
+                Map<?, ?> attributes = (Map<?, ?>) deserialize(serialized.attributes());
+                for (Map.Entry<?, ?> attribute : attributes.entrySet()) {
+                    session.put((String) attribute.getKey(), attribute.getValue());
+                }
+                save(session, serialized);
+                sessions.put(session.getId(), session);
             } catch (IOException | ClassNotFoundException | RuntimeException e) {
                 LOG.info("The session {} is not carried over the restart, as the new classes cannot read it: {}", serialized.id(), e.toString());
             }
+        }
+    }
+
+    /**
+     * Stores a restored session with its original inactivity deadline, which the restart does not extend. The
+     * store times a session out from when it was last saved or found, for its inactivity interval: the session
+     * is saved with the time it has left as its interval, and gets its own interval back for the requests that
+     * follow.
+     */
+    private void save(CarriedSession session, CarriedSessions.SerializedSession serialized) {
+        Duration maxInactive = serialized.maxInactive();
+        if (maxInactive == null || maxInactive.isNegative()) {
+            sessionStore.save(session).join();
+            return;
+        }
+        Duration remaining = Duration.between(Instant.now(), serialized.lastAccessedTime().plus(maxInactive));
+        session.setMaxInactiveInterval(remaining.isNegative() ? Duration.ZERO : remaining);
+        try {
+            sessionStore.save(session).join();
+        } finally {
+            session.setMaxInactiveInterval(maxInactive);
+            session.setLastAccessedTime(serialized.lastAccessedTime());
         }
     }
 

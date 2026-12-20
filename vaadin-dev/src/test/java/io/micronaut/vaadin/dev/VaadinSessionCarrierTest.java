@@ -1,0 +1,192 @@
+package io.micronaut.vaadin.dev;
+
+import io.micronaut.context.BeanContext;
+import io.micronaut.context.event.ApplicationEventPublisher;
+import io.micronaut.session.InMemorySession;
+import io.micronaut.session.InMemorySessionStore;
+import io.micronaut.session.SessionConfiguration;
+import io.micronaut.session.event.SessionCreatedEvent;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.ObjectOutputStream;
+import java.io.Serial;
+import java.io.Serializable;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The sessions that the carrier captures in one generation and restores in the next.
+ */
+class VaadinSessionCarrierTest {
+
+    private final BeanContext beanContext = BeanContext.build();
+    private final CarriedSessions carried = new CarriedSessions();
+
+    @Test
+    void anObjectSharedByTwoAttributesIsOneObjectAfterTheRestart() {
+        Generation stopping = new Generation();
+        InMemorySession session = stopping.newSession();
+        List<String> shared = new ArrayList<>(List.of("a"));
+        session.put("first", shared);
+        session.put("second", shared);
+        stopping.add(session);
+
+        carried.hold(stopping.carrier.capture());
+        Generation next = new Generation();
+
+        InMemorySession restored = next.find(session.getId()).orElseThrow();
+        List<String> first = list(restored, "first");
+        List<String> second = list(restored, "second");
+        assertSame(first, second);
+        first.add("b");
+        assertEquals(List.of("a", "b"), second);
+    }
+
+    @Test
+    void anAttributeThatCannotBeSerializedIsLeftBehindAlone() {
+        Generation stopping = new Generation();
+        InMemorySession session = stopping.newSession();
+        session.put("kept", "value");
+        session.put("dropped", new Object());
+        session.put("failing", new FailingOnWrite());
+        stopping.add(session);
+
+        carried.hold(stopping.carrier.capture());
+        Generation next = new Generation();
+
+        InMemorySession restored = next.find(session.getId()).orElseThrow();
+        assertEquals(Optional.of("value"), restored.get("kept", String.class));
+        assertFalse(restored.contains("dropped"));
+        assertFalse(restored.contains("failing"));
+    }
+
+    @Test
+    void aRestoredSessionTimesOutAtItsOriginalDeadline() throws InterruptedException {
+        Generation stopping = new Generation();
+        InMemorySession session = stopping.newSession();
+        session.setMaxInactiveInterval(Duration.ofSeconds(10));
+        stopping.add(session);
+        // the browser's last request was eight seconds ago: two seconds are left
+        Instant lastAccessed = Instant.now().minus(Duration.ofSeconds(8));
+        session.setLastAccessedTime(lastAccessed);
+
+        carried.hold(stopping.carrier.capture());
+        Generation next = new Generation();
+
+        List<CarriedSessions.SerializedSession> restored = next.carrier.capture();
+        assertEquals(1, restored.size());
+        assertEquals(lastAccessed, restored.get(0).lastAccessedTime());
+        assertEquals(Duration.ofSeconds(10), restored.get(0).maxInactive());
+        Thread.sleep(3000);
+        // a restart that extended the deadline would keep the session for another ten seconds
+        assertTrue(next.find(session.getId()).isEmpty());
+    }
+
+    @Test
+    void aSessionWhoseDeadlinePassesDuringTheRestartStaysExpired() throws InterruptedException {
+        Generation stopping = new Generation();
+        InMemorySession session = stopping.newSession();
+        session.setMaxInactiveInterval(Duration.ofSeconds(2));
+        session.put("name", "value");
+        stopping.add(session);
+
+        List<CarriedSessions.SerializedSession> captured = stopping.carrier.capture();
+        assertEquals(1, captured.size(), "the session is live when it is captured");
+        carried.hold(captured);
+        // the application restarts for longer than the session may stay inactive
+        Thread.sleep(2500);
+        Generation next = new Generation();
+
+        assertTrue(next.find(session.getId()).isEmpty());
+    }
+
+    @Test
+    void aSessionThatFailsToSerializeDoesNotLoseTheOthers() {
+        Generation stopping = new Generation();
+        InMemorySession healthy = stopping.newSession();
+        healthy.put("name", "value");
+        stopping.add(healthy);
+        BrokenSession failing = new BrokenSession();
+        stopping.add(failing);
+
+        carried.hold(stopping.carrier.capture());
+        Generation next = new Generation();
+
+        InMemorySession restored = next.find(healthy.getId()).orElseThrow();
+        assertEquals(Optional.of("value"), restored.get("name", String.class));
+        assertTrue(next.find(failing.getId()).isEmpty());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> list(InMemorySession session, String name) {
+        return (List<String>) session.get(name).orElseThrow();
+    }
+
+    /**
+     * One generation of the development runtime: its own session store and carrier, over the carried sessions.
+     */
+    private final class Generation {
+
+        private final InMemorySessionStore store = new InMemorySessionStore(
+            () -> UUID.randomUUID().toString(),
+            new SessionConfiguration(),
+            ApplicationEventPublisher.noOp(),
+            ApplicationEventPublisher.noOp(),
+            ApplicationEventPublisher.noOp(),
+            ApplicationEventPublisher.noOp());
+        private final VaadinSessionCarrier carrier = new VaadinSessionCarrier(beanContext, store, carried);
+
+        InMemorySession newSession() {
+            return store.newSession();
+        }
+
+        void add(InMemorySession session) {
+            store.save(session).join();
+            carrier.onApplicationEvent(new SessionCreatedEvent(session));
+        }
+
+        Optional<InMemorySession> find(String id) {
+            return store.findSession(id).join();
+        }
+    }
+
+    /**
+     * A session that throws an unchecked exception while it is captured.
+     */
+    private static final class BrokenSession extends InMemorySession {
+
+        BrokenSession() {
+            super(UUID.randomUUID().toString(), Duration.ofMinutes(30));
+        }
+
+        @Override
+        public Set<String> names() {
+            throw new IllegalStateException("broken");
+        }
+    }
+
+    /**
+     * An application object whose writeObject throws an unchecked exception.
+     */
+    private static final class FailingOnWrite implements Serializable {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        @Serial
+        private void writeObject(ObjectOutputStream out) throws IOException {
+            throw new IllegalStateException("cannot write");
+        }
+    }
+}

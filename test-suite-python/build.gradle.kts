@@ -30,6 +30,8 @@ tasks.withType<Test>().configureEach {
 if (providers.gradleProperty("python-views").isPresent) {
     // one source root: the compiler names the packages of a second root after its directory
     val mergedPythonSources = tasks.register<Sync>("mergePythonViewSources") {
+        group = "build"
+        description = "Merges the Python test sources with the Python view samples into one source root"
         from(layout.projectDirectory.dir("src/test/python"))
         from(layout.projectDirectory.dir("src/test/python-views"))
         into(layout.buildDirectory.dir("python-views-sources"))
