@@ -18,6 +18,7 @@ package io.micronaut.vaadin.servlet;
 import io.micronaut.core.util.PathMatcher;
 import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpMethod;
+import io.micronaut.http.HttpRequest;
 import io.micronaut.servlet.engine.DefaultMicronautServlet;
 import io.micronaut.web.router.Router;
 import io.micronaut.web.router.resource.StaticResourceResolver;
@@ -153,16 +154,13 @@ final class VaadinRootFilter extends HttpFilter {
     }
 
     /**
-     * Whether a route of the method matches the path. The router indexes the routes of a custom method, such
-     * as {@code @CustomHttpMethod(method = "REPORT")}, under the name of the method rather than under
-     * {@link HttpMethod#CUSTOM}.
+     * Whether a route matches a request of the method to the path, found as the router finds the route of a
+     * request: by the name of the method, so that a custom method, such as {@code REPORT}, finds its routes.
      */
     private boolean hasRoute(String methodName, String path) {
-        HttpMethod method = HttpMethod.parse(methodName);
-        if (method != HttpMethod.CUSTOM) {
-            return router.find(method, path, null).findAny().isPresent();
-        }
-        return router.findAny(path, null).anyMatch(match -> methodName.equals(match.getRouteInfo().getHttpMethodName()));
+        // the router matches the path it is given and takes the method from the request; a decoded path is no URI
+        HttpRequest<?> request = HttpRequest.create(HttpMethod.parse(methodName), ROOT, methodName);
+        return router.find(request, path).findAny().isPresent();
     }
 
     /**
