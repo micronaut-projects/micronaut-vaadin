@@ -32,3 +32,13 @@ dependencies {
     testRuntimeOnly(mnTest.junit.platform.launcher)
     testRuntimeOnly(mnLogging.logback.classic)
 }
+
+tasks.test {
+    // the tests run Vaadin, which writes the files of a frontend project into its project directory: one under
+    // build/, rather than the module
+    val vaadinProject = layout.buildDirectory.dir("vaadin-test-project")
+    systemProperty("vaadin.project.basedir", vaadinProject.get().asFile.absolutePath)
+    doFirst {
+        vaadinProject.get().asFile.mkdirs()
+    }
+}
