@@ -100,7 +100,25 @@ class VaadinAuthenticationFilterTest {
         return request("/admin", "");
     }
 
+    @Test
+    void fetchersSeeThePathTheContainerMapped() throws Exception {
+        AtomicReference<String> seenUri = new AtomicReference<>();
+        AuthenticationFetcher<HttpRequest<?>> fetcher = request -> subscriber -> {
+            seenUri.set(request.getUri().toString());
+            subscriber.onComplete();
+        };
+        VaadinAuthenticationFilter filter = new VaadinAuthenticationFilter(List.of(fetcher), null);
+
+        filter.doFilter(request("/app/x/../admin;v=1", "/app", "", "/admin", "q=1"), response(), (req, res) -> { });
+
+        assertEquals("/app/admin?q=1", seenUri.get());
+    }
+
     private static HttpServletRequest request(String uri, String contextPath) {
+        return request(uri, contextPath, uri.substring(contextPath.length()), null, null);
+    }
+
+    private static HttpServletRequest request(String uri, String contextPath, String servletPath, String pathInfo, String query) {
         return (HttpServletRequest) Proxy.newProxyInstance(
             HttpServletRequest.class.getClassLoader(),
             new Class<?>[] {HttpServletRequest.class},
@@ -108,6 +126,9 @@ class VaadinAuthenticationFilterTest {
                 case "getMethod" -> "GET";
                 case "getRequestURI" -> uri;
                 case "getContextPath" -> contextPath;
+                case "getServletPath" -> servletPath;
+                case "getPathInfo" -> pathInfo;
+                case "getQueryString" -> query;
                 case "getHeaderNames" -> Collections.emptyEnumeration();
                 case "getHeaders" -> Collections.emptyEnumeration();
                 case "isSecure" -> false;
