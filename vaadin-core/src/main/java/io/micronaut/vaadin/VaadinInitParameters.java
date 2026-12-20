@@ -150,10 +150,8 @@ public final class VaadinInitParameters {
         for (Map.Entry<String, Object> entry : propertyResolver.getProperties(VaadinConfigurationProperties.PREFIX, StringConvention.RAW).entrySet()) {
             String key = entry.getKey();
             Object value = entry.getValue();
-            if (value == null || value instanceof Map<?, ?> || value instanceof Iterable<?>) {
-                continue;
-            }
-            if (isExcluded(key) || KNOWN_KEYS.contains(key)) {
+            boolean nested = value == null || value instanceof Map<?, ?> || value instanceof Iterable<?>;
+            if (nested || isExcluded(key) || KNOWN_KEYS.contains(key)) {
                 continue;
             }
             String initParameterName = toInitParameterName(key);
@@ -190,7 +188,7 @@ public final class VaadinInitParameters {
     }
 
     private static Set<String> knownKeys() {
-        Set<String> keys = new HashSet<>(NAMES.size() * 2);
+        Set<String> keys = HashSet.newHashSet(NAMES.size() * 2);
         for (String name : NAMES) {
             keys.add(name);
             keys.add(hyphenate(name));

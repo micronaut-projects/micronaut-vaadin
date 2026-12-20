@@ -18,6 +18,7 @@ dependencies {
     testAnnotationProcessor(mn.micronaut.inject.java)
     testAnnotationProcessor(projects.micronautVaadinProcessor)
     testImplementation(mnTest.micronaut.test.junit5)
+    testImplementation(mn.graalvm.nativeimage)
     testImplementation(platform(libs.boms.vaadin.browserless.test))
     testImplementation(libs.vaadin.browserless.test.shared)
     testImplementation(libs.vaadin.flow.html.components)
