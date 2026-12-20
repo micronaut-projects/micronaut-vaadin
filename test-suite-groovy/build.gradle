@@ -8,6 +8,9 @@ dependencies {
     testCompileOnly(projects.micronautVaadinProcessor)
     testImplementation(projects.micronautVaadinCore)
     testImplementation(libs.vaadin.flow.html.components)
+    testImplementation(projects.micronautVaadinSecurity)
+    // the components of the security views
+    testImplementation(libs.managed.vaadin.core)
     testImplementation(mnTest.micronaut.test.spock)
     testRuntimeOnly(mnLogging.logback.classic)
 }
