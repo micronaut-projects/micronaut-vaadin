@@ -14,15 +14,7 @@ For Tomcat use `micronaut-http-server-tomcat`, and for Undertow `micronaut-http-
 
 The annotation processor makes `@Route`, `@Layout`, and other Vaadin types into beans at compile time so views receive dependency injection and Vaadin starts without classpath scanning:
 
-[source,java]
-----
-@Route("")
-public class HelloView extends Div {
-    public HelloView(GreetingService greetings) {
-        setText(greetings.greet());
-    }
-}
-----
+snippet::io.micronaut.vaadin.docs.quickstart.HelloView[tags="view", indent=0, title="A view that receives a bean"]
 
 The integration is configured under the `vaadin` prefix. The property names match those of Vaadin's Spring Boot integration, so the Vaadin documentation applies unchanged:
 
