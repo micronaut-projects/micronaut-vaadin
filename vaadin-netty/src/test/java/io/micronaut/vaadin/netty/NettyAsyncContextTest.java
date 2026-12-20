@@ -12,6 +12,9 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -31,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -327,24 +331,60 @@ class NettyAsyncContextTest {
 
     @Test
     void aRejectedTimeoutDeletesWhatTheResponseSpooled() throws Exception {
-        Executor rejecting = task -> {
-            throw new RejectedExecutionException("shut down");
-        };
-        NettyHttpServletRequest fresh = new NettyHttpServletRequest(HttpRequest.GET("/download"),
-            new ByteArrayInputStream(new byte[0]), servletContext, new TestSessionStore(), "", "/download");
         NettyHttpServletResponse spooling = new NettyHttpServletResponse();
-        fresh.setAsyncContextFactory(() -> new NettyAsyncContext(fresh, spooling, new ScheduledExecutorTaskScheduler(executor), rejecting));
-        NettyAsyncContext asyncContext = (NettyAsyncContext) fresh.startAsync();
-        // a body larger than the response keeps in memory goes to a temporary file
-        spooling.getOutputStream().write(new byte[spooling.getBufferSize() + 1]);
-        assertTrue(spooling.isSpooled());
+        NettyAsyncContext asyncContext = rejectingAsyncContext(spooling);
+        Path spoolFile = spool(spooling);
 
         asyncContext.setTimeout(10);
         CompletableFuture<Void> done = asyncContext.whenComplete();
 
         ExecutionException failure = assertThrows(ExecutionException.class, () -> done.get(5, TimeUnit.SECONDS));
         assertInstanceOf(RejectedExecutionException.class, failure.getCause());
-        assertFalse(spooling.isSpooled(), "the file of the response is deleted");
+        assertFalse(Files.exists(spoolFile), "the file of the response is deleted");
+    }
+
+    @Test
+    void aRejectedTimeoutCompletesTheRequestEvenIfTheSpooledFileCannotBeDeleted() throws Exception {
+        NettyHttpServletResponse spooling = new NettyHttpServletResponse();
+        NettyAsyncContext asyncContext = rejectingAsyncContext(spooling);
+        Path spoolFile = spool(spooling);
+        // a directory that is not empty, where the file was, cannot be deleted
+        Files.delete(spoolFile);
+        Files.createDirectories(spoolFile.resolve("kept"));
+        try {
+            asyncContext.setTimeout(10);
+            CompletableFuture<Void> done = asyncContext.whenComplete();
+
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> done.get(5, TimeUnit.SECONDS));
+            assertInstanceOf(RejectedExecutionException.class, failure.getCause());
+            // the failure to clean up goes with the failure of the request
+            assertEquals(1, failure.getCause().getSuppressed().length);
+            assertInstanceOf(UncheckedIOException.class, failure.getCause().getSuppressed()[0]);
+        } finally {
+            Files.delete(spoolFile.resolve("kept"));
+            Files.delete(spoolFile);
+        }
+    }
+
+    private NettyAsyncContext rejectingAsyncContext(NettyHttpServletResponse response) {
+        Executor rejecting = task -> {
+            throw new RejectedExecutionException("shut down");
+        };
+        NettyHttpServletRequest fresh = new NettyHttpServletRequest(HttpRequest.GET("/download"),
+            new ByteArrayInputStream(new byte[0]), servletContext, new TestSessionStore(), "", "/download");
+        fresh.setAsyncContextFactory(() -> new NettyAsyncContext(fresh, response, new ScheduledExecutorTaskScheduler(executor), rejecting));
+        return (NettyAsyncContext) fresh.startAsync();
+    }
+
+    /**
+     * Writes a body larger than the response keeps in memory, which goes to a temporary file.
+     */
+    private static Path spool(NettyHttpServletResponse response) throws IOException {
+        response.getOutputStream().write(new byte[response.getBufferSize() + 1]);
+        Path spoolFile = response.spoolFile();
+        assertNotNull(spoolFile);
+        assertTrue(Files.exists(spoolFile));
+        return spoolFile;
     }
 
     @Test

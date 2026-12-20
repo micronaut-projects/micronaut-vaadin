@@ -95,6 +95,13 @@ final class SpooledBody extends OutputStream {
     }
 
     /**
+     * @return The file the body was spooled to, if any
+     */
+    @Nullable Path file() {
+        return file;
+    }
+
+    /**
      * @return The body, when it is in memory
      */
     byte[] toByteArray() {
