@@ -26,6 +26,17 @@ class LocalUriTest {
     }
 
     @Test
+    void keepsTheEncodedContextPathAsItIs() {
+        // the container gives the context path encoded, and the servlet path and path info decoded
+        assertEquals("/my%20app/ui/admin", LocalUri.of("/my%20app", "/ui", "/admin", null));
+        assertEquals("/my%20app/a%20b", LocalUri.of("/my%20app", "/a b", null, null));
+        assertEquals("/my%20app", LocalUri.of("/my%20app", "", null, null));
+        assertEquals("/", LocalUri.of("/my app", "/ui", null, null));
+        assertEquals("/", LocalUri.of("//other.example", "/ui", null, null));
+        assertEquals("/", LocalUri.of("/a/..", "/ui", null, null));
+    }
+
+    @Test
     void usesTheMappedPartsRatherThanTheRequestUri() {
         // a container gives the parts without the parameters of the segments, decoded and normalized
         assertEquals("/admin", LocalUri.of("", "", "/admin", null));
