@@ -80,7 +80,7 @@ public class MicronautInstantiator extends DefaultInstantiator {
         // makes ServiceInitEvent observable with @EventListener
         VaadinServiceInitListener publishing = publisher::publishEvent;
         Collection<VaadinServiceInitListener> beanListeners = beanContext.getBeansOfType(VaadinServiceInitListener.class);
-        Set<Class<?>> beanClasses = new HashSet<>(beanListeners.size());
+        Set<Class<?>> beanClasses = HashSet.newHashSet(beanListeners.size());
         for (VaadinServiceInitListener listener : beanListeners) {
             beanClasses.add(getApplicationClass(listener.getClass()));
         }
