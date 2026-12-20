@@ -73,6 +73,17 @@ class RootMappingTest {
     }
 
     @Test
+    void routesThatTestTheHeadersOfTheRequestKeepTheirRequests() {
+        BlockingHttpClient blocking = client.toBlocking();
+        assertEquals("Tenant from Micronaut", blocking.retrieve(HttpRequest.GET("/tenant").header("X-Tenant", "acme")));
+        // without the header, the route does not match: the request goes to Vaadin
+        HttpClientResponseException e = assertThrows(HttpClientResponseException.class, () -> blocking.retrieve("/tenant"));
+        assertEquals(HttpStatus.NOT_FOUND, e.getStatus());
+        String body = e.getResponse().getBody(String.class).orElse("");
+        assertTrue(body.contains("Could not navigate"), body);
+    }
+
+    @Test
     void unknownPathsGoToVaadin() {
         BlockingHttpClient blocking = client.toBlocking();
         HttpClientResponseException e = assertThrows(HttpClientResponseException.class, () -> blocking.retrieve("/missing"));
