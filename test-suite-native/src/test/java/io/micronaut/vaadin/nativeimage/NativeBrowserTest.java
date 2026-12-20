@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -29,6 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class NativeBrowserTest {
 
+    // class-scoped, so that JUnit deletes it after the suite, also when the executable fails to start
+    @TempDir
+    static Path tempDir;
+
     private Process application;
     private int port;
     private Playwright playwright;
@@ -40,7 +45,7 @@ class NativeBrowserTest {
         Path executable = Path.of(System.getProperty("native.executable"));
         assertTrue(Files.isExecutable(executable), "No native executable at " + executable);
         // the executable binds a random port and writes the one it bound: no other process can take it in between
-        Path portFile = Files.createTempDirectory("native-browser-test").resolve("port");
+        Path portFile = tempDir.resolve("port");
         application = new ProcessBuilder(executable.toString(), "-Dmicronaut.server.port=-1", "-Dtest.port-file=" + portFile)
             .inheritIO()
             .start();
