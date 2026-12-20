@@ -30,6 +30,7 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -120,6 +121,13 @@ final class NettyHttpServletResponse implements HttpServletResponse {
      */
     synchronized boolean isSpooled() {
         return body.isSpooled();
+    }
+
+    /**
+     * @return The file the body was spooled to, if any
+     */
+    synchronized @Nullable Path spoolFile() {
+        return body.file();
     }
 
     @Override

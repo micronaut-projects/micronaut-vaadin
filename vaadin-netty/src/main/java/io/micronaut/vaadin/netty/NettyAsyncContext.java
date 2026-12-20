@@ -275,9 +275,15 @@ final class NettyAsyncContext implements AsyncContext {
                 LOG.debug("An asynchronous listener failed on error", e);
             }
         }
-        // the response is not sent: what it spooled to a file is deleted
-        response.discard();
-        completion.completeExceptionally(failure);
+        try {
+            // the response is not sent: what it spooled to a file is deleted
+            response.discard();
+        } catch (RuntimeException e) {
+            // the request still completes, and the failure to clean up goes with the failure of the request
+            failure.addSuppressed(e);
+        } finally {
+            completion.completeExceptionally(failure);
+        }
     }
 
     private AsyncEvent event(Registration registration) {
