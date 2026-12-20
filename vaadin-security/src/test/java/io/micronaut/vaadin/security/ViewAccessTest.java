@@ -46,7 +46,9 @@ class ViewAccessTest {
 
     @Test
     void usersWithTheRoleSeeTheView() {
-        assertTrue(page(HttpRequest.GET("/admin").basicAuth("admin", "secret")).contains("Admin area"));
+        String page = page(HttpRequest.GET("/admin").basicAuth("admin", "secret"));
+        // the view sees the role that let the user in through VaadinRequest.isUserInRole too
+        assertTrue(page.contains("Admin area, request in role ADMIN: true"), page);
     }
 
     @Test
