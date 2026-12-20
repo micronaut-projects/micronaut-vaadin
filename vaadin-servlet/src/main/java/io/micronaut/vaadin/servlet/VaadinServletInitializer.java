@@ -18,7 +18,6 @@ package io.micronaut.vaadin.servlet;
 import com.vaadin.flow.server.Constants;
 import com.vaadin.flow.server.VaadinServlet;
 import io.micronaut.context.ApplicationContext;
-import io.micronaut.core.order.OrderUtil;
 import io.micronaut.http.server.HttpServerConfiguration;
 import io.micronaut.vaadin.MicronautVaadinServlet;
 import io.micronaut.vaadin.VaadinConfigurationProperties;
@@ -39,12 +38,12 @@ import jakarta.servlet.http.HttpFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.atmosphere.cpr.ApplicationConfig;
+import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -118,7 +117,10 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
         ServletRegistration.Dynamic registration = servletContext.addServlet(SERVLET_NAME, new MicronautVaadinServlet(applicationContext, rootMapping));
         registration.setAsyncSupported(configuration.isAsyncSupported());
         registration.setLoadOnStartup(configuration.isLoadOnStartup() ? 1 : -1);
-        registration.setMultipartConfig(multipartConfig(serverConfiguration));
+        MultipartConfigElement multipartConfig = multipartConfig(serverConfiguration);
+        if (multipartConfig != null) {
+            registration.setMultipartConfig(multipartConfig);
+        }
         String pushPath;
         if (rootMapping) {
             addMapping(registration, ROOT_MAPPING_SERVLET_PATH);
@@ -131,9 +133,9 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
         }
         registration.setInitParameter(ApplicationConfig.JSR356_MAPPING_PATH, pushPath);
 
-        // the filters of the Vaadin servlet, for its own requests and for those forwarded to it
-        List<VaadinServletFilter> filters = new ArrayList<>(applicationContext.getBeansOfType(VaadinServletFilter.class));
-        OrderUtil.sort(filters);
+        // the filters of the Vaadin servlet, for its own requests and for those forwarded to it, in the order of
+        // getBeansOfType: by the order of an Ordered bean, or else the @Order of its bean definition
+        Collection<VaadinServletFilter> filters = applicationContext.getBeansOfType(VaadinServletFilter.class);
         int filterIndex = 0;
         for (VaadinServletFilter filter : filters) {
             HttpFilter servletFilter = new HttpFilter() {
@@ -178,8 +180,16 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
         }
     }
 
-    static MultipartConfigElement multipartConfig(HttpServerConfiguration serverConfiguration) {
+    /**
+     * The multipart configuration of the Vaadin servlet, from the HTTP server configuration: none when
+     * {@code micronaut.server.multipart.enabled} is false. Multipart is enabled when the property is unset, as for
+     * the Micronaut servlet.
+     */
+    static @Nullable MultipartConfigElement multipartConfig(HttpServerConfiguration serverConfiguration) {
         HttpServerConfiguration.MultipartConfiguration multipart = serverConfiguration.getMultipart();
+        if (!multipart.getEnabled().orElse(true)) {
+            return null;
+        }
         String location = multipart.getLocation().map(File::getAbsolutePath).orElse("");
         long maxFileSize = multipart.getMaxFileSize();
         long maxRequestSize = serverConfiguration.getMaxRequestSize();

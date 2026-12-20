@@ -62,6 +62,17 @@ class RootMappingTest {
     }
 
     @Test
+    void controllersOfCustomMethodsKeepTheirRoutes() throws Exception {
+        java.net.http.HttpResponse<String> response = java.net.http.HttpClient.newHttpClient().send(
+            java.net.http.HttpRequest.newBuilder(server.getURI().resolve("/api/report"))
+                .method("REPORT", java.net.http.HttpRequest.BodyPublishers.noBody())
+                .build(),
+            java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode(), response::body);
+        assertEquals("Report from Micronaut", response.body());
+    }
+
+    @Test
     void unknownPathsGoToVaadin() {
         BlockingHttpClient blocking = client.toBlocking();
         HttpClientResponseException e = assertThrows(HttpClientResponseException.class, () -> blocking.retrieve("/missing"));

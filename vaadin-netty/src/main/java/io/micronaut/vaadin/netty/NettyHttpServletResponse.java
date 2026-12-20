@@ -47,6 +47,10 @@ import java.util.TreeMap;
  * A response of the servlet API that buffers what Vaadin writes, then becomes a response of Micronaut.
  * Vaadin's responses to the browser are small, except for static files.
  *
+ * <p>As the servlet specification requires, once the response is committed, by {@link #sendRedirect}, {@link #sendError},
+ * {@link #flushBuffer} or when it is sent, changes to its status, headers, cookies, content type, character encoding and
+ * locale are ignored.</p>
+ *
  * @author Graeme Rocher
  * @since 1.0.0
  */
@@ -112,6 +116,9 @@ final class NettyHttpServletResponse implements HttpServletResponse {
 
     @Override
     public synchronized void addCookie(Cookie cookie) {
+        if (committed) {
+            return;
+        }
         cookies.add(cookie);
     }
 
@@ -178,6 +185,9 @@ final class NettyHttpServletResponse implements HttpServletResponse {
 
     @Override
     public synchronized void setHeader(String name, @Nullable String value) {
+        if (committed) {
+            return;
+        }
         if (HttpHeaders.CONTENT_TYPE.equalsIgnoreCase(name)) {
             setContentType(value);
         } else if (value == null) {
@@ -191,6 +201,9 @@ final class NettyHttpServletResponse implements HttpServletResponse {
 
     @Override
     public synchronized void addHeader(String name, String value) {
+        if (committed) {
+            return;
+        }
         if (HttpHeaders.CONTENT_TYPE.equalsIgnoreCase(name)) {
             setContentType(value);
         } else {
@@ -210,6 +223,9 @@ final class NettyHttpServletResponse implements HttpServletResponse {
 
     @Override
     public synchronized void setStatus(int sc) {
+        if (committed) {
+            return;
+        }
         this.status = sc;
     }
 
@@ -310,7 +326,7 @@ final class NettyHttpServletResponse implements HttpServletResponse {
 
     @Override
     public synchronized void setCharacterEncoding(@Nullable String charset) {
-        if (writer == null) {
+        if (!committed && writer == null) {
             this.characterEncoding = charset;
         }
     }
@@ -327,6 +343,9 @@ final class NettyHttpServletResponse implements HttpServletResponse {
 
     @Override
     public synchronized void setContentType(@Nullable String type) {
+        if (committed) {
+            return;
+        }
         if (type == null) {
             contentType = null;
             return;
@@ -387,10 +406,18 @@ final class NettyHttpServletResponse implements HttpServletResponse {
         cookies.clear();
         status = SC_OK;
         contentType = null;
+        // the output mode is cleared too: getWriter(), reset(), then getOutputStream() is valid; the old writer or stream is stale
+        writer = null;
+        outputStream = null;
+        characterEncoding = null;
+        locale = Locale.getDefault();
     }
 
     @Override
     public synchronized void setLocale(Locale locale) {
+        if (committed) {
+            return;
+        }
         this.locale = locale;
     }
 

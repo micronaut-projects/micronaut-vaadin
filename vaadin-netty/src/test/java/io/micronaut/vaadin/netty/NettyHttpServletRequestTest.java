@@ -304,9 +304,14 @@ class NettyHttpServletRequestTest {
         NettyHttpServletRequest withoutSession = request(HttpRequest.GET("/ui/view"), "");
         assertThrows(IllegalStateException.class, withoutSession::changeSessionId);
 
-        NettyHttpServletRequest request = request(HttpRequest.GET("/ui/view"), "");
+        // a session that was saved in the store: rotation must delete it there
+        Session saved = sessionStore.save(sessionStore.newSession()).join();
+        String originalId = saved.getId();
+        MutableHttpRequest<?> micronaut = HttpRequest.GET("/ui/view");
+        micronaut.setAttribute(HttpSessionFilter.SESSION_ATTRIBUTE, saved);
+        NettyHttpServletRequest request = request(micronaut, "");
         HttpSession httpSession = request.getSession();
-        String originalId = httpSession.getId();
+        assertEquals(originalId, httpSession.getId());
         List<String> events = new java.util.ArrayList<>();
         httpSession.setAttribute("bound", new HttpSessionBindingListener() {
             @Override
@@ -320,6 +325,7 @@ class NettyHttpServletRequestTest {
             }
         });
         httpSession.setAttribute("plain", "value");
+        assertTrue(sessionStore.sessions.containsKey(originalId));
 
         String rotatedId = request.changeSessionId();
 

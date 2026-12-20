@@ -21,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @MicronautTest
 @Property(name = "micronaut.server.context-path", value = "/app")
 @Property(name = "vaadin.production-mode", value = "true")
+@Property(name = "micronaut.router.static-resources.assets.paths", value = "classpath:public")
+@Property(name = "micronaut.router.static-resources.assets.mapping", value = "/assets/**")
 @Property(name = "vaadin.eager-server-load", value = "true")
 class ContextPathTest {
 
@@ -41,6 +43,13 @@ class ContextPathTest {
         HttpResponse<String> response = get("/app/");
         assertEquals(200, response.statusCode());
         assertTrue(response.body().contains("Hello from Vaadin"), response.body());
+    }
+
+    @Test
+    void staticResourcesKeepTheirMappingUnderTheContextPath() throws Exception {
+        HttpResponse<String> response = get("/app/assets/static.txt");
+        assertEquals(200, response.statusCode(), response::body);
+        assertEquals("Hello from a static file", response.body().trim());
     }
 
     private HttpResponse<String> get(String path) throws Exception {
