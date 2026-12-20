@@ -57,6 +57,7 @@ import java.util.TreeMap;
 final class NettyHttpServletResponse implements HttpServletResponse {
 
     private static final String CHARSET = "charset";
+    private static final String TOKEN_SEPARATORS = "()<>@,;:\\\"/[]?={} \t";
 
     private final Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private final List<Cookie> cookies = new ArrayList<>();
@@ -116,6 +117,7 @@ final class NettyHttpServletResponse implements HttpServletResponse {
 
     @Override
     public synchronized void addCookie(Cookie cookie) {
+        validateCookie(cookie);
         if (committed) {
             return;
         }
@@ -479,14 +481,15 @@ final class NettyHttpServletResponse implements HttpServletResponse {
     }
 
     private static String setCookieHeader(Cookie cookie) {
-        String name = safeCookieToken(cookie.getName(), "cookie name");
-        String value = cookie.getValue() == null ? "" : safeCookieToken(cookie.getValue(), "cookie value");
-        StringBuilder header = new StringBuilder(name).append('=').append(value);
+        // a cookie may change after it was added
+        validateCookie(cookie);
+        String value = cookie.getValue() == null ? "" : cookie.getValue();
+        StringBuilder header = new StringBuilder(cookie.getName()).append('=').append(value);
         if (cookie.getPath() != null) {
-            header.append("; Path=").append(safeCookieToken(cookie.getPath(), "cookie path"));
+            header.append("; Path=").append(cookie.getPath());
         }
         if (cookie.getDomain() != null) {
-            header.append("; Domain=").append(safeCookieToken(cookie.getDomain(), "cookie domain"));
+            header.append("; Domain=").append(cookie.getDomain());
         }
         if (cookie.getMaxAge() >= 0) {
             header.append("; Max-Age=").append(cookie.getMaxAge());
@@ -502,12 +505,11 @@ final class NettyHttpServletResponse implements HttpServletResponse {
             if (isStandardCookieAttribute(attrName)) {
                 continue;
             }
-            safeCookieToken(attrName, "cookie attribute name");
             String attrValue = attribute.getValue();
             if (attrValue == null || attrValue.isEmpty()) {
                 header.append("; ").append(attrName);
             } else {
-                header.append("; ").append(attrName).append('=').append(safeCookieToken(attrValue, "cookie attribute value"));
+                header.append("; ").append(attrName).append('=').append(attrValue);
             }
         }
         return header.toString();
@@ -521,10 +523,81 @@ final class NettyHttpServletResponse implements HttpServletResponse {
             || "HttpOnly".equalsIgnoreCase(name);
     }
 
-    private static String safeCookieToken(String value, String label) {
-        if (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0 || value.indexOf('\0') >= 0) {
-            throw new IllegalArgumentException("Invalid " + label + ": control characters are not allowed");
+    /**
+     * Validates a cookie as RFC 6265 does: its name is a token, its value consists of cookie-octets, optionally quoted,
+     * and its attributes have token names and values without control characters or semicolons.
+     *
+     * @param cookie The cookie
+     */
+    private static void validateCookie(Cookie cookie) {
+        if (!isToken(cookie.getName())) {
+            throw new IllegalArgumentException("Invalid cookie name");
         }
-        return value;
+        String value = cookie.getValue();
+        if (value != null && !isCookieValue(value)) {
+            throw new IllegalArgumentException("Invalid cookie value for cookie " + cookie.getName());
+        }
+        if (cookie.getPath() != null && !isAttributeValue(cookie.getPath())) {
+            throw new IllegalArgumentException("Invalid cookie path for cookie " + cookie.getName());
+        }
+        if (cookie.getDomain() != null && !isAttributeValue(cookie.getDomain())) {
+            throw new IllegalArgumentException("Invalid cookie domain for cookie " + cookie.getName());
+        }
+        for (Map.Entry<String, String> attribute : cookie.getAttributes().entrySet()) {
+            if (!isToken(attribute.getKey())) {
+                throw new IllegalArgumentException("Invalid cookie attribute name for cookie " + cookie.getName());
+            }
+            String attrValue = attribute.getValue();
+            if (attrValue != null && !isAttributeValue(attrValue)) {
+                throw new IllegalArgumentException("Invalid cookie attribute value of " + attribute.getKey() + " for cookie " + cookie.getName());
+            }
+        }
+    }
+
+    // RFC 7230 token: visible ASCII characters except separators
+    private static boolean isToken(@Nullable String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c <= 0x20 || c >= 0x7F || TOKEN_SEPARATORS.indexOf(c) >= 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // RFC 6265 cookie-value: *cookie-octet / ( DQUOTE *cookie-octet DQUOTE )
+    private static boolean isCookieValue(String value) {
+        int start = 0;
+        int end = value.length();
+        if (end >= 2 && value.charAt(0) == '"' && value.charAt(end - 1) == '"') {
+            start = 1;
+            end--;
+        }
+        for (int i = start; i < end; i++) {
+            char c = value.charAt(i);
+            boolean octet = c == 0x21
+                || c >= 0x23 && c <= 0x2B
+                || c >= 0x2D && c <= 0x3A
+                || c >= 0x3C && c <= 0x5B
+                || c >= 0x5D && c <= 0x7E;
+            if (!octet) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // RFC 6265 av-octet: any visible ASCII character or space except a semicolon
+    private static boolean isAttributeValue(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c < 0x20 || c >= 0x7F || c == ';') {
+                return false;
+            }
+        }
+        return true;
     }
 }
