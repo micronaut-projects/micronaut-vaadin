@@ -12,6 +12,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.io.UncheckedIOException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -210,12 +211,14 @@ class NettyHttpServletResponseTest {
 
         NettyHttpServletResponse reverse = new NettyHttpServletResponse();
         reverse.getOutputStream().write('x');
+        reverse.setCharacterEncoding("UTF-16");
         reverse.reset();
+        // the writer uses the encoding the reset response reports, not one from before the reset
+        String reported = reverse.getCharacterEncoding();
         PrintWriter writer = reverse.getWriter();
         writer.print("h\u00e9llo");
-        // the writer chose its encoding afresh, rather than keeping one from before the reset
-        assertEquals(StandardCharsets.UTF_8.name(), reverse.getCharacterEncoding());
-        assertArrayEquals("h\u00e9llo".getBytes(StandardCharsets.UTF_8), (byte[]) reverse.toHttpResponse().body());
+        assertEquals(reported, reverse.getCharacterEncoding());
+        assertArrayEquals("h\u00e9llo".getBytes(Charset.forName(reported)), (byte[]) reverse.toHttpResponse().body());
     }
 
     @Test

@@ -326,6 +326,28 @@ class NettyAsyncContextTest {
     }
 
     @Test
+    void aRejectedTimeoutDeletesWhatTheResponseSpooled() throws Exception {
+        Executor rejecting = task -> {
+            throw new RejectedExecutionException("shut down");
+        };
+        NettyHttpServletRequest fresh = new NettyHttpServletRequest(HttpRequest.GET("/download"),
+            new ByteArrayInputStream(new byte[0]), servletContext, new TestSessionStore(), "", "/download");
+        NettyHttpServletResponse spooling = new NettyHttpServletResponse();
+        fresh.setAsyncContextFactory(() -> new NettyAsyncContext(fresh, spooling, new ScheduledExecutorTaskScheduler(executor), rejecting));
+        NettyAsyncContext asyncContext = (NettyAsyncContext) fresh.startAsync();
+        // a body larger than the response keeps in memory goes to a temporary file
+        spooling.getOutputStream().write(new byte[spooling.getBufferSize() + 1]);
+        assertTrue(spooling.isSpooled());
+
+        asyncContext.setTimeout(10);
+        CompletableFuture<Void> done = asyncContext.whenComplete();
+
+        ExecutionException failure = assertThrows(ExecutionException.class, () -> done.get(5, TimeUnit.SECONDS));
+        assertInstanceOf(RejectedExecutionException.class, failure.getCause());
+        assertFalse(spooling.isSpooled(), "the file of the response is deleted");
+    }
+
+    @Test
     void aRejectedTimeoutFailsTheRequestAndReleasesIt() throws Exception {
         Executor rejecting = task -> {
             throw new RejectedExecutionException("shut down");
