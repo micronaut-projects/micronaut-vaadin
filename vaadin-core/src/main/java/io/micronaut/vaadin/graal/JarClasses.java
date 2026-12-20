@@ -18,6 +18,7 @@ package io.micronaut.vaadin.graal;
 import io.micronaut.core.annotation.Internal;
 import org.graalvm.nativeimage.hosted.Feature;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
@@ -29,10 +30,11 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import java.util.stream.Stream;
 
 /**
- * Lists the classes of the jar of a library at native image build time, for the libraries that load their
- * own classes by name.
+ * Lists the classes of a library, packaged in a jar or unpacked in a directory, at native image build time,
+ * for the libraries that load their own classes by name.
  *
  * @author Graeme Rocher
  * @since 1.0.0
@@ -46,7 +48,7 @@ public final class JarClasses {
     }
 
     /**
-     * Calls the consumer with every class of the jar that holds the anchor class, when the class is on the
+     * Calls the consumer with every class of the jar or directory that holds the anchor class, when the class is on the
      * class path of the image.
      *
      * @param access The access of the feature
@@ -78,7 +80,7 @@ public final class JarClasses {
     }
 
     /**
-     * Calls the consumer with every class of a package in the jars of the class path of the image.
+     * Calls the consumer with every class of a package in the jars and directories of the class path of the image.
      *
      * @param access The access of the feature
      * @param packageName The package to list, with its sub-packages, such as {@code com.vaadin.flow.component}
@@ -99,21 +101,39 @@ public final class JarClasses {
                              String packageName,
                              Predicate<String> classNameFilter,
                              Consumer<Class<?>> consumer) {
-        if (!Files.isRegularFile(location)) {
-            return;
-        }
         String prefix = packageName.replace('.', '/') + '/';
-        try (JarFile jar = new JarFile(location.toFile())) {
-            jar.stream()
-                .map(JarEntry::getName)
-                .filter(name -> name.startsWith(prefix) && name.endsWith(CLASS_SUFFIX))
-                .map(name -> name.substring(0, name.length() - CLASS_SUFFIX.length()).replace('/', '.'))
-                .filter(classNameFilter)
-                .map(access::findClassByName)
-                .filter(Objects::nonNull)
-                .forEach(consumer);
+        try {
+            if (Files.isRegularFile(location)) {
+                try (JarFile jar = new JarFile(location.toFile())) {
+                    register(access, jar.stream().map(JarEntry::getName), prefix, classNameFilter, consumer);
+                }
+            } else if (Files.isDirectory(location)) {
+                // an unpacked library, such as the classes directory of a project
+                Path packageDirectory = location.resolve(prefix);
+                if (Files.isDirectory(packageDirectory)) {
+                    try (Stream<Path> files = Files.walk(packageDirectory)) {
+                        register(access, files.filter(Files::isRegularFile)
+                            .map(file -> location.relativize(file).toString().replace(File.separatorChar, '/')),
+                            prefix, classNameFilter, consumer);
+                    }
+                }
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private static void register(Feature.FeatureAccess access,
+                                 Stream<String> entryNames,
+                                 String prefix,
+                                 Predicate<String> classNameFilter,
+                                 Consumer<Class<?>> consumer) {
+        entryNames
+            .filter(name -> name.startsWith(prefix) && name.endsWith(CLASS_SUFFIX))
+            .map(name -> name.substring(0, name.length() - CLASS_SUFFIX.length()).replace('/', '.'))
+            .filter(classNameFilter)
+            .map(access::findClassByName)
+            .filter(Objects::nonNull)
+            .forEach(consumer);
     }
 }
