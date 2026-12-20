@@ -1,5 +1,6 @@
 package io.micronaut.vaadin.docs.quickstart
 
+import io.micronaut.context.BeanContext
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import spock.lang.Specification
@@ -8,10 +9,10 @@ import spock.lang.Specification
 class HelloViewTest extends Specification {
 
     @Inject
-    GreetingService greetings
+    BeanContext beanContext
 
-    void "shows the greeting of the service"() {
+    void "the view is a bean that shows the greeting of the service"() {
         expect:
-        new HelloView(greetings).text == "Hello from Micronaut"
+        beanContext.getBean(HelloView).text == "Hello from Micronaut"
     }
 }

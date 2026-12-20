@@ -4,6 +4,10 @@ dependency:io.micronaut.vaadin:micronaut-vaadin-core[]
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-processor[scope="annotationProcessor"]
 
+`micronaut-vaadin-core` brings Vaadin Flow, but not its components. Add the components your views use, such as `flow-html-components` for HTML elements like `Div`; the `micronaut-vaadin-bom` manages their versions:
+
+dependency:com.vaadin:flow-html-components[]
+
 Vaadin runs on a servlet container of https://micronaut-projects.github.io/micronaut-servlet/latest/guide/[Micronaut Servlet]. Add the servlet runtime of Micronaut Vaadin and one of the supported servers, Jetty, Tomcat, or Undertow:
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-servlet[]
@@ -14,7 +18,7 @@ For Tomcat use `micronaut-http-server-tomcat`, and for Undertow `micronaut-http-
 
 The annotation processor makes `@Route`, `@Layout`, and other Vaadin types into beans at compile time so views receive dependency injection and Vaadin starts without classpath scanning:
 
-snippet::io.micronaut.vaadin.docs.quickstart.HelloView[tags="view", indent=0, title="A view that receives a bean"]
+snippet::io.micronaut.vaadin.docs.quickstart.HelloView[tags="view", indent=0, title="A view that receives a bean", languages="java,kotlin,groovy"]
 
 The integration is configured under the `vaadin` prefix. The property names match those of Vaadin's Spring Boot integration, so the Vaadin documentation applies unchanged:
 
