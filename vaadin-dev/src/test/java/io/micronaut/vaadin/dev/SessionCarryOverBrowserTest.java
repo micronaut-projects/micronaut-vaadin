@@ -11,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.BindException;
 import java.net.ServerSocket;
 import java.nio.file.Path;
 
@@ -21,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * A Vaadin UI in a browser across a restart of the development runtime.
  */
 class SessionCarryOverBrowserTest {
+
+    private static final int START_ATTEMPTS = 5;
 
     private static final String COUNTER_VIEW = """
         package example;
@@ -49,14 +52,9 @@ class SessionCarryOverBrowserTest {
 
     @Test
     void theUiOfASerializableViewSurvivesARestart() {
-        try (ReloadHarness harness = ReloadHarness.inDirectory(project)
-                // a fixed port, which the development runtime keeps across a restart
-                .property("micronaut.server.port", String.valueOf(freePort()))
-                .property("vaadin.devmode.session-serialization.enabled", "true")
-                .source("example.CounterView", COUNTER_VIEW);
+        try (ReloadHarness harness = startHarness(project);
              Playwright playwright = Playwright.create();
              Browser browser = playwright.chromium().launch()) {
-            harness.start();
             Page page = browser.newPage();
             page.onConsoleMessage(message -> System.out.println("BROWSER " + message.type() + " " + message.text()));
             page.navigate("http://localhost:" + harness.context().getBean(EmbeddedServer.class).getPort() + "/");
@@ -73,6 +71,37 @@ class SessionCarryOverBrowserTest {
             // the carried sessions hold the classes of the new generation only
             ReloadTck.assertRetiredGenerationsCollected(harness);
         }
+    }
+
+    /**
+     * Starts the development runtime on a fixed port, which it keeps across a restart. A free port can be taken by
+     * another process before the runtime binds it: the start is then tried again, on another port.
+     */
+    private static ReloadHarness startHarness(Path project) {
+        for (int attempt = 1; ; attempt++) {
+            ReloadHarness harness = ReloadHarness.inDirectory(project)
+                .property("micronaut.server.port", String.valueOf(freePort()))
+                .property("vaadin.devmode.session-serialization.enabled", "true")
+                .source("example.CounterView", COUNTER_VIEW);
+            try {
+                harness.start();
+                return harness;
+            } catch (RuntimeException e) {
+                harness.close();
+                if (attempt == START_ATTEMPTS || !isBindConflict(e)) {
+                    throw e;
+                }
+            }
+        }
+    }
+
+    private static boolean isBindConflict(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof BindException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int freePort() {
