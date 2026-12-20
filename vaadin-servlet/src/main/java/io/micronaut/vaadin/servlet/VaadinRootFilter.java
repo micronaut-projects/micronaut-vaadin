@@ -19,6 +19,7 @@ import io.micronaut.core.util.PathMatcher;
 import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpMethod;
 import io.micronaut.http.HttpRequest;
+import io.micronaut.http.MutableHttpRequest;
 import io.micronaut.servlet.engine.DefaultMicronautServlet;
 import io.micronaut.web.router.Router;
 import io.micronaut.web.router.resource.StaticResourceResolver;
@@ -34,6 +35,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.Serial;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -147,20 +151,41 @@ final class VaadinRootFilter extends HttpFilter {
         }
         // the routes and the static resource mappings of Micronaut include the context path of the application
         String fullPath = request.getContextPath() + path;
-        if (hasRoute(routeMethod(request), fullPath)) {
+        if (hasRoute(request, routeMethod(request), fullPath)) {
             return true;
         }
         return !ROOT.equals(path) && staticResources.resolve(fullPath).isPresent();
     }
 
     /**
-     * Whether a route matches a request of the method to the path, found as the router finds the route of a
-     * request: by the name of the method, so that a custom method, such as {@code REPORT}, finds its routes.
+     * Whether a route matches the request, with the method, to the path, found as the router finds the route of a
+     * request: by the name of the method, so that a custom method, such as {@code REPORT}, finds its routes, and
+     * with the headers and the query of the request, which the conditions of a route may test.
      */
-    private boolean hasRoute(String methodName, String path) {
-        // the router matches the path it is given and takes the method from the request; a decoded path is no URI
-        HttpRequest<?> request = HttpRequest.create(HttpMethod.parse(methodName), ROOT, methodName);
+    private boolean hasRoute(HttpServletRequest servletRequest, String methodName, String path) {
+        // the router matches the path it is given: a decoded path is no URI, so the request has the root and the query
+        MutableHttpRequest<?> request = HttpRequest.create(HttpMethod.parse(methodName), routingUri(servletRequest), methodName);
+        Enumeration<String> names = servletRequest.getHeaderNames();
+        while (names != null && names.hasMoreElements()) {
+            String name = names.nextElement();
+            Enumeration<String> values = servletRequest.getHeaders(name);
+            while (values != null && values.hasMoreElements()) {
+                request.getHeaders().add(name, values.nextElement());
+            }
+        }
         return router.find(request, path).findAny().isPresent();
+    }
+
+    private static String routingUri(HttpServletRequest request) {
+        String query = request.getQueryString();
+        if (query == null) {
+            return ROOT;
+        }
+        try {
+            return new URI(ROOT + "?" + query).toString();
+        } catch (URISyntaxException e) {
+            return ROOT;
+        }
     }
 
     /**
