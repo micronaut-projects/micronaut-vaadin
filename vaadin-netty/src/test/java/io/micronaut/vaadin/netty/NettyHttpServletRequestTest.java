@@ -337,4 +337,32 @@ class NettyHttpServletRequestTest {
         // migrating to a new id must not unbind attributes kept in the rotated session
         assertEquals(List.of("bound"), events);
     }
+
+    @Test
+    void changingTheSessionIdKeepsTheSessionWhenTheStoreCannotDeleteIt() {
+        Session saved = sessionStore.save(sessionStore.newSession()).join();
+        String originalId = saved.getId();
+        MutableHttpRequest<?> micronaut = HttpRequest.GET("/ui/view");
+        micronaut.setAttribute(HttpSessionFilter.SESSION_ATTRIBUTE, saved);
+        NettyHttpServletRequest request = request(micronaut, "");
+        HttpSession httpSession = request.getSession();
+        List<String> events = new java.util.ArrayList<>();
+        httpSession.setAttribute("bound", new HttpSessionBindingListener() {
+            @Override
+            public void valueUnbound(HttpSessionBindingEvent event) {
+                events.add("unbound");
+            }
+        });
+        sessionStore.failDeletes = true;
+
+        assertThrows(IllegalStateException.class, request::changeSessionId);
+
+        assertEquals(originalId, httpSession.getId());
+        assertEquals(originalId, request.getSession(false).getId());
+        assertSame(saved, micronaut.getAttribute(HttpSessionFilter.SESSION_ATTRIBUTE).orElseThrow());
+        assertTrue(sessionStore.sessions.containsKey(originalId));
+        // the kept session still unbinds its attributes when the store destroys it
+        NettyHttpSession.destroyed(saved, sessionStore, servletContext);
+        assertEquals(List.of("unbound"), events);
+    }
 }

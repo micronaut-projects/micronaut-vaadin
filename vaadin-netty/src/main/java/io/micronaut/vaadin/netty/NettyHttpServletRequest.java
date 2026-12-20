@@ -63,6 +63,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 /**
@@ -73,6 +76,8 @@ import java.util.function.Supplier;
  * @since 1.0.0
  */
 final class NettyHttpServletRequest implements HttpServletRequest {
+
+    private static final long SESSION_DELETE_TIMEOUT_SECONDS = 5;
 
     private final HttpRequest<?> request;
     private final InputStream body;
@@ -270,13 +275,41 @@ final class NettyHttpServletRequest implements HttpServletRequest {
             old.get(name).ifPresent(value -> next.put(name, value));
         }
         // mark the old session as migrated so its deletion does not unbind attributes kept by the new session
-        NettyHttpSession.markMigrated(old);
+        boolean marked = NettyHttpSession.markMigrated(old);
+        try {
+            deleteReplacedSession(old.getId());
+        } catch (RuntimeException e) {
+            // the request keeps its old session, which still unbinds its attributes when it is destroyed
+            if (marked) {
+                NettyHttpSession.unmarkMigrated(old);
+            }
+            throw e;
+        }
         request.setAttribute(HttpSessionFilter.SESSION_ATTRIBUTE, next);
         if (session != null) {
             session.replace(next);
         }
-        sessionStore.deleteSession(old.getId());
         return next.getId();
+    }
+
+    /**
+     * Deletes the session whose id was changed and waits until the store did so. This never runs on an event loop:
+     * servlets are called on the Vaadin executor.
+     *
+     * @param id The id of the replaced session
+     */
+    private void deleteReplacedSession(String id) {
+        try {
+            boolean deleted = sessionStore.deleteSession(id).get(SESSION_DELETE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            if (!deleted && sessionStore.findSession(id).get(SESSION_DELETE_TIMEOUT_SECONDS, TimeUnit.SECONDS).isPresent()) {
+                throw new IllegalStateException("The session store did not delete the session whose id was changed");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while deleting the session whose id was changed", e);
+        } catch (ExecutionException | TimeoutException e) {
+            throw new IllegalStateException("The session store did not delete the session whose id was changed", e);
+        }
     }
 
     @Override
