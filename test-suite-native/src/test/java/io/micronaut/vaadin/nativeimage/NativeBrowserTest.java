@@ -12,9 +12,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 
-import java.io.IOException;
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -42,18 +39,18 @@ class NativeBrowserTest {
     void start() throws Exception {
         Path executable = Path.of(System.getProperty("native.executable"));
         assertTrue(Files.isExecutable(executable), "No native executable at " + executable);
-        try (ServerSocket socket = new ServerSocket(0)) {
-            port = socket.getLocalPort();
-        }
-        application = new ProcessBuilder(executable.toString(), "-Dmicronaut.server.port=" + port)
+        // the executable binds a random port and writes the one it bound: no other process can take it in between
+        Path portFile = Files.createTempDirectory("native-browser-test").resolve("port");
+        application = new ProcessBuilder(executable.toString(), "-Dmicronaut.server.port=-1", "-Dtest.port-file=" + portFile)
             .inheritIO()
             .start();
         Instant deadline = Instant.now().plus(Duration.ofSeconds(60));
-        while (!listening()) {
+        while (!Files.exists(portFile)) {
             assertTrue(Instant.now().isBefore(deadline), "The native executable did not start");
             // waits a little for the executable, failing if it exits
             assertFalse(application.waitFor(100, TimeUnit.MILLISECONDS), () -> "The native executable exited with " + application.exitValue());
         }
+        port = Integer.parseInt(Files.readString(portFile, StandardCharsets.US_ASCII).trim());
         playwright = Playwright.create();
         browser = playwright.chromium().launch();
     }
@@ -137,14 +134,6 @@ class NativeBrowserTest {
             Page translated = context.newPage();
             translated.navigate(url("/translation"));
             assertThat(translated.locator("#translation")).hasText(translation);
-        }
-    }
-
-    private boolean listening() {
-        try (var _ = new Socket("localhost", port)) {
-            return true;
-        } catch (IOException _) {
-            return false;
         }
     }
 
