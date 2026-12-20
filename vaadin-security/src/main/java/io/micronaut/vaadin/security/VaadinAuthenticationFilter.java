@@ -153,7 +153,7 @@ final class VaadinAuthenticationFilter implements VaadinServletFilter {
     }
 
     private static MutableHttpRequest<?> toMicronautRequest(HttpServletRequest request) {
-        MutableHttpRequest<Object> micronautRequest = new SimpleHttpRequest<>(HttpMethod.parse(request.getMethod()), LocalUri.of(request.getRequestURI(), request.getQueryString()), null) {
+        MutableHttpRequest<Object> micronautRequest = new SimpleHttpRequest<>(HttpMethod.parse(request.getMethod()), LocalUri.of(request.getContextPath(), request.getServletPath(), request.getPathInfo(), request.getQueryString()), null) {
             @Override
             public boolean isSecure() {
                 // the URI is relative: the session cookie is secure when the request is

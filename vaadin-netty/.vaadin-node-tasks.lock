@@ -1,0 +1,2 @@
+12580
+/Users/graemerocher/.sdkman/candidates/java/25.6.5.1-graal/bin/java @/var/folders/sk/t5gm1lvj58l5dpzxh65n2brm0000gn/T/options12423082908522676435 -XX:+UnlockExperimentalVMOptions -XX:-UseJVMCICompiler -Dfile.encoding=UTF-8 -Duser.country=US -Duser.language=en -Duser.variant -ea -Xmx512m -Dorg.gradle.test.worker=1 com.gradle.enterprise.testdistribution.launcher.forked.LauncherMain 50388
