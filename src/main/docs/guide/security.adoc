@@ -1,0 +1,106 @@
+The `micronaut-vaadin-security` module checks the access to Vaadin views with the users of https://micronaut-projects.github.io/micronaut-security/latest/guide/[Micronaut Security]. Add it next to the runtime of your application, `micronaut-vaadin-netty` or `micronaut-vaadin-servlet`:
+
+dependency:io.micronaut.vaadin:micronaut-vaadin-security[]
+
+The module brings in Micronaut Security. Add the authentication your application uses too, for example `micronaut-security-jwt` for a token in a cookie, or `micronaut-security-session` for an authentication kept in the session.
+
+=== Access to views
+
+By default, Vaadin checks every navigation against the access annotations of the view:
+
+* `@AnonymousAllowed` (`com.vaadin.flow.server.auth.AnonymousAllowed`): everyone, signed in or not.
+* `@PermitAll`: every signed in user.
+* `@RolesAllowed`: signed in users with one of the roles, the roles of the user's `Authentication`.
+* `@DenyAll`: nobody.
+
+A view without one of these annotations is denied to everyone, so annotate every view, including the login view:
+
+[source,java]
+----
+@Route("admin")
+@RolesAllowed("ADMIN")
+public class AdminView extends VerticalLayout {
+    public AdminView(AuthenticationContext authentication) { // <1>
+        add(new Span("Admin area for " + authentication.getName().orElse("nobody")),
+            new Button("Log out", event -> authentication.logout())); // <2>
+    }
+}
+----
+
+<1> `AuthenticationContext` tells views who the user of the current request is: `getAuthentication()`, `isAuthenticated()`, `getName()` and `hasRole(String)`.
+<2> `logout()` signs the user out (see below).
+
+When a signed in user may not see a view, Vaadin answers with an error; in production mode, it answers as for a view that does not exist. An anonymous user who may not see a view is taken to the login view, if one is configured.
+
+Within a view, `VaadinRequest.isUserInRole` answers with the same roles as the access control, on Netty and on a servlet container. On a servlet container, the module authenticates Vaadin's requests with the authentication fetchers of Micronaut Security, which only run for Micronaut's own routes there.
+
+To change the access control, define a `NavigationAccessChecker` bean to add a check, or a `NavigationAccessControl` bean to replace it. `MicronautNavigationAccessControl` is the access control of Vaadin with the users of Micronaut Security, to extend.
+
+=== Login and logout
+
+The access control is configured under `vaadin.security`:
+
+[configuration]
+----
+vaadin:
+  security:
+    enabled: true
+    login-view: /login
+    logout-path: /logout
+----
+
+.Vaadin security configuration
+|===
+|Property |Default |Description
+
+|`vaadin.security.enabled`
+|`true`
+|Whether Vaadin checks the access to its views. Set it to `false` to turn off the access control of views.
+
+|`vaadin.security.login-view`
+|none
+|The path where an anonymous user who navigates to a view that needs authentication is taken. When the path is the route of a view whose route has no parameters, Vaadin navigates to that view; any other path is a URL the browser goes to, such as a login page that is not a Vaadin view. Without it, the user gets an access denied error.
+
+|`vaadin.security.logout-path`
+|`/logout`
+|The path the browser goes to when a view calls `AuthenticationContext.logout()`: the logout endpoint of Micronaut Security. The browser posts a form to it, below the context path of the application, and the Vaadin session is closed. The endpoint takes a `POST`, as Micronaut Security does by default.
+|===
+
+A login view can post Vaadin's `LoginForm` to the login endpoint of Micronaut Security, which redirects as `micronaut.security.redirect.login-success` and `micronaut.security.redirect.login-failure` say:
+
+[source,java]
+----
+@Route("login")
+@AnonymousAllowed
+public class LoginView extends VerticalLayout implements BeforeEnterObserver {
+
+    private final LoginForm login = new LoginForm();
+
+    public LoginView() {
+        login.setAction("login"); // <1>
+        add(login);
+    }
+
+    @Override
+    public void beforeEnter(BeforeEnterEvent event) {
+        login.setError(event.getLocation().getQueryParameters().getParameters().containsKey("error")); // <2>
+    }
+}
+----
+
+<1> The form posts to the `/login` endpoint of Micronaut Security.
+<2> Shows an error after `micronaut.security.redirect.login-failure` redirects to `/login?error`.
+
+[configuration]
+----
+vaadin:
+  security:
+    login-view: /login
+micronaut:
+  security:
+    authentication: cookie
+    redirect:
+      login-success: /admin
+      login-failure: /login?error
+      logout: /
+----
