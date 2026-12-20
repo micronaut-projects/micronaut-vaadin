@@ -130,6 +130,7 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
      */
     List<CarriedSessions.SerializedSession> capture() {
         List<CarriedSessions.SerializedSession> captured = new ArrayList<>();
+        int skipped = 0;
         for (Map.Entry<String, InMemorySession> entry : sessions.entrySet()) {
             String id = entry.getKey();
             try {
@@ -138,12 +139,14 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
                     continue;
                 }
                 captured.add(new CarriedSessions.SerializedSession(id, session.getCreationTime(),
-                    session.getLastAccessedTime(), session.getMaxInactiveInterval(), serialize(id, session)));
+                    session.getLastAccessedTime(), session.getMaxInactiveInterval(), serialize(session)));
             } catch (IOException | LockTimeoutException | RuntimeException e) {
                 // an application's writeObject may throw anything: only this session is left behind
-                LOG.info("The session {} is not carried over the restart: {}", id, e.toString());
+                skipped++;
+                LOG.debug("A session is not carried over the restart: {}", e.getClass().getName());
             }
         }
+        logSummary("Captured", captured.size(), skipped);
         return captured;
     }
 
@@ -153,7 +156,7 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
      * written is left out of the stream, alone: a failure in the middle of the shared stream would lose the
      * whole session.
      */
-    private static byte[] serialize(String id, Session session) throws IOException, LockTimeoutException {
+    private static byte[] serialize(Session session) throws IOException, LockTimeoutException {
         Map<String, Object> values = new LinkedHashMap<>();
         for (String name : session.names()) {
             Object value = session.get(name).orElse(null);
@@ -170,7 +173,7 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
                     writeBytes(attribute.getValue());
                     attributes.put(name, attribute.getValue());
                 } catch (IOException | RuntimeException e) {
-                    LOG.info("The attribute {} of the session {} is not carried over the restart, as it is not serializable: {}", name, id, e.toString());
+                    LOG.debug("The attribute {} is not carried over the restart, as it is not serializable: {}", name, e.getClass().getName());
                 }
             }
             return writeBytes(attributes);
@@ -224,6 +227,8 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
     }
 
     private void restore() {
+        int restored = 0;
+        int skipped = 0;
         for (CarriedSessions.SerializedSession serialized : carried.take()) {
             try {
                 CarriedSession session = new CarriedSession(serialized.id(), serialized.creationTime(), serialized.maxInactive());
@@ -238,9 +243,24 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
                 }
                 save(session, serialized);
                 sessions.put(session.getId(), session);
+                restored++;
             } catch (IOException | ClassNotFoundException | RuntimeException e) {
-                LOG.info("The session {} is not carried over the restart, as the new classes cannot read it: {}", serialized.id(), e.toString());
+                skipped++;
+                LOG.debug("A session is not carried over the restart, as the new classes cannot read it: {}", e.getClass().getName());
             }
+        }
+        logSummary("Restored", restored, skipped);
+    }
+
+    /**
+     * Logs how many sessions are carried over the restart, and how many are not.
+     */
+    private static void logSummary(String action, int carriedOver, int skipped) {
+        if (skipped > 0) {
+            LOG.info("{} {} session(s) over the restart, {} not carried over (DEBUG logging of {} gives the reasons)",
+                action, carriedOver, skipped, VaadinSessionCarrier.class.getName());
+        } else if (carriedOver > 0) {
+            LOG.info("{} {} session(s) over the restart", action, carriedOver);
         }
     }
 

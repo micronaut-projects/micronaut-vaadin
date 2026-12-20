@@ -1,5 +1,9 @@
 package io.micronaut.vaadin.dev;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.micronaut.context.BeanContext;
 import io.micronaut.context.event.ApplicationEventPublisher;
 import io.micronaut.session.InMemorySession;
@@ -7,6 +11,7 @@ import io.micronaut.session.InMemorySessionStore;
 import io.micronaut.session.SessionConfiguration;
 import io.micronaut.session.event.SessionCreatedEvent;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.ObjectOutputStream;
@@ -22,6 +27,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -126,6 +132,53 @@ class VaadinSessionCarrierTest {
         InMemorySession restored = next.find(healthy.getId()).orElseThrow();
         assertEquals(Optional.of("value"), restored.get("name", String.class));
         assertTrue(next.find(failing.getId()).isEmpty());
+    }
+
+    @Test
+    void theCarryOverLogsCountsAndExceptionTypesOnly() {
+        Logger logger = (Logger) LoggerFactory.getLogger(VaadinSessionCarrier.class);
+        Level level = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+        try {
+            Generation stopping = new Generation();
+            InMemorySession withFailingAttribute = stopping.newSession();
+            withFailingAttribute.put("kept", "value");
+            withFailingAttribute.put("failing", new FailingOnWrite());
+            stopping.add(withFailingAttribute);
+            BrokenSession failing = new BrokenSession();
+            stopping.add(failing);
+
+            List<CarriedSessions.SerializedSession> captured = new ArrayList<>(stopping.carrier.capture());
+            String unreadableId = UUID.randomUUID().toString();
+            captured.add(new CarriedSessions.SerializedSession(unreadableId, Instant.now(), Instant.now(),
+                Duration.ofMinutes(30), new byte[] {1, 2, 3}));
+            carried.hold(captured);
+            new Generation();
+
+            List<String> ids = List.of(withFailingAttribute.getId(), failing.getId(), unreadableId);
+            assertFalse(appender.list.isEmpty());
+            for (ILoggingEvent event : appender.list) {
+                String message = event.getFormattedMessage();
+                for (String id : ids) {
+                    assertFalse(message.contains(id), message);
+                }
+                assertFalse(message.contains("cannot write"), message);
+                assertFalse(message.contains("broken"), message);
+                assertNull(event.getThrowableProxy(), message);
+            }
+            assertTrue(appender.list.stream().anyMatch(e -> e.getLevel() == Level.INFO
+                && e.getFormattedMessage().startsWith("Captured 1 session(s) over the restart, 1 not carried over")));
+            assertTrue(appender.list.stream().anyMatch(e -> e.getLevel() == Level.INFO
+                && e.getFormattedMessage().startsWith("Restored 1 session(s) over the restart, 1 not carried over")));
+            assertTrue(appender.list.stream().anyMatch(e -> e.getLevel() == Level.DEBUG
+                && e.getFormattedMessage().contains("failing") && e.getFormattedMessage().contains(IllegalStateException.class.getName())));
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(level);
+        }
     }
 
     @SuppressWarnings("unchecked")

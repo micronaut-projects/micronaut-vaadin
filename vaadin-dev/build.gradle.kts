@@ -29,7 +29,7 @@ dependencies {
     testImplementation(libs.byte.buddy.agent)
     testRuntimeOnly(mnTest.junit.jupiter.engine)
     testRuntimeOnly(mnTest.junit.platform.launcher)
-    testRuntimeOnly(mnLogging.logback.classic)
+    testImplementation(mnLogging.logback.classic)
 }
 
 tasks.withType<Test>().configureEach {
