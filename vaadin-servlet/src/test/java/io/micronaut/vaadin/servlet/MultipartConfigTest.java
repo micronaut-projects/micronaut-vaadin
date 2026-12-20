@@ -8,6 +8,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -25,6 +26,24 @@ class MultipartConfigTest {
         assertEquals(serverConfiguration.getMultipart().getMaxFileSize(), element.getMaxFileSize());
         assertEquals(serverConfiguration.getMaxRequestSize(), element.getMaxRequestSize());
         assertEquals("", element.getLocation());
+    }
+
+    @Test
+    void disabledMultipartLeavesTheServletWithoutMultipartConfig() {
+        HttpServerConfiguration serverConfiguration = new HttpServerConfiguration();
+        serverConfiguration.getMultipart().setEnabled(false);
+
+        assertNull(VaadinServletInitializer.multipartConfig(serverConfiguration));
+    }
+
+    @Test
+    void explicitlyEnabledMultipartIsConfigured() {
+        HttpServerConfiguration serverConfiguration = new HttpServerConfiguration();
+        serverConfiguration.getMultipart().setEnabled(true);
+
+        MultipartConfigElement element = VaadinServletInitializer.multipartConfig(serverConfiguration);
+
+        assertEquals(serverConfiguration.getMultipart().getMaxFileSize(), element.getMaxFileSize());
     }
 
     @Test
