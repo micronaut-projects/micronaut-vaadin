@@ -12,7 +12,6 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -50,8 +49,10 @@ class InterceptUrlMapTest {
     void pushOfVaadinStaysReachable() {
         HttpResponse<String> response = exchange(HttpRequest.GET(
             "/VAADIN/push?v-r=push&v-uiId=0&v-pushId=probe&X-Atmosphere-Transport=long-polling&X-Atmosphere-tracking-id=0"));
-        assertNotEquals(HttpStatus.UNAUTHORIZED, response.getStatus(), response::body);
-        assertNotEquals(HttpStatus.FORBIDDEN, response.getStatus(), response::body);
+        // the push handler of Vaadin answered: a push request without a UI is told its session expired, by Atmosphere
+        assertEquals(HttpStatus.OK, response.getStatus(), response::body);
+        assertTrue(response.getHeaders().contains("X-Atmosphere-tracking-id"), () -> response.getHeaders().asMap().toString());
+        assertEquals("{\"meta\":{\"async\":true,\"sessionExpired\":true}}", String.valueOf(response.body()).strip());
     }
 
     private HttpResponse<String> exchange(HttpRequest<?> request) {
