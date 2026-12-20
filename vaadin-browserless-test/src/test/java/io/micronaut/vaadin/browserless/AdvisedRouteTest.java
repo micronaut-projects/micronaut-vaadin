@@ -6,6 +6,7 @@ import io.micronaut.aop.Intercepted;
 import io.micronaut.context.annotation.Property;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import io.micronaut.vaadin.browserless.app.AdvisedLayout;
+import io.micronaut.vaadin.browserless.app.AdvisedLayoutDetails;
 import io.micronaut.vaadin.browserless.app.AdvisedLayoutState;
 import io.micronaut.vaadin.browserless.app.AdvisedView;
 import io.micronaut.vaadin.startup.VaadinTypeIndex;
@@ -19,6 +20,7 @@ import java.io.ObjectOutputStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -52,8 +54,11 @@ class AdvisedRouteTest extends MicronautBrowserlessTest {
         ComponentUtil.setData(ui, navigationType, roundTrip(navigation));
 
         // First lookup of a @RouteScopeOwner(AdvisedLayout.class) bean must succeed before the next navigation
-        AdvisedLayoutState state = getApplicationContext().getBean(AdvisedLayoutState.class);
-        assertNotNull(state);
+        assertNotNull(getApplicationContext().getBean(AdvisedLayoutState.class));
+        // a bean of the layout that nothing created yet is created on the restored chain, before the next navigation
+        AdvisedLayoutDetails details = getApplicationContext().getBean(AdvisedLayoutDetails.class);
+        assertNotNull(details);
+        assertSame(details, getApplicationContext().getBean(AdvisedLayoutDetails.class));
     }
 
     private static Object roundTrip(Object value) throws Exception {
