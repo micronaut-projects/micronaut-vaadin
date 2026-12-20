@@ -27,6 +27,8 @@ vaadin:
   url-mapping: /ui/*
 ----
 
+With a prefix, Vaadin is mapped to `/VAADIN/*` as well, as its frontend resources are served there whatever the prefix of the views. A proxy in front of the application that forwards `/ui/*` to it must forward `/VAADIN/*` too. The servlet container sends `/VAADIN/*` to Vaadin, so a route of Micronaut under `/VAADIN` is not reached.
+
 === Sessions
 
 Vaadin keeps its state in the HTTP session of the container. Micronaut Servlet creates the Jetty context without sessions, so the integration enables them; Tomcat and Undertow have sessions by default. A Vaadin application with several instances needs sticky sessions.
