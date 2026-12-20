@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -116,7 +117,13 @@ final class NettyAsyncContext implements AsyncContext {
      */
     CompletableFuture<Void> whenComplete() {
         if (timeout > 0 && state.get() == State.STARTED) {
-            ScheduledFuture<?> task = scheduler.schedule(Duration.ofMillis(timeout), () -> executor.execute(this::timeout));
+            ScheduledFuture<?> task;
+            try {
+                task = scheduler.schedule(Duration.ofMillis(timeout), this::dispatchTimeout);
+            } catch (RejectedExecutionException e) {
+                failed(e);
+                return completion;
+            }
             timeoutTask.set(task);
             // completed while the timeout was scheduled
             if (state.get() == State.COMPLETE) {
@@ -235,6 +242,39 @@ final class NettyAsyncContext implements AsyncContext {
         }
         state.set(State.COMPLETE);
         completed();
+    }
+
+    /**
+     * Runs the timeout on the executor. If the executor rejects it, the request fails rather than waiting forever: the
+     * listeners are told of the error and the completion fails, so that the runtime releases the body of the request.
+     */
+    private void dispatchTimeout() {
+        try {
+            executor.execute(this::timeout);
+        } catch (RejectedExecutionException e) {
+            failed(e);
+        }
+    }
+
+    /**
+     * The request failed before it completed: the listeners are told of the error, at most once, and the completion
+     * fails. A context that completed or timed out first is left as it is.
+     *
+     * @param failure The failure
+     */
+    void failed(Throwable failure) {
+        if (!state.compareAndSet(State.STARTED, State.COMPLETE)) {
+            return;
+        }
+        LOG.debug("An asynchronous request failed before it completed", failure);
+        for (Registration registration : listeners) {
+            try {
+                registration.listener().onError(new AsyncEvent(this, registration.request(), registration.response(), failure));
+            } catch (IOException | RuntimeException e) {
+                LOG.debug("An asynchronous listener failed on error", e);
+            }
+        }
+        completion.completeExceptionally(failure);
     }
 
     private AsyncEvent event(Registration registration) {

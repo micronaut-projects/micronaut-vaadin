@@ -4,6 +4,12 @@ dependency:io.micronaut.vaadin:micronaut-vaadin-core[]
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-processor[scope="annotationProcessor"]
 
+To run Vaadin on the default Netty server of Micronaut, add the Netty runtime:
+
+dependency:io.micronaut.vaadin:micronaut-vaadin-netty[]
+
+It serves Vaadin through Micronaut's routing, with the session of Micronaut Session and push over WebSockets, so no servlet container is needed.
+
 The annotation processor makes `@Route`, `@Layout`, and other Vaadin types into beans at compile time so views receive dependency injection and Vaadin starts without classpath scanning:
 
 [source,java]
@@ -33,3 +39,10 @@ snippet::io.micronaut.vaadin.docs.quickstart.VaadinConfigurationTest[tags="confi
 
 <1> Inject the `VaadinConfigurationProperties` bean.
 <2> The URL mapping of the Vaadin servlet, `/*` by default.
+
+The `vaadin.url-mapping` property chooses where Vaadin serves its views:
+
+* `/*` (the default) or `/` makes Vaadin serve the root of the application. On Netty, the routes of the application's controllers and of other Micronaut modules still take precedence, and requests for static resources and for paths that match a `vaadin.exclude-urls` pattern stay with Micronaut.
+* A path prefix ending in `/*`, such as `/ui/*`, makes Vaadin serve only the paths below that prefix, plus its frontend resources under `/VAADIN`. Every other path stays with Micronaut, so `vaadin.exclude-urls` applies only to a root mapping.
+
+Other forms, such as an exact path, are rejected at startup. Paths are relative to the context path of the server (`micronaut.server.context-path`), when one is set.

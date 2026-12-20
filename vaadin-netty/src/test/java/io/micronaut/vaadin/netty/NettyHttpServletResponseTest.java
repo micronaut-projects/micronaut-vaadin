@@ -75,9 +75,15 @@ class NettyHttpServletResponseTest {
         assertEquals("application/json;charset=UTF-16",
             response.toHttpResponse().getHeaders().get(HttpHeaders.CONTENT_TYPE).replace(" ", ""));
 
+        // once sent, the response is committed: clearing them has no effect
         response.setContentType(null);
-        response.setCharacterEncoding((String) null);
-        assertNull(response.getContentType());
+        assertEquals("application/json;charset=UTF-16", response.getContentType().replace(" ", ""));
+
+        NettyHttpServletResponse cleared = new NettyHttpServletResponse();
+        cleared.setContentType("text/html; charset=UTF-8");
+        cleared.setContentType(null);
+        cleared.setCharacterEncoding((String) null);
+        assertNull(cleared.getContentType());
     }
 
     @Test
@@ -180,10 +186,65 @@ class NettyHttpServletResponseTest {
         response.reset();
         assertFalse(response.containsHeader("X-One"));
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
-        response.flushBuffer();
-
         response.setLocale(Locale.FRANCE);
         assertEquals(Locale.FRANCE, response.getLocale());
+        response.flushBuffer();
+    }
+
+    @Test
+    void aFullResetClearsTheOutputModeAndTheEncoding() throws IOException {
+        // getWriter(), reset(), then getOutputStream() is a valid sequence, and so is the reverse
+        NettyHttpServletResponse response = new NettyHttpServletResponse();
+        response.setCharacterEncoding("UTF-16");
+        response.setContentType("text/plain");
+        response.setLocale(Locale.FRANCE);
+        response.getWriter().print("discarded");
+        response.reset();
+        assertEquals(StandardCharsets.ISO_8859_1.name(), response.getCharacterEncoding());
+        assertNull(response.getContentType());
+        assertEquals(Locale.getDefault(), response.getLocale());
+        ServletOutputStream out = response.getOutputStream();
+        out.write("bytes".getBytes(StandardCharsets.US_ASCII));
+        assertArrayEquals("bytes".getBytes(StandardCharsets.US_ASCII), (byte[]) response.toHttpResponse().body());
+
+        NettyHttpServletResponse reverse = new NettyHttpServletResponse();
+        reverse.getOutputStream().write('x');
+        reverse.reset();
+        PrintWriter writer = reverse.getWriter();
+        writer.print("h\u00e9llo");
+        // the writer chose its encoding afresh, rather than keeping one from before the reset
+        assertEquals(StandardCharsets.UTF_8.name(), reverse.getCharacterEncoding());
+        assertArrayEquals("h\u00e9llo".getBytes(StandardCharsets.UTF_8), (byte[]) reverse.toHttpResponse().body());
+    }
+
+    @Test
+    void aCommittedResponseIgnoresChangesToItsStatusHeadersAndCookies() {
+        NettyHttpServletResponse response = new NettyHttpServletResponse();
+        response.setHeader("X-Before", "kept");
+        response.sendRedirect("/login", HttpServletResponse.SC_FOUND, true);
+        response.setStatus(HttpServletResponse.SC_OK);
+        response.setHeader(HttpHeaders.LOCATION, "/elsewhere");
+        response.addHeader(HttpHeaders.LOCATION, "/other");
+        response.setHeader("X-Before", null);
+        response.setIntHeader("X-After", 1);
+        response.addDateHeader("X-Date", 0);
+        response.setContentType("text/html;charset=UTF-8");
+        response.setCharacterEncoding("UTF-16");
+        response.setLocale(Locale.FRANCE);
+        response.addCookie(new Cookie("late", "value"));
+
+        assertEquals(HttpServletResponse.SC_FOUND, response.getStatus());
+        assertNull(response.getContentType());
+        assertEquals(StandardCharsets.ISO_8859_1.name(), response.getCharacterEncoding());
+        assertEquals(Locale.getDefault(), response.getLocale());
+        MutableHttpResponse<?> micronaut = response.toHttpResponse();
+        assertEquals(HttpServletResponse.SC_FOUND, micronaut.code());
+        assertEquals(List.of("/login"), micronaut.getHeaders().getAll(HttpHeaders.LOCATION));
+        assertEquals("kept", micronaut.getHeaders().get("X-Before"));
+        assertFalse(micronaut.getHeaders().contains("X-After"));
+        assertFalse(micronaut.getHeaders().contains("X-Date"));
+        assertFalse(micronaut.getHeaders().contains(HttpHeaders.CONTENT_TYPE));
+        assertFalse(micronaut.getHeaders().contains(HttpHeaders.SET_COOKIE));
     }
 
     @Test
