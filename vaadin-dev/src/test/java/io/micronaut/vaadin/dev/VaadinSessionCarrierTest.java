@@ -110,11 +110,16 @@ class VaadinSessionCarrierTest {
         assertEquals(1, captured.size());
         assertEquals(lastAccessed, captured.get(0).lastAccessedTime());
         assertEquals(Duration.ofSeconds(10), captured.get(0).maxInactive());
+        // two independent restores of the same sessions: a lookup in one cannot refresh the other
         carried.hold(captured);
-        Generation next = new Generation();
+        Generation looked = new Generation();
+        carried.hold(captured);
+        Generation untouched = new Generation();
+        // the session is restored with the time it has left
+        assertTrue(looked.find(session.getId()).isPresent());
         Thread.sleep(3000);
         // a restart that extended the deadline would keep the session for another ten seconds
-        assertTrue(next.find(session.getId()).isEmpty());
+        assertTrue(untouched.find(session.getId()).isEmpty());
     }
 
     @Test
