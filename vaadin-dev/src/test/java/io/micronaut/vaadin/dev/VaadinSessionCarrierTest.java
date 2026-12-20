@@ -60,6 +60,25 @@ class VaadinSessionCarrierTest {
     }
 
     @Test
+    void onlyTheSessionsTheStoreStillHoldsAreCarriedOver() {
+        Generation stopping = new Generation();
+        InMemorySession kept = stopping.newSession();
+        kept.put("name", "kept");
+        stopping.add(kept);
+        InMemorySession deleted = stopping.newSession();
+        deleted.put("name", "deleted");
+        stopping.add(deleted);
+        // the store lets the session go before the carrier hears of it
+        stopping.store.deleteSession(deleted.getId()).join();
+
+        carried.hold(stopping.carrier.capture());
+        Generation next = new Generation();
+
+        assertTrue(next.find(kept.getId()).isPresent());
+        assertTrue(next.find(deleted.getId()).isEmpty());
+    }
+
+    @Test
     void anAttributeThatCannotBeSerializedIsLeftBehindAlone() {
         Generation stopping = new Generation();
         InMemorySession session = stopping.newSession();
@@ -87,13 +106,12 @@ class VaadinSessionCarrierTest {
         Instant lastAccessed = Instant.now().minus(Duration.ofSeconds(8));
         session.setLastAccessedTime(lastAccessed);
 
-        carried.hold(stopping.carrier.capture());
+        List<CarriedSessions.SerializedSession> captured = stopping.carrier.capture();
+        assertEquals(1, captured.size());
+        assertEquals(lastAccessed, captured.get(0).lastAccessedTime());
+        assertEquals(Duration.ofSeconds(10), captured.get(0).maxInactive());
+        carried.hold(captured);
         Generation next = new Generation();
-
-        List<CarriedSessions.SerializedSession> restored = next.carrier.capture();
-        assertEquals(1, restored.size());
-        assertEquals(lastAccessed, restored.get(0).lastAccessedTime());
-        assertEquals(Duration.ofSeconds(10), restored.get(0).maxInactive());
         Thread.sleep(3000);
         // a restart that extended the deadline would keep the session for another ten seconds
         assertTrue(next.find(session.getId()).isEmpty());

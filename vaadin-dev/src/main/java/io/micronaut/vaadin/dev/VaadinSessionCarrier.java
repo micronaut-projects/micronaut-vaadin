@@ -135,11 +135,13 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
             String id = entry.getKey();
             try {
                 InMemorySession session = entry.getValue();
-                if (session.isExpired()) {
+                // read before the store is asked: its lookup counts as an access
+                Instant lastAccessed = session.getLastAccessedTime();
+                if (session.isExpired() || !heldByStore(id, session)) {
                     continue;
                 }
                 captured.add(new CarriedSessions.SerializedSession(id, session.getCreationTime(),
-                    session.getLastAccessedTime(), session.getMaxInactiveInterval(), serialize(session)));
+                    lastAccessed, session.getMaxInactiveInterval(), serialize(session)));
             } catch (IOException | LockTimeoutException | RuntimeException e) {
                 // an application's writeObject may throw anything: only this session is left behind
                 skipped++;
@@ -151,10 +153,17 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
     }
 
     /**
+     * Whether the store still holds this very session: the events of its removals may arrive after the store
+     * let it go. The lookup moves the inactivity deadline, which does not matter in the stopping generation.
+     */
+    private boolean heldByStore(String id, InMemorySession session) {
+        return sessionStore.findSession(id).join().filter(held -> held == session).isPresent();
+    }
+
+    /**
      * Serializes the attributes of a session in one stream, so that an object shared by two attributes is
-     * still one object after the restart. Each attribute is first written on its own, and one that cannot be
-     * written is left out of the stream, alone: a failure in the middle of the shared stream would lose the
-     * whole session.
+     * still one object after the restart. When the attributes cannot be written together, each is written on
+     * its own, and one that cannot be written is left out of the stream, alone.
      */
     private static byte[] serialize(Session session) throws IOException, LockTimeoutException {
         Map<String, Object> values = new LinkedHashMap<>();
@@ -166,6 +175,11 @@ final class VaadinSessionCarrier implements ApplicationEventListener<AbstractSes
         }
         List<Lock> locks = lockVaadinSessions(values.values());
         try {
+            try {
+                return writeBytes(values);
+            } catch (IOException | RuntimeException e) {
+                LOG.debug("The attributes of a session are not serializable together: {}", e.getClass().getName());
+            }
             Map<String, Object> attributes = new LinkedHashMap<>();
             for (Map.Entry<String, Object> attribute : values.entrySet()) {
                 String name = attribute.getKey();
