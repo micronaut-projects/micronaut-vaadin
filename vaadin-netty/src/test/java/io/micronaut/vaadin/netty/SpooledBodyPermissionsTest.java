@@ -5,6 +5,7 @@ import com.google.common.jimfs.Jimfs;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -143,6 +144,33 @@ class SpooledBodyPermissionsTest {
             IOException thrown = assertThrows(IOException.class, () -> SpooledBody.open(spool, created -> {
                 throw failure;
             }));
+
+            assertSame(failure, thrown);
+            assertEmpty(directory);
+        }
+    }
+
+    @Test
+    void aFileWhoseStreamCannotBeClosedIsStillDeleted() throws IOException {
+        try (FileSystem fileSystem = Jimfs.newFileSystem(Configuration.unix().toBuilder()
+            .setAttributeViews("basic", "owner", "posix")
+            .build())) {
+            Path directory = Files.createDirectories(fileSystem.getPath("/tmp"));
+            Path spool = SpooledBody.createFile(directory);
+            IOException failure = new IOException("the stream cannot be closed");
+            OutputStream out = new OutputStream() {
+                @Override
+                public void write(int b) {
+                    // nothing is written
+                }
+
+                @Override
+                public void close() throws IOException {
+                    throw failure;
+                }
+            };
+
+            IOException thrown = assertThrows(IOException.class, () -> SpooledBody.delete(out, spool));
 
             assertSame(failure, thrown);
             assertEmpty(directory);
