@@ -17,6 +17,7 @@ package io.micronaut.vaadin.processor;
 
 import io.micronaut.context.annotation.Bean;
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.annotation.Vetoed;
 import io.micronaut.inject.ast.ClassElement;
 import io.micronaut.inject.visitor.TypeElementVisitor;
 import io.micronaut.inject.visitor.VisitorContext;
@@ -48,6 +49,11 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
 
     @Override
     public void visitClass(ClassElement element, VisitorContext context) {
+        if (element.hasAnnotation(Vetoed.class)) {
+            // a class that is not processed, such as the Java class of a Python class, which the Python compiler
+            // visits as a class of its own
+            return;
+        }
         if (isDevelopmentType(element)) {
             // an index for development mode, which reads the frontend dependencies of every component, bean or not
             context.visitMetaInfFile(VaadinTypeNames.DEVELOPMENT_TYPES + element.getName(), element).ifPresent(file -> writeEntry(file, element.getName()));
