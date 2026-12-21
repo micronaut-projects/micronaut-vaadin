@@ -58,7 +58,7 @@ import java.util.TreeMap;
 final class NettyHttpServletResponse implements HttpServletResponse {
 
     private static final String CHARSET = "charset";
-    private static final String TOKEN_SEPARATORS = "()<>@,;:\\\"/[]?={} \t";
+    private static final String HTTP_SEPARATORS = "()<>@,;:\\\"/[]?={} \t";
 
     private final Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private final List<Cookie> cookies = new ArrayList<>();
@@ -179,7 +179,7 @@ final class NettyHttpServletResponse implements HttpServletResponse {
         if (characterEncoding != null) {
             try {
                 return Charset.forName(characterEncoding);
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalArgumentException _) {
                 // an unknown charset, which no writer uses, as getWriter() would have failed: UTF-8 replaces it
             }
         }
@@ -599,7 +599,7 @@ final class NettyHttpServletResponse implements HttpServletResponse {
         }
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (c <= 0x20 || c >= 0x7F || TOKEN_SEPARATORS.indexOf(c) >= 0) {
+            if (c <= 0x20 || c >= 0x7F || HTTP_SEPARATORS.indexOf(c) >= 0) {
                 return false;
             }
         }
