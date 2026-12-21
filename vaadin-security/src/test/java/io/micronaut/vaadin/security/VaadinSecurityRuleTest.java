@@ -88,6 +88,13 @@ class VaadinSecurityRuleTest {
         assertEquals(SecurityRuleResult.UNKNOWN, check(rule, "/app/VAADIN/dynamic/resource/123"));
     }
 
+    @Test
+    void leavesARuleCheckWithoutARequestToTheOtherRules() {
+        VaadinSecurityRule rule = new VaadinSecurityRule(new VaadinConfigurationProperties(), null, VAADIN_ROUTES);
+
+        assertEquals(SecurityRuleResult.UNKNOWN, Mono.from(rule.check(null, null)).block());
+    }
+
     private static SecurityRuleResult check(VaadinSecurityRule rule, String uri) {
         return check(rule, HttpMethod.GET, uri, VAADIN_ROUTE);
     }

@@ -78,8 +78,8 @@ final class VaadinSecurityRule implements SecurityRule<HttpRequest<?>> {
     }
 
     @Override
-    public Publisher<SecurityRuleResult> check(HttpRequest<?> request, @Nullable Authentication authentication) {
-        if (!isVaadinRoute(request)) {
+    public Publisher<SecurityRuleResult> check(@Nullable HttpRequest<?> request, @Nullable Authentication authentication) {
+        if (request == null || !isVaadinRoute(request)) {
             return Publishers.just(SecurityRuleResult.UNKNOWN);
         }
         String path = relativePath(request.getPath());
