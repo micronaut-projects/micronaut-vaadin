@@ -17,6 +17,7 @@ package io.micronaut.vaadin.processor;
 
 import io.micronaut.context.annotation.Bean;
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.annotation.Vetoed;
 import io.micronaut.inject.ast.ClassElement;
 import io.micronaut.inject.visitor.TypeElementVisitor;
 import io.micronaut.inject.visitor.VisitorContext;
@@ -25,7 +26,6 @@ import io.micronaut.inject.writer.GeneratedFile;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.Writer;
-import javax.annotation.processing.FilerException;
 
 /**
  * Makes the concrete classes that Vaadin instantiates through its {@code Instantiator} into beans:
@@ -49,6 +49,11 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
 
     @Override
     public void visitClass(ClassElement element, VisitorContext context) {
+        if (element.hasAnnotation(Vetoed.class)) {
+            // a class that is not processed, such as the Java class of a Python class, which the Python compiler
+            // visits as a class of its own
+            return;
+        }
         if (isDevelopmentType(element)) {
             // an index for development mode, which reads the frontend dependencies of every component, bean or not
             context.visitMetaInfFile(VaadinTypeNames.DEVELOPMENT_TYPES + element.getName(), element).ifPresent(file -> writeEntry(file, element.getName()));
@@ -76,13 +81,10 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
         }
     }
 
-    static void writeEntry(GeneratedFile file, String type) {
+    private static void writeEntry(GeneratedFile file, String type) {
         try (Writer writer = file.openWriter()) {
             // the name of the file is the entry: its content names the type too, for whoever reads it
             writer.write(type);
-        } catch (FilerException e) {
-            // the entry exists: a compiler that visits a class more than once, such as the Python compiler, wrote it
-            // on an earlier visit, with the same content
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot write the index entry " + file.getName(), e);
         }

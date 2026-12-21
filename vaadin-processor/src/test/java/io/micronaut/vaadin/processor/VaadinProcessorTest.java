@@ -119,6 +119,19 @@ class VaadinProcessorTest {
             """));
     }
 
+    @Test
+    void aVetoedRouterLayoutIsNotABean() {
+        // the Java class of a Python class is vetoed: the Python compiler visits the Python class as a class of its own
+        assertFalse(hasBeanDefinition("example.VetoedLayout", """
+            package example;
+
+            @io.micronaut.core.annotation.Vetoed
+            public class VetoedLayout extends com.vaadin.flow.component.Component
+                implements com.vaadin.flow.router.RouterLayout {
+            }
+            """));
+    }
+
     private static boolean hasBeanDefinition(String className, String source) {
         String simpleName = className.substring(className.lastIndexOf('.') + 1);
         List<String> generated = new ArrayList<>();
