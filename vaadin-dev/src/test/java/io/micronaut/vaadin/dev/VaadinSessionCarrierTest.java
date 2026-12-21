@@ -6,6 +6,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.micronaut.context.BeanContext;
 import io.micronaut.context.event.ApplicationEventPublisher;
+import com.vaadin.flow.server.VaadinSession;
 import io.micronaut.session.InMemorySession;
 import io.micronaut.session.InMemorySessionStore;
 import io.micronaut.session.SessionConfiguration;
@@ -24,6 +25,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -158,6 +162,28 @@ class VaadinSessionCarrierTest {
     }
 
     @Test
+    void aLockTimeoutAfterAnotherLockReleasesItAndSkipsOnlyThatSession() {
+        Generation stopping = new Generation();
+        InMemorySession healthy = stopping.newSession();
+        healthy.put("name", "value");
+        stopping.add(healthy);
+        CountingLock acquired = new CountingLock();
+        InMemorySession locked = stopping.newSession();
+        locked.put("a", new LockedVaadinSession(acquired));
+        locked.put("b", new LockedVaadinSession(new TimingOutLock()));
+        stopping.add(locked);
+
+        carried.hold(stopping.carrier.capture());
+        Generation next = new Generation();
+
+        assertEquals(1, acquired.locks, "the first Vaadin session is locked before the second times out");
+        assertFalse(acquired.isLocked(), "the lock taken before the timeout is released");
+        assertTrue(next.find(locked.getId()).isEmpty());
+        InMemorySession restored = next.find(healthy.getId()).orElseThrow();
+        assertEquals(Optional.of("value"), restored.get("name", String.class));
+    }
+
+    @Test
     void theCarryOverLogsCountsAndExceptionTypesOnly() {
         Logger logger = (Logger) LoggerFactory.getLogger(VaadinSessionCarrier.class);
         Level level = logger.getLevel();
@@ -249,6 +275,61 @@ class VaadinSessionCarrierTest {
         @Override
         public Set<String> names() {
             throw new IllegalStateException("broken");
+        }
+    }
+
+    /**
+     * A Vaadin session with the given lock.
+     */
+    private static final class LockedVaadinSession extends VaadinSession {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private final transient Lock lock;
+
+        LockedVaadinSession(Lock lock) {
+            super(null);
+            this.lock = lock;
+        }
+
+        @Override
+        public Lock getLockInstance() {
+            return lock;
+        }
+    }
+
+    /**
+     * A lock that counts how often it is taken.
+     */
+    private static final class CountingLock extends ReentrantLock {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private int locks;
+
+        @Override
+        public boolean tryLock(long timeout, TimeUnit unit) throws InterruptedException {
+            boolean taken = super.tryLock(timeout, unit);
+            if (taken) {
+                locks++;
+            }
+            return taken;
+        }
+    }
+
+    /**
+     * A lock whose timed acquisition always times out.
+     */
+    private static final class TimingOutLock extends ReentrantLock {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public boolean tryLock(long timeout, TimeUnit unit) {
+            return false;
         }
     }
 
