@@ -25,6 +25,7 @@ import io.micronaut.inject.writer.GeneratedFile;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.Writer;
+import javax.annotation.processing.FilerException;
 
 /**
  * Makes the concrete classes that Vaadin instantiates through its {@code Instantiator} into beans:
@@ -75,10 +76,13 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
         }
     }
 
-    private static void writeEntry(GeneratedFile file, String type) {
+    static void writeEntry(GeneratedFile file, String type) {
         try (Writer writer = file.openWriter()) {
             // the name of the file is the entry: its content names the type too, for whoever reads it
             writer.write(type);
+        } catch (FilerException e) {
+            // the entry exists: a compiler that visits a class more than once, such as the Python compiler, wrote it
+            // on an earlier visit, with the same content
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot write the index entry " + file.getName(), e);
         }
