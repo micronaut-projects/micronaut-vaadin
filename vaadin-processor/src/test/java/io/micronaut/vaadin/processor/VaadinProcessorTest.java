@@ -4,6 +4,8 @@ import io.micronaut.annotation.processing.test.JavaParser;
 import org.junit.jupiter.api.Test;
 
 import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -132,15 +134,45 @@ class VaadinProcessorTest {
             """));
     }
 
+    @Test
+    void aRouterLayoutInAVetoedPackageIsNotABean() {
+        assertFalse(hasBeanDefinition("example.vetoed.PackagedLayout",
+            source("example.vetoed.package-info", """
+                @io.micronaut.core.annotation.Vetoed
+                package example.vetoed;
+                """),
+            source("example.vetoed.PackagedLayout", """
+                package example.vetoed;
+
+                public class PackagedLayout extends com.vaadin.flow.component.Component
+                    implements com.vaadin.flow.router.RouterLayout {
+                }
+                """)));
+    }
+
     private static boolean hasBeanDefinition(String className, String source) {
+        return hasBeanDefinition(className, source(className, source));
+    }
+
+    private static boolean hasBeanDefinition(String className, JavaFileObject... sources) {
         String simpleName = className.substring(className.lastIndexOf('.') + 1);
         List<String> generated = new ArrayList<>();
         try (JavaParser parser = new JavaParser()) {
-            for (JavaFileObject file : parser.generate(className, source)) {
+            for (JavaFileObject file : parser.generate(sources)) {
                 generated.add(file.getName());
             }
         }
         // $HelloView$Definition, or $NotFound$NotFound0$Definition for a bean the processor associates with a class
         return generated.stream().anyMatch(name -> name.contains("/$" + simpleName + "$") && name.endsWith("$Definition.class"));
+    }
+
+    private static JavaFileObject source(String className, String code) {
+        URI uri = URI.create("string:///" + className.replace('.', '/') + JavaFileObject.Kind.SOURCE.extension);
+        return new SimpleJavaFileObject(uri, JavaFileObject.Kind.SOURCE) {
+            @Override
+            public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+                return code;
+            }
+        };
     }
 }
