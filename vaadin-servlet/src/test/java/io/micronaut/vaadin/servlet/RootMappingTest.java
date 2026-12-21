@@ -84,6 +84,11 @@ class RootMappingTest {
     }
 
     @Test
+    void routesThatTestThePathOfTheRequestKeepTheirRequests() {
+        assertEquals("Report 42 from Micronaut", client.toBlocking().retrieve("/reports/42"));
+    }
+
+    @Test
     void unknownPathsGoToVaadin() {
         BlockingHttpClient blocking = client.toBlocking();
         HttpClientResponseException e = assertThrows(HttpClientResponseException.class, () -> blocking.retrieve("/missing"));

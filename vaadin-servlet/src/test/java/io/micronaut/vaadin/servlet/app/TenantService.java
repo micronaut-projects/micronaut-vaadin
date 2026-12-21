@@ -10,4 +10,9 @@ public class TenantService {
     public String tenant() {
         return "Tenant from Micronaut";
     }
+
+    @Executable
+    public String report(String id) {
+        return "Report " + id + " from Micronaut";
+    }
 }
