@@ -47,8 +47,9 @@ import java.util.Set;
  * to the Micronaut servlet goes to Micronaut when a route or a static resource matches it, or its path is
  * excluded with {@code vaadin.exclude-urls}. Every other request of the Micronaut servlet is forwarded to
  * the Vaadin servlet. At the root of the application, {@code /}, Vaadin takes precedence over a static resource,
- * such as an {@code index.html}: a route of Micronaut that matches {@code /}, or an exclusion of it, still wins. A request that the container maps to another
- * servlet, such as one of the application at {@code /reports/*}, goes to that servlet.
+ * such as an {@code index.html}: a route of Micronaut that matches {@code /}, or an exclusion of it, still wins.
+ * A request that the container maps to another servlet, such as one of the application at {@code /reports/*},
+ * goes to that servlet.
  *
  * @author Graeme Rocher
  * @since 1.0.0
