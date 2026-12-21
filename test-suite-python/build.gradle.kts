@@ -24,9 +24,9 @@ tasks.withType<Test>().configureEach {
     systemProperty("micronaut.python.pool.enabled", "false")
 }
 
-// The samples of views written in Python need Pyronaut fixes that micronaut-core has not released yet
-// (micronaut-core#13845, #13846, #13543 and others in progress): they are compiled with -Ppython-views, against
-// a micronaut-core that has them, passed with --include-build
+// GreetingViewTest, the Python sample of the testing guide, calls the generic navigate(...), find(...) and test(...)
+// of its Java base, which need micronaut-core#13543, not released yet: it is compiled with -Ppython-views, against a
+// micronaut-core that has it, passed with --include-build. GreetingViewNavigationTest covers the view until then
 if (providers.gradleProperty("python-views").isPresent) {
     // one source root: the compiler names the packages of a second root after its directory
     val mergedPythonSources = tasks.register<Sync>("mergePythonViewSources") {

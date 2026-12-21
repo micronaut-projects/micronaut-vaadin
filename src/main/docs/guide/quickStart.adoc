@@ -32,7 +32,7 @@ For Tomcat use `micronaut-http-server-tomcat`, and for Undertow `micronaut-http-
 
 The processor makes the classes Vaadin creates, such as views, into beans, and lets the application start Vaadin without scanning the classpath. See <<views, Views and Dependency Injection>>.
 
-snippet::io.micronaut.vaadin.docs.quickstart.HelloView[tags="view", indent=0, title="A view that receives a bean", languages="java,kotlin,groovy"]
+snippet::io.micronaut.vaadin.docs.quickstart.HelloView[tags="view", indent=0, title="A view that receives a bean"]
 
 The integration is configured under the `vaadin` prefix. The property names match those of Vaadin's Spring Boot integration, so the Vaadin documentation applies unchanged:
 

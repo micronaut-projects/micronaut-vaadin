@@ -38,7 +38,7 @@ Set `vaadin.security.enabled` to `false` to turn the access control off. To chan
 
 Inject `AuthenticationContext` to know who is signed in, with which roles, and to sign out:
 
-snippet::io.micronaut.vaadin.docs.security.AdminView[tags="admin", indent=0, title="A view for administrators", languages="java,kotlin,groovy"]
+snippet::io.micronaut.vaadin.docs.security.AdminView[tags="admin", indent=0, title="A view for administrators"]
 
 <1> Only the users with the `ADMIN` role may see the view
 <2> `AuthenticationContext` knows the user of the current request
@@ -50,7 +50,7 @@ snippet::io.micronaut.vaadin.docs.security.AdminView[tags="admin", indent=0, tit
 
 Vaadin's `LoginForm` can post the credentials straight to the login endpoint of Micronaut Security, which authenticates them with the authentication providers of the application:
 
-snippet::io.micronaut.vaadin.docs.security.LoginView[tags="login", indent=0, title="A login view", languages="java,kotlin,groovy"]
+snippet::io.micronaut.vaadin.docs.security.LoginView[tags="login", indent=0, title="A login view"]
 
 <1> Everyone may see the login view
 <2> The form posts to `/login`, the login endpoint of Micronaut Security, which wins over the view of the same path for a `POST`

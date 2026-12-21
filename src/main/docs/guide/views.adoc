@@ -14,7 +14,7 @@ A view receives its dependencies through its constructor:
 
 snippet::io.micronaut.vaadin.docs.views.GreetingService[tags="service", indent=0, title="A service"]
 
-snippet::io.micronaut.vaadin.docs.views.GreetingView[tags="view", indent=0, title="A view", languages="java,kotlin,groovy"]
+snippet::io.micronaut.vaadin.docs.views.GreetingView[tags="view", indent=0, title="A view"]
 
 <1> `@Route` makes the view a bean. Each navigation to the view creates an instance.
 <2> The constructor receives the beans the view needs, here a singleton service and a <<scopes, UI-scoped>> counter.

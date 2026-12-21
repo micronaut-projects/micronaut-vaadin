@@ -22,11 +22,11 @@ The beans of these scopes can only be resolved while Vaadin has a current sessio
 
 A `@RouteScope` bean belongs to the navigation target that was current when it was created. To share it between the views below a layout, name the layout with `@RouteScopeOwner`, on the bean and where it is injected:
 
-snippet::io.micronaut.vaadin.docs.scopes.Wizard[tags="wizard", indent=0, title="A bean owned by a layout", languages="java,kotlin,groovy"]
+snippet::io.micronaut.vaadin.docs.scopes.Wizard[tags="wizard", indent=0, title="A bean owned by a layout"]
 
 <1> The layout that owns the bean.
 
-snippet::io.micronaut.vaadin.docs.scopes.StepOne[tags="step", indent=0, title="A view below the layout", languages="java,kotlin,groovy"]
+snippet::io.micronaut.vaadin.docs.scopes.StepOne[tags="step", indent=0, title="A view below the layout"]
 
 <1> The same owner, where the bean is injected.
 
