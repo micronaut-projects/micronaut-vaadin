@@ -193,7 +193,7 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
         String location = multipart.getLocation().map(File::getAbsolutePath).orElse("");
         long maxFileSize = multipart.getMaxFileSize();
         long maxRequestSize = serverConfiguration.getMaxRequestSize();
-        int threshold = (int) Math.min(Math.max(multipart.getThreshold(), 0L), Integer.MAX_VALUE);
+        int threshold = (int) Math.clamp(multipart.getThreshold(), 0L, Integer.MAX_VALUE);
         return new MultipartConfigElement(location, maxFileSize, maxRequestSize, threshold);
     }
 
