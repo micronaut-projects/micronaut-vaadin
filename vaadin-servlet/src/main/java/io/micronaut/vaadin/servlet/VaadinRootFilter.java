@@ -41,6 +41,7 @@ import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Lets Vaadin serve the root of the application next to Micronaut: a request that the container assigns
@@ -69,7 +70,7 @@ final class VaadinRootFilter extends HttpFilter {
     private final transient Router router;
     private final transient StaticResourceResolver staticResources;
     private final List<String> excludeUrls;
-    private transient volatile @Nullable Set<String> micronautServlets;
+    private final AtomicReference<@Nullable Set<String>> micronautServlets = new AtomicReference<>();
 
     VaadinRootFilter(Router router, StaticResourceResolver staticResources, List<String> excludeUrls) {
         this.router = router;
@@ -107,11 +108,11 @@ final class VaadinRootFilter extends HttpFilter {
      * explicitly, such as one of the application or the Vaadin servlet itself.
      */
     private boolean assignedToMicronaut(HttpServletRequest request) {
-        Set<String> names = micronautServlets;
+        Set<String> names = micronautServlets.get();
         if (names == null) {
             // every servlet is registered once the container serves requests
-            names = micronautServletNames(request.getServletContext());
-            micronautServlets = names;
+            names = Set.copyOf(micronautServletNames(request.getServletContext()));
+            micronautServlets.set(names);
         }
         return names.contains(request.getHttpServletMapping().getServletName());
     }
@@ -139,7 +140,7 @@ final class VaadinRootFilter extends HttpFilter {
         try {
             ClassLoader loader = classLoader == null ? VaadinRootFilter.class.getClassLoader() : classLoader;
             return DefaultMicronautServlet.class.isAssignableFrom(Class.forName(className, false, loader));
-        } catch (ClassNotFoundException | LinkageError e) {
+        } catch (ClassNotFoundException | LinkageError _) {
             return false;
         }
     }
@@ -164,7 +165,8 @@ final class VaadinRootFilter extends HttpFilter {
      * with the URI and the headers of the request, which the conditions of a route may test.
      */
     private boolean hasRoute(HttpServletRequest servletRequest, String methodName, String path) {
-        MutableHttpRequest<?> request = HttpRequest.create(HttpMethod.parse(methodName), routingUri(servletRequest), methodName);
+        // a request that is only matched against the routes, never sent: the URI is for the conditions of a route
+        MutableHttpRequest<?> request = HttpRequest.create(HttpMethod.parse(methodName), routingUri(servletRequest), methodName); // NOSONAR
         Enumeration<String> names = servletRequest.getHeaderNames();
         while (names != null && names.hasMoreElements()) {
             String name = names.nextElement();
@@ -196,7 +198,7 @@ final class VaadinRootFilter extends HttpFilter {
         try {
             new URI(uri);
             return true;
-        } catch (URISyntaxException e) {
+        } catch (URISyntaxException _) {
             return false;
         }
     }
