@@ -79,6 +79,9 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
     private final HttpServerConfiguration serverConfiguration;
 
     /**
+     * Creates the initializer with the HTTP server configuration of the application context, or the default one
+     * when the context has none.
+     *
      * @param applicationContext The application context
      * @param configuration      The Vaadin configuration
      * @param startup            Starts Vaadin
@@ -86,7 +89,8 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
     public VaadinServletInitializer(ApplicationContext applicationContext,
                                     VaadinConfigurationProperties configuration,
                                     VaadinStartup startup) {
-        this(applicationContext, configuration, startup, new HttpServerConfiguration());
+        this(applicationContext, configuration, startup,
+            applicationContext.findBean(HttpServerConfiguration.class).orElseGet(HttpServerConfiguration::new));
     }
 
     /**
@@ -185,6 +189,13 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
      * {@code micronaut.server.multipart.enabled} is false. Multipart is enabled when the property is unset, as for
      * the Micronaut servlet.
      */
+    /**
+     * @return The HTTP server configuration the initializer applies to the Vaadin servlet
+     */
+    HttpServerConfiguration serverConfiguration() {
+        return serverConfiguration;
+    }
+
     static @Nullable MultipartConfigElement multipartConfig(HttpServerConfiguration serverConfiguration) {
         HttpServerConfiguration.MultipartConfiguration multipart = serverConfiguration.getMultipart();
         if (!multipart.getEnabled().orElse(true)) {
