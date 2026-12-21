@@ -136,6 +136,30 @@ class NettyHttpServletRequestTest {
     }
 
     @Test
+    void bothLocaleAccessorsFollowTheWeightsOfTheClient() {
+        NettyHttpServletRequest request = request(HttpRequest.GET("http://localhost:8080/ui/view").header("Accept-Language", "fr;q=0.2, en"), "");
+
+        assertEquals(Locale.ENGLISH, request.getLocale());
+        assertEquals(List.of(Locale.ENGLISH, Locale.FRENCH), Collections.list(request.getLocales()));
+    }
+
+    @Test
+    void aMalformedLanguageRangeLeavesTheValidOnes() {
+        NettyHttpServletRequest request = request(HttpRequest.GET("http://localhost:8080/ui/view").header("Accept-Language", ";, ;;q=1, de"), "");
+
+        assertEquals(Locale.GERMAN, request.getLocale());
+        assertEquals(List.of(Locale.GERMAN), Collections.list(request.getLocales()));
+    }
+
+    @Test
+    void withoutAcceptLanguageTheLocaleIsTheDefaultOfTheServer() {
+        NettyHttpServletRequest request = request(HttpRequest.GET("http://localhost:8080/ui/view"), "");
+
+        assertEquals(Locale.getDefault(), request.getLocale());
+        assertEquals(List.of(Locale.getDefault()), Collections.list(request.getLocales()));
+    }
+
+    @Test
     void attributesAndTheConnection() {
         NettyHttpServletRequest request = request(HttpRequest.GET("http://localhost:8080/ui/view").header("Accept-Language", "fr-FR, en;q=0.8, *;q=0.5"), "");
         request.setAttribute("one", 1);

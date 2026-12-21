@@ -591,50 +591,24 @@ final class NettyHttpServletRequest implements HttpServletRequest {
         attributes.remove(name);
     }
 
+    /**
+     * The language the client prefers most in {@code Accept-Language}, or the default locale of the server when the
+     * header names none.
+     */
     @Override
     public Locale getLocale() {
-        return request.getLocale().orElse(Locale.getDefault());
+        List<Locale> locales = request.getHeaders().acceptLanguages();
+        return locales.isEmpty() ? Locale.getDefault() : locales.get(0);
     }
 
     /**
-     * The locales of the {@code Accept-Language} header, in the order of preference of the client, or the locale
-     * of {@link #getLocale()} when the header names none.
+     * The languages of {@code Accept-Language}, in the order of preference of the client, or the default locale of
+     * the server when the header names none.
      */
     @Override
     public Enumeration<Locale> getLocales() {
-        // each language with its weight, in the order of the header: the sort keeps that order for equal weights
-        List<Map.Entry<Locale, Double>> languages = new ArrayList<>();
-        for (String header : request.getHeaders().getAll(HttpHeaders.ACCEPT_LANGUAGE)) {
-            for (String language : header.split(",")) {
-                String[] parts = language.split(";");
-                String tag = parts[0].trim();
-                double weight = weight(parts);
-                if (!tag.isEmpty() && !"*".equals(tag) && weight > 0) {
-                    languages.add(Map.entry(Locale.forLanguageTag(tag), weight));
-                }
-            }
-        }
-        languages.sort(Map.Entry.<Locale, Double>comparingByValue().reversed());
-        List<Locale> locales = languages.stream().map(Map.Entry::getKey).distinct().toList();
-        return Collections.enumeration(locales.isEmpty() ? List.of(getLocale()) : locales);
-    }
-
-    /**
-     * The weight of a language of {@code Accept-Language}: its {@code q} parameter, 1 without one, and 0, which
-     * excludes the language, when the parameter is malformed.
-     */
-    private static double weight(String[] parts) {
-        for (int i = 1; i < parts.length; i++) {
-            String parameter = parts[i].trim();
-            if (parameter.startsWith("q=")) {
-                try {
-                    return Double.parseDouble(parameter.substring(2));
-                } catch (NumberFormatException _) {
-                    return 0;
-                }
-            }
-        }
-        return 1;
+        List<Locale> locales = request.getHeaders().acceptLanguages();
+        return Collections.enumeration(locales.isEmpty() ? List.of(Locale.getDefault()) : locales);
     }
 
     @Override
