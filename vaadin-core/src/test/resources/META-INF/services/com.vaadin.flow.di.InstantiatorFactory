@@ -1,0 +1,4 @@
+io.micronaut.vaadin.startup.app.DualInstantiatorFactory
+io.micronaut.vaadin.startup.app.BaseInstantiatorFactory
+io.micronaut.vaadin.startup.app.FactoryMadeInstantiatorFactory
+io.micronaut.vaadin.startup.app.AdvisedDualInstantiatorFactory

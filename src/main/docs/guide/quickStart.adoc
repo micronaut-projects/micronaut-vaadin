@@ -1,6 +1,16 @@
-Add the Micronaut Vaadin dependency to your build:
+Add the Micronaut Vaadin dependency and its annotation processor to your build:
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-core[]
+
+dependency:io.micronaut.vaadin:micronaut-vaadin-processor[scope="annotationProcessor"]
+
+`micronaut-vaadin-core` brings Vaadin Flow, but not its components. Add the components your views use, such as `flow-html-components` for HTML elements like `Div`; the `micronaut-vaadin-bom` manages their versions:
+
+dependency:com.vaadin:flow-html-components[]
+
+The annotation processor makes `@Route`, `@Layout`, and other Vaadin types into beans at compile time so views receive dependency injection and Vaadin starts without classpath scanning:
+
+snippet::io.micronaut.vaadin.docs.quickstart.HelloView[tags="view", indent=0, title="A view that receives a bean", languages="java,kotlin,groovy"]
 
 The integration is configured under the `vaadin` prefix. The property names match those of Vaadin's Spring Boot integration, so the Vaadin documentation applies unchanged:
 
