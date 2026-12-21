@@ -596,9 +596,45 @@ final class NettyHttpServletRequest implements HttpServletRequest {
         return request.getLocale().orElse(Locale.getDefault());
     }
 
+    /**
+     * The locales of the {@code Accept-Language} header, in the order of preference of the client, or the locale
+     * of {@link #getLocale()} when the header names none.
+     */
     @Override
     public Enumeration<Locale> getLocales() {
-        return Collections.enumeration(List.of(getLocale()));
+        // each language with its weight, in the order of the header: the sort keeps that order for equal weights
+        List<Map.Entry<Locale, Double>> languages = new ArrayList<>();
+        for (String header : request.getHeaders().getAll(HttpHeaders.ACCEPT_LANGUAGE)) {
+            for (String language : header.split(",")) {
+                String[] parts = language.split(";");
+                String tag = parts[0].trim();
+                double weight = weight(parts);
+                if (!tag.isEmpty() && !"*".equals(tag) && weight > 0) {
+                    languages.add(Map.entry(Locale.forLanguageTag(tag), weight));
+                }
+            }
+        }
+        languages.sort(Map.Entry.<Locale, Double>comparingByValue().reversed());
+        List<Locale> locales = languages.stream().map(Map.Entry::getKey).distinct().toList();
+        return Collections.enumeration(locales.isEmpty() ? List.of(getLocale()) : locales);
+    }
+
+    /**
+     * The weight of a language of {@code Accept-Language}: its {@code q} parameter, 1 without one, and 0, which
+     * excludes the language, when the parameter is malformed.
+     */
+    private static double weight(String[] parts) {
+        for (int i = 1; i < parts.length; i++) {
+            String parameter = parts[i].trim();
+            if (parameter.startsWith("q=")) {
+                try {
+                    return Double.parseDouble(parameter.substring(2));
+                } catch (NumberFormatException _) {
+                    return 0;
+                }
+            }
+        }
+        return 1;
     }
 
     @Override
