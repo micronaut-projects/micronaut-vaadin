@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.FileStore;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -30,7 +31,10 @@ import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
@@ -52,6 +56,9 @@ final class SpooledBody extends OutputStream {
     static final int DEFAULT_THRESHOLD = 256 * 1024;
 
     private static final String PREFIX = "micronaut-vaadin-response-";
+    // the POSIX permissions of a spooled file: its owner reads and writes it, and nobody else
+    private static final Set<PosixFilePermission> OWNER_POSIX_PERMISSIONS =
+        Collections.unmodifiableSet(PosixFilePermissions.fromString("rw-------"));
     // what the owner of a spooled file may do with it, on a file system with access control lists
     private static final Set<AclEntryPermission> OWNER_PERMISSIONS = Collections.unmodifiableSet(EnumSet.of(
         AclEntryPermission.READ_DATA, AclEntryPermission.WRITE_DATA, AclEntryPermission.APPEND_DATA,
@@ -201,39 +208,60 @@ final class SpooledBody extends OutputStream {
     /**
      * Creates the file of a body in a directory that others may share, such as the temporary directory, readable
      * and writable by the user running the application alone: with POSIX permissions, or with an access control list
-     * that grants only the owner, as on Windows. A file system with neither cannot keep the body from the others, so
-     * no file is created there, and the body is not spooled.
+     * that grants only the owner, as on Windows. What counts is what the volume of the directory enforces, which may
+     * be less than its file system supports, so the file is read back once restricted: a volume that does not keep
+     * the body from the others gets no file, and the body is not spooled.
      *
      * @param directory The directory of the file
      * @return The file
      * @throws IOException When the file cannot be created, or restricted to its owner
      */
     static Path createFile(Path directory) throws IOException {
-        Set<String> views = directory.getFileSystem().supportedFileAttributeViews();
-        if (views.contains("posix")) {
-            return Files.createTempFile(directory, PREFIX, ".tmp",
-                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-        }
-        if (!views.contains("acl")) {
+        FileStore volume = Files.getFileStore(directory);
+        boolean posix = volume.supportsFileAttributeView(PosixFileAttributeView.class);
+        if (!posix && !volume.supportsFileAttributeView(AclFileAttributeView.class)) {
             throw new IOException("Cannot restrict the spooled body of a response to the user running the application: "
-                + "the file system has neither POSIX permissions nor access control lists");
+                + "the volume of " + directory + " has neither POSIX permissions nor access control lists");
         }
-        // the access control list is replaced while the file is still empty, or the file is deleted
-        Path spooled = Files.createTempFile(directory, PREFIX, ".tmp"); // NOSONAR
+        // the file is restricted while it is still empty, or deleted
+        Path spooled = posix
+            ? Files.createTempFile(directory, PREFIX, ".tmp", PosixFilePermissions.asFileAttribute(OWNER_POSIX_PERMISSIONS))
+            : Files.createTempFile(directory, PREFIX, ".tmp"); // NOSONAR
         try {
-            AclFileAttributeView acl = Files.getFileAttributeView(spooled, AclFileAttributeView.class);
-            if (acl == null) {
-                throw new IOException("The file has no access control list");
+            if (posix) {
+                Files.setPosixFilePermissions(spooled, OWNER_POSIX_PERMISSIONS);
+                if (!OWNER_POSIX_PERMISSIONS.equals(Files.getPosixFilePermissions(spooled))) {
+                    throw new IOException("The volume does not keep the POSIX permissions of the file");
+                }
+            } else {
+                restrictAcl(spooled);
             }
-            acl.setAcl(List.of(AclEntry.newBuilder()
-                .setType(AclEntryType.ALLOW)
-                .setPrincipal(acl.getOwner())
-                .setPermissions(OWNER_PERMISSIONS)
-                .build()));
         } catch (IOException | RuntimeException e) {
             Files.deleteIfExists(spooled);
             throw new IOException("Cannot restrict the spooled body of a response to the user running the application", e);
         }
         return spooled;
+    }
+
+    private static void restrictAcl(Path file) throws IOException {
+        AclFileAttributeView acl = Files.getFileAttributeView(file, AclFileAttributeView.class);
+        if (acl == null) {
+            throw new IOException("The file has no access control list");
+        }
+        UserPrincipal owner = acl.getOwner();
+        acl.setAcl(List.of(AclEntry.newBuilder()
+            .setType(AclEntryType.ALLOW)
+            .setPrincipal(owner)
+            .setPermissions(OWNER_PERMISSIONS)
+            .build()));
+        // the volume may store the permissions in its own form: what counts is that it grants nobody but the owner
+        List<AclEntry> kept = acl.getAcl();
+        boolean ownerOnly = !kept.isEmpty() && kept.stream()
+            .allMatch(entry -> entry.type() == AclEntryType.ALLOW && owner.equals(entry.principal()));
+        boolean ownerAccess = kept.stream().anyMatch(entry -> entry.permissions()
+            .containsAll(Set.of(AclEntryPermission.READ_DATA, AclEntryPermission.WRITE_DATA)));
+        if (!ownerOnly || !ownerAccess) {
+            throw new IOException("The volume does not keep the access control list of the file");
+        }
     }
 }
