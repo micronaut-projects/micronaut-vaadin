@@ -325,6 +325,25 @@ class NettyHttpServletResponseTest {
     }
 
     @Test
+    void aFlushOfTheWriterOrTheOutputStreamCommitsTheResponse() throws IOException {
+        NettyHttpServletResponse written = new NettyHttpServletResponse();
+        written.getWriter().write("flushed");
+        assertFalse(written.isCommitted());
+        written.getWriter().flush();
+        assertTrue(written.isCommitted());
+        assertThrows(IllegalStateException.class, written::resetBuffer);
+        assertThrows(IllegalStateException.class, written::reset);
+
+        NettyHttpServletResponse streamed = new NettyHttpServletResponse();
+        streamed.getOutputStream().write(new byte[] {1, 2, 3});
+        assertFalse(streamed.isCommitted());
+        streamed.getOutputStream().flush();
+        assertTrue(streamed.isCommitted());
+        assertThrows(IllegalStateException.class, streamed::resetBuffer);
+        assertThrows(IllegalStateException.class, streamed::reset);
+    }
+
+    @Test
     void cookiesRejectLineBreaksAndKeepCustomAttributes() {
         NettyHttpServletResponse custom = new NettyHttpServletResponse();
         Cookie partitioned = new Cookie("sid", "abc");
