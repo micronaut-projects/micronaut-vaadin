@@ -234,10 +234,12 @@ final class SpooledBody extends OutputStream {
      */
     static void restrictToOwner(File file) throws IOException {
         // every call runs: each changes its own permission
-        boolean revoked = file.setReadable(false, false) & file.setWritable(false, false)
-            & file.setExecutable(false, false);
-        boolean granted = file.setReadable(true, true) & file.setWritable(true, true);
-        if (!revoked || !granted) {
+        boolean unreadable = file.setReadable(false, false);
+        boolean unwritable = file.setWritable(false, false);
+        boolean unexecutable = file.setExecutable(false, false);
+        boolean readable = file.setReadable(true, true);
+        boolean writable = file.setWritable(true, true);
+        if (!unreadable || !unwritable || !unexecutable || !readable || !writable) {
             throw new IOException("Cannot change the permissions of " + file);
         }
     }
