@@ -177,7 +177,18 @@ final class SpooledBody extends OutputStream {
             return memory;
         }
         Path spool = createFile();
-        OutputStream out = Files.newOutputStream(spool, StandardOpenOption.WRITE);
+        OutputStream out;
+        try {
+            out = Files.newOutputStream(spool, StandardOpenOption.WRITE);
+        } catch (IOException | RuntimeException e) {
+            // the body has no file yet, so discard() would not find this one: it is deleted here
+            try {
+                Files.deleteIfExists(spool);
+            } catch (IOException | RuntimeException cleanup) {
+                e.addSuppressed(cleanup);
+            }
+            throw e;
+        }
         file = spool;
         fileOut = out;
         memory.writeTo(out);
