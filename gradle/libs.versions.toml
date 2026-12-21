@@ -81,6 +81,7 @@ managed-vaadin-dev-bundle = { module = "com.vaadin:vaadin-dev-bundle", version.r
 jetty-ee10-servlet = { module = "org.eclipse.jetty.ee10:jetty-ee10-servlet", version.ref = "jetty" }
 playwright = { module = "com.microsoft.playwright:playwright", version = "1.66.1" }
 byte-buddy-agent = { module = "net.bytebuddy:byte-buddy-agent", version = "1.18.17" }
+jimfs = { module = "com.google.jimfs:jimfs", version = "1.3.2" }
 jetty-ee10-websocket-jakarta-server = { module = "org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-server", version.ref = "jetty" }
 tomcat-embed-websocket = { module = "org.apache.tomcat.embed:tomcat-embed-websocket", version.ref = "tomcat" }
 undertow-websockets-jsr = { module = "io.undertow:undertow-websockets-jsr", version.ref = "undertow" }
