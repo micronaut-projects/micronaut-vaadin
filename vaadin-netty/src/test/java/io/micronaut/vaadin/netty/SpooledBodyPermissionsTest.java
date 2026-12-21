@@ -12,7 +12,10 @@ import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -60,6 +63,61 @@ class SpooledBodyPermissionsTest {
     }
 
     @Test
+    void aVolumeThatLoosensThePosixPermissionsGetsNoFile() throws IOException {
+        try (FileSystem fileSystem = Jimfs.newFileSystem(Configuration.unix().toBuilder()
+            .setAttributeViews("basic", "owner", "posix")
+            .build())) {
+            Path directory = Files.createDirectories(fileSystem.getPath("/tmp"));
+            SpooledBody.Permissions loosened = new SpooledBody.Permissions() {
+                @Override
+                public Set<PosixFilePermission> posix(Path file) {
+                    return PosixFilePermissions.fromString("rw-r--r--");
+                }
+
+                @Override
+                public List<AclEntry> acl(AclFileAttributeView view) throws IOException {
+                    return view.getAcl();
+                }
+            };
+
+            assertThrows(IOException.class, () -> SpooledBody.createFile(directory, loosened));
+
+            assertEmpty(directory);
+        }
+    }
+
+    @Test
+    void aVolumeThatGrantsAnotherUserGetsNoFile() throws IOException {
+        try (FileSystem fileSystem = Jimfs.newFileSystem(Configuration.windows().toBuilder()
+            .setAttributeViews("basic", "owner", "acl")
+            .build())) {
+            Path directory = Files.createDirectories(fileSystem.getPath("C:\\temp"));
+            UserPrincipal other = fileSystem.getUserPrincipalLookupService().lookupPrincipalByName("other");
+            SpooledBody.Permissions widened = new SpooledBody.Permissions() {
+                @Override
+                public Set<PosixFilePermission> posix(Path file) throws IOException {
+                    return Files.getPosixFilePermissions(file);
+                }
+
+                @Override
+                public List<AclEntry> acl(AclFileAttributeView view) throws IOException {
+                    List<AclEntry> kept = new ArrayList<>(view.getAcl());
+                    kept.add(AclEntry.newBuilder()
+                        .setType(AclEntryType.ALLOW)
+                        .setPrincipal(other)
+                        .setPermissions(AclEntryPermission.READ_DATA)
+                        .build());
+                    return kept;
+                }
+            };
+
+            assertThrows(IOException.class, () -> SpooledBody.createFile(directory, widened));
+
+            assertEmpty(directory);
+        }
+    }
+
+    @Test
     void onAFileSystemWithNeitherNoFileIsCreated() throws IOException {
         try (FileSystem fileSystem = Jimfs.newFileSystem(Configuration.unix().toBuilder()
             .setAttributeViews("basic")
@@ -68,9 +126,13 @@ class SpooledBodyPermissionsTest {
 
             assertThrows(IOException.class, () -> SpooledBody.createFile(directory));
 
-            try (var files = Files.list(directory)) {
-                assertFalse(files.findAny().isPresent());
-            }
+            assertEmpty(directory);
+        }
+    }
+
+    private static void assertEmpty(Path directory) throws IOException {
+        try (var files = Files.list(directory)) {
+            assertFalse(files.findAny().isPresent(), "the file that could not be restricted is deleted");
         }
     }
 }
