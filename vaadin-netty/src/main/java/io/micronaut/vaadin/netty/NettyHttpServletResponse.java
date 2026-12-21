@@ -49,7 +49,7 @@ import java.util.TreeMap;
  * Vaadin's responses to the browser are small, except for static files.
  *
  * <p>As the servlet specification requires, once the response is committed, by {@link #sendRedirect}, {@link #sendError},
- * {@link #flushBuffer} or when it is sent, changes to its status, headers, cookies, content type, character encoding and
+ * {@link #flushBuffer}, a flush of its writer or output stream, or when it is sent, changes to its status, headers, cookies, content type, character encoding and
  * locale are ignored.</p>
  *
  * @author Graeme Rocher
@@ -67,7 +67,7 @@ final class NettyHttpServletResponse implements HttpServletResponse {
     private @Nullable String contentType;
     private @Nullable String characterEncoding;
     private Locale locale = Locale.getDefault();
-    private @Nullable PrintWriter writer;
+    private @Nullable CommittingWriter writer;
     private @Nullable ServletOutputStream outputStream;
     private boolean committed;
 
@@ -322,6 +322,15 @@ final class NettyHttpServletResponse implements HttpServletResponse {
                         body.write(bytes, offset, length);
                     }
                 }
+
+                @Override
+                public void flush() throws IOException {
+                    synchronized (NettyHttpServletResponse.this) {
+                        body.flush();
+                        // a servlet that flushes its output commits the response, as flushBuffer() does
+                        committed = true;
+                    }
+                }
             };
         }
         return outputStream;
@@ -337,7 +346,7 @@ final class NettyHttpServletResponse implements HttpServletResponse {
                 // the writer uses the encoding the response reports, which then goes with the content type
                 characterEncoding = getCharacterEncoding();
             }
-            writer = new PrintWriter(new OutputStreamWriter(body, Charset.forName(characterEncoding)));
+            writer = new CommittingWriter(new OutputStreamWriter(body, Charset.forName(characterEncoding)));
         }
         return writer;
     }
@@ -406,7 +415,7 @@ final class NettyHttpServletResponse implements HttpServletResponse {
     public synchronized void resetBuffer() {
         checkNotCommitted();
         if (writer != null) {
-            writer.flush();
+            writer.flushToBody();
         }
         body.reset();
     }
@@ -615,5 +624,29 @@ final class NettyHttpServletResponse implements HttpServletResponse {
             }
         }
         return true;
+    }
+
+    /**
+     * A writer whose flush commits the response, as {@link #flushBuffer()} does. The response flushes it into the
+     * body without committing, with {@link #flushToBody()}, before the body is reset.
+     */
+    private final class CommittingWriter extends PrintWriter {
+
+        CommittingWriter(OutputStreamWriter out) {
+            super(out);
+        }
+
+        void flushToBody() {
+            super.flush();
+        }
+
+        @Override
+        public void flush() {
+            super.flush();
+            // the lock of the response is taken once the lock of the writer is released, as reset() takes them the other way
+            synchronized (NettyHttpServletResponse.this) {
+                committed = true;
+            }
+        }
     }
 }
