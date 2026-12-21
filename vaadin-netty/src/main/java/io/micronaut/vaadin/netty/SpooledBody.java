@@ -187,7 +187,8 @@ final class SpooledBody extends OutputStream {
         if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
             return Files.createTempFile(PREFIX, ".tmp", PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         }
-        File spooled = Files.createTempFile(PREFIX, ".tmp").toFile();
+        // without POSIX permissions, the file is restricted to its owner below, or deleted when it cannot be
+        File spooled = Files.createTempFile(PREFIX, ".tmp").toFile(); // NOSONAR
         // both calls run: each narrows its own permission
         boolean readable = spooled.setReadable(true, true);
         boolean writable = spooled.setWritable(true, true);
