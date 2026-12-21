@@ -160,10 +160,9 @@ final class VaadinRootFilter extends HttpFilter {
     /**
      * Whether a route matches the request, with the method, to the path, found as the router finds the route of a
      * request: by the name of the method, so that a custom method, such as {@code REPORT}, finds its routes, and
-     * with the headers and the query of the request, which the conditions of a route may test.
+     * with the URI and the headers of the request, which the conditions of a route may test.
      */
     private boolean hasRoute(HttpServletRequest servletRequest, String methodName, String path) {
-        // the router matches the path it is given: a decoded path is no URI, so the request has the root and the query
         MutableHttpRequest<?> request = HttpRequest.create(HttpMethod.parse(methodName), routingUri(servletRequest), methodName);
         Enumeration<String> names = servletRequest.getHeaderNames();
         while (names != null && names.hasMoreElements()) {
@@ -176,15 +175,28 @@ final class VaadinRootFilter extends HttpFilter {
         return router.find(request, path).findAny().isPresent();
     }
 
+    /**
+     * The URI of the request as the client sent it: its path, still encoded and with the context path, and its
+     * query. The router matches the decoded path it is given, so this URI is only seen by the conditions of a route.
+     */
     private static String routingUri(HttpServletRequest request) {
-        String query = request.getQueryString();
-        if (query == null) {
-            return ROOT;
+        String path = request.getRequestURI();
+        if (path == null || path.isEmpty()) {
+            path = ROOT;
         }
+        String query = request.getQueryString();
+        if (query != null && isUri(path + "?" + query)) {
+            return path + "?" + query;
+        }
+        return isUri(path) ? path : ROOT;
+    }
+
+    private static boolean isUri(String uri) {
         try {
-            return new URI(ROOT + "?" + query).toString();
+            new URI(uri);
+            return true;
         } catch (URISyntaxException e) {
-            return ROOT;
+            return false;
         }
     }
 
