@@ -19,12 +19,10 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -33,8 +31,10 @@ import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The body of a response, kept in memory while it is small, and spooled to a temporary file once it grows past a
@@ -52,6 +52,12 @@ final class SpooledBody extends OutputStream {
     static final int DEFAULT_THRESHOLD = 256 * 1024;
 
     private static final String PREFIX = "micronaut-vaadin-response-";
+    // what the owner of a spooled file may do with it, on a file system with access control lists
+    private static final Set<AclEntryPermission> OWNER_PERMISSIONS = Collections.unmodifiableSet(EnumSet.of(
+        AclEntryPermission.READ_DATA, AclEntryPermission.WRITE_DATA, AclEntryPermission.APPEND_DATA,
+        AclEntryPermission.READ_ATTRIBUTES, AclEntryPermission.WRITE_ATTRIBUTES, AclEntryPermission.READ_NAMED_ATTRS,
+        AclEntryPermission.WRITE_NAMED_ATTRS, AclEntryPermission.READ_ACL, AclEntryPermission.WRITE_ACL,
+        AclEntryPermission.DELETE, AclEntryPermission.SYNCHRONIZE));
 
     private final int threshold;
     private final ByteArrayOutputStream memory = new ByteArrayOutputStream();
@@ -189,58 +195,45 @@ final class SpooledBody extends OutputStream {
     }
 
     private static Path createFile() throws IOException {
-        // only the user running the application may read the file: the temporary directory is shared
-        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-            return Files.createTempFile(PREFIX, ".tmp", PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        return createFile(Path.of(System.getProperty("java.io.tmpdir")));
+    }
+
+    /**
+     * Creates the file of a body in a directory that others may share, such as the temporary directory, readable
+     * and writable by the user running the application alone: with POSIX permissions, or with an access control list
+     * that grants only the owner, as on Windows. A file system with neither cannot keep the body from the others, so
+     * no file is created there, and the body is not spooled.
+     *
+     * @param directory The directory of the file
+     * @return The file
+     * @throws IOException When the file cannot be created, or restricted to its owner
+     */
+    static Path createFile(Path directory) throws IOException {
+        Set<String> views = directory.getFileSystem().supportedFileAttributeViews();
+        if (views.contains("posix")) {
+            return Files.createTempFile(directory, PREFIX, ".tmp",
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         }
-        // without POSIX permissions, the file is restricted to its owner while it is still empty, or deleted when it
-        // cannot be
-        Path spooled = Files.createTempFile(PREFIX, ".tmp"); // NOSONAR
+        if (!views.contains("acl")) {
+            throw new IOException("Cannot restrict the spooled body of a response to the user running the application: "
+                + "the file system has neither POSIX permissions nor access control lists");
+        }
+        // the access control list is replaced while the file is still empty, or the file is deleted
+        Path spooled = Files.createTempFile(directory, PREFIX, ".tmp"); // NOSONAR
         try {
-            restrictToOwner(spooled);
+            AclFileAttributeView acl = Files.getFileAttributeView(spooled, AclFileAttributeView.class);
+            if (acl == null) {
+                throw new IOException("The file has no access control list");
+            }
+            acl.setAcl(List.of(AclEntry.newBuilder()
+                .setType(AclEntryType.ALLOW)
+                .setPrincipal(acl.getOwner())
+                .setPermissions(OWNER_PERMISSIONS)
+                .build()));
         } catch (IOException | RuntimeException e) {
             Files.deleteIfExists(spooled);
             throw new IOException("Cannot restrict the spooled body of a response to the user running the application", e);
         }
         return spooled;
-    }
-
-    /**
-     * Restricts a file to its owner on a file system without POSIX permissions: with an access control list that
-     * grants only the owner where the file system has one, as on Windows, and otherwise by taking the permissions
-     * from everyone before giving them back to the owner alone.
-     */
-    static void restrictToOwner(Path file) throws IOException {
-        AclFileAttributeView acl = Files.getFileAttributeView(file, AclFileAttributeView.class);
-        if (acl != null) {
-            AclEntry owner = AclEntry.newBuilder()
-                .setType(AclEntryType.ALLOW)
-                .setPrincipal(acl.getOwner())
-                .setPermissions(EnumSet.of(AclEntryPermission.READ_DATA, AclEntryPermission.WRITE_DATA,
-                    AclEntryPermission.APPEND_DATA, AclEntryPermission.READ_ATTRIBUTES,
-                    AclEntryPermission.WRITE_ATTRIBUTES, AclEntryPermission.READ_NAMED_ATTRS,
-                    AclEntryPermission.WRITE_NAMED_ATTRS, AclEntryPermission.READ_ACL, AclEntryPermission.WRITE_ACL,
-                    AclEntryPermission.DELETE, AclEntryPermission.SYNCHRONIZE))
-                .build();
-            acl.setAcl(List.of(owner));
-            return;
-        }
-        restrictToOwner(file.toFile());
-    }
-
-    /**
-     * Restricts a file to its owner with the permissions of {@link File}: a grant to the owner alone leaves the
-     * permissions of the others, so they are taken from everyone first.
-     */
-    static void restrictToOwner(File file) throws IOException {
-        // every call runs: each changes its own permission
-        boolean unreadable = file.setReadable(false, false);
-        boolean unwritable = file.setWritable(false, false);
-        boolean unexecutable = file.setExecutable(false, false);
-        boolean readable = file.setReadable(true, true);
-        boolean writable = file.setWritable(true, true);
-        if (!unreadable || !unwritable || !unexecutable || !readable || !writable) {
-            throw new IOException("Cannot change the permissions of " + file);
-        }
     }
 }
