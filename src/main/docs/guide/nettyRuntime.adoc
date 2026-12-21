@@ -16,7 +16,7 @@ Vaadin keeps its state in a session of https://micronaut-projects.github.io/micr
 
 === Responses
 
-Vaadin's response is buffered until Vaadin has written it. A body larger than 256 KiB, a download for example, is spooled to a temporary file, which only the user running the application may read, and deleted once it is sent.
+Vaadin's response is buffered until Vaadin has written it. A body larger than 256 KiB, a download for example, is spooled to a temporary file, which only the user running the application may read, and deleted once it is sent. The file is created in `java.io.tmpdir`, whose volume must keep a file to its owner with POSIX permissions or an access control list: where it cannot, no file is created, and a response larger than 256 KiB fails.
 
 === Push
 
