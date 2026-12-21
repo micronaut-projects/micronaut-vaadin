@@ -164,7 +164,8 @@ final class NettyHttpServletResponse implements HttpServletResponse {
         status = sc;
         if (msg != null) {
             setContentType("text/plain");
-            byte[] message = msg.getBytes(StandardCharsets.UTF_8);
+            // the message is written in the charset the response declares: the one a writer already uses, or UTF-8
+            byte[] message = msg.getBytes(errorCharset());
             try {
                 body.write(message, 0, message.length);
             } catch (IOException e) {
@@ -172,6 +173,18 @@ final class NettyHttpServletResponse implements HttpServletResponse {
             }
         }
         committed = true;
+    }
+
+    private Charset errorCharset() {
+        if (characterEncoding != null) {
+            try {
+                return Charset.forName(characterEncoding);
+            } catch (IllegalArgumentException e) {
+                // an unknown charset, which no writer uses, as getWriter() would have failed: UTF-8 replaces it
+            }
+        }
+        characterEncoding = StandardCharsets.UTF_8.name();
+        return StandardCharsets.UTF_8;
     }
 
     @Override
