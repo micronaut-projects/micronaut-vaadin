@@ -227,7 +227,39 @@ runtime = [
 </p>
 </div>
 <div class="paragraph">
-<p>Vaadin runs on a servlet container of <a href="https://micronaut-projects.github.io/micronaut-servlet/latest/guide/">Micronaut Servlet</a>. Add the servlet runtime of Micronaut Vaadin and one of the supported servers, Jetty, Tomcat, or Undertow:</p>
+<p>Then add the runtime of the server Vaadin runs on. To run Vaadin on the default Netty server of Micronaut, add the Netty runtime:</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-netty")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.vaadin&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-vaadin-netty&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-netty"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>It serves Vaadin through Micronaut&#8217;s routing, with the session of Micronaut Session and push over WebSockets, so no servlet container is needed.</p>
+</div>
+<div class="paragraph">
+<p>To run Vaadin on a servlet container of <a href="https://micronaut-projects.github.io/micronaut-servlet/latest/guide/">Micronaut Servlet</a> instead, add the servlet runtime of Micronaut Vaadin and one of the supported servers, Jetty, Tomcat, or Undertow:</p>
 </div>
 <div class="paragraph">
 <p>        <div class="listingblock multi-language-sample">
@@ -442,6 +474,22 @@ void "reads the Vaadin configuration"() {
 <td>The URL mapping of the Vaadin servlet, <code>/*</code> by default.</td>
 </tr>
 </table>
+</div>
+<div class="paragraph">
+<p>The <code>vaadin.url-mapping</code> property chooses where Vaadin serves its views:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>/*</code> (the default) or <code>/</code> makes Vaadin serve the root of the application. On Netty, the routes of the application&#8217;s controllers and of other Micronaut modules still take precedence, and requests for static resources and for paths that match a <code>vaadin.exclude-urls</code> pattern stay with Micronaut.</p>
+</li>
+<li>
+<p>A path prefix ending in <code>/<strong></code>, such as <code>/ui/</strong></code>, makes Vaadin serve only the paths below that prefix, plus its frontend resources under <code>/VAADIN</code>. Every other path stays with Micronaut, so <code>vaadin.exclude-urls</code> applies only to a root mapping.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Other forms, such as an exact path, are rejected at startup. Paths are relative to the context path of the server (<code>micronaut.server.context-path</code>), when one is set.</p>
 </div>
 
 <h1 id="repository"><a class="anchor" href="#repository"></a>3 Repository</h1>
