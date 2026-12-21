@@ -27,6 +27,7 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * An HTTP session of the servlet API over a session of Micronaut Session, which keeps it in its store and
@@ -42,7 +43,7 @@ final class NettyHttpSession implements HttpSession {
     // unbind them again
     private static final String UNBOUND = NettyHttpSession.class.getName() + ".UNBOUND";
 
-    private volatile Session session;
+    private final AtomicReference<Session> session;
     private final SessionStore<Session> sessionStore;
     private final ServletContext servletContext;
     private final Runnable onInvalidate;
@@ -60,7 +61,7 @@ final class NettyHttpSession implements HttpSession {
      *                       forgets it, so that it is not saved again with the response
      */
     NettyHttpSession(Session session, SessionStore<Session> sessionStore, ServletContext servletContext, Runnable onInvalidate) {
-        this.session = session;
+        this.session = new AtomicReference<>(session);
         this.sessionStore = sessionStore;
         this.servletContext = servletContext;
         this.onInvalidate = onInvalidate;
@@ -69,18 +70,18 @@ final class NettyHttpSession implements HttpSession {
     @Override
     public long getCreationTime() {
         checkValid();
-        return session.getCreationTime().toEpochMilli();
+        return session.get().getCreationTime().toEpochMilli();
     }
 
     @Override
     public String getId() {
-        return session.getId();
+        return session.get().getId();
     }
 
     @Override
     public long getLastAccessedTime() {
         checkValid();
-        return session.getLastAccessedTime().toEpochMilli();
+        return session.get().getLastAccessedTime().toEpochMilli();
     }
 
     @Override
@@ -90,24 +91,24 @@ final class NettyHttpSession implements HttpSession {
 
     @Override
     public void setMaxInactiveInterval(int interval) {
-        session.setMaxInactiveInterval(Duration.ofSeconds(interval));
+        session.get().setMaxInactiveInterval(Duration.ofSeconds(interval));
     }
 
     @Override
     public int getMaxInactiveInterval() {
-        return (int) session.getMaxInactiveInterval().toSeconds();
+        return (int) session.get().getMaxInactiveInterval().toSeconds();
     }
 
     @Override
     public @Nullable Object getAttribute(String name) {
         checkValid();
-        return session.get(name).orElse(null);
+        return session.get().get(name).orElse(null);
     }
 
     @Override
     public Enumeration<String> getAttributeNames() {
         checkValid();
-        return Collections.enumeration(session.names().stream().filter(name -> !UNBOUND.equals(name)).toList());
+        return Collections.enumeration(session.get().names().stream().filter(name -> !UNBOUND.equals(name)).toList());
     }
 
     @Override
@@ -117,11 +118,11 @@ final class NettyHttpSession implements HttpSession {
             return;
         }
         checkValid();
-        Object old = session.get(name).orElse(null);
+        Object old = session.get().get(name).orElse(null);
         if (value != old && value instanceof HttpSessionBindingListener listener) {
             listener.valueBound(new HttpSessionBindingEvent(this, name, value));
         }
-        session.put(name, value);
+        session.get().put(name, value);
         if (old != null && old != value && old instanceof HttpSessionBindingListener listener) {
             listener.valueUnbound(new HttpSessionBindingEvent(this, name, old));
         }
@@ -130,8 +131,8 @@ final class NettyHttpSession implements HttpSession {
     @Override
     public void removeAttribute(String name) {
         checkValid();
-        Object old = session.get(name).orElse(null);
-        session.remove(name);
+        Object old = session.get().get(name).orElse(null);
+        session.get().remove(name);
         if (old instanceof HttpSessionBindingListener listener) {
             listener.valueUnbound(new HttpSessionBindingEvent(this, name, old));
         }
@@ -141,20 +142,20 @@ final class NettyHttpSession implements HttpSession {
     public void invalidate() {
         checkValid();
         onInvalidate.run();
-        session.put(UNBOUND, Boolean.TRUE);
+        session.get().put(UNBOUND, Boolean.TRUE);
         try {
             // as in a servlet container, the listeners may still read the session while they are unbound
-            unbindAll(session, this);
+            unbindAll(session.get(), this);
         } finally {
             invalidated = true;
-            sessionStore.deleteSession(session.getId());
+            sessionStore.deleteSession(session.get().getId());
         }
     }
 
     @Override
     public boolean isNew() {
         checkValid();
-        return session.isNew();
+        return session.get().isNew();
     }
 
     /**
@@ -172,7 +173,7 @@ final class NettyHttpSession implements HttpSession {
     }
 
     void replace(Session next) {
-        this.session = next;
+        session.set(next);
     }
 
     /**
@@ -222,7 +223,7 @@ final class NettyHttpSession implements HttpSession {
 
     private void checkValid() {
         if (invalidated) {
-            throw new IllegalStateException("The session " + session.getId() + " was invalidated");
+            throw new IllegalStateException("The session " + session.get().getId() + " was invalidated");
         }
     }
 }

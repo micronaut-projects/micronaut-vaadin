@@ -102,7 +102,7 @@ final class NettyServletRegistration implements ServletRegistration {
     }
 
     @Override
-    public boolean setInitParameter(String name, String value) {
+    public boolean setInitParameter(@Nullable String name, @Nullable String value) {
         if (name == null || value == null) {
             throw new IllegalArgumentException("The name and value of an init parameter must not be null");
         }

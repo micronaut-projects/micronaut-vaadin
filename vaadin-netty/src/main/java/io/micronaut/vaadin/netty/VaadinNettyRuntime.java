@@ -114,7 +114,8 @@ final class VaadinNettyRuntime {
     // guarded by this
     private @Nullable Path uploadDirectory;
 
-    @SuppressWarnings("unchecked")
+    // the beans the runtime needs, which the container injects
+    @SuppressWarnings({"unchecked", "java:S107"})
     VaadinNettyRuntime(ApplicationContext applicationContext,
                        VaadinConfigurationProperties configuration,
                        VaadinStartup startup,
