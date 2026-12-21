@@ -177,11 +177,27 @@ final class SpooledBody extends OutputStream {
             return memory;
         }
         Path spool = createFile();
-        OutputStream out;
+        OutputStream out = open(spool, created -> Files.newOutputStream(created, StandardOpenOption.WRITE));
+        file = spool;
+        fileOut = out;
+        memory.writeTo(out);
+        memory.reset();
+        return out;
+    }
+
+    /**
+     * Opens a spooled file that was just created, deleting it when it cannot be opened: the body has no file yet, so
+     * discarding the body would not find this one.
+     *
+     * @param spool  The file
+     * @param opener Opens it
+     * @return The stream that writes the file
+     * @throws IOException When the file cannot be opened, the failure of the opener, with that of the deletion suppressed
+     */
+    static OutputStream open(Path spool, Opener opener) throws IOException {
         try {
-            out = Files.newOutputStream(spool, StandardOpenOption.WRITE);
+            return opener.open(spool);
         } catch (IOException | RuntimeException e) {
-            // the body has no file yet, so discard() would not find this one: it is deleted here
             try {
                 Files.deleteIfExists(spool);
             } catch (IOException | RuntimeException cleanup) {
@@ -189,11 +205,6 @@ final class SpooledBody extends OutputStream {
             }
             throw e;
         }
-        file = spool;
-        fileOut = out;
-        memory.writeTo(out);
-        memory.reset();
-        return out;
     }
 
     private void discardFile() {
@@ -284,6 +295,20 @@ final class SpooledBody extends OutputStream {
         if (!ownerOnly || !ownerAccess) {
             throw new IOException("The volume does not keep the access control list of the file");
         }
+    }
+
+    /**
+     * Opens the stream that writes a spooled file.
+     */
+    @FunctionalInterface
+    interface Opener {
+
+        /**
+         * @param spool The file
+         * @return The stream that writes it
+         * @throws IOException When it cannot be opened
+         */
+        OutputStream open(Path spool) throws IOException;
     }
 
     /**

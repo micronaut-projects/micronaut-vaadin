@@ -21,6 +21,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -130,9 +131,27 @@ class SpooledBodyPermissionsTest {
         }
     }
 
+    @Test
+    void aFileThatCannotBeOpenedIsDeletedAndTheFailureReachesTheCaller() throws IOException {
+        try (FileSystem fileSystem = Jimfs.newFileSystem(Configuration.unix().toBuilder()
+            .setAttributeViews("basic", "owner", "posix")
+            .build())) {
+            Path directory = Files.createDirectories(fileSystem.getPath("/tmp"));
+            Path spool = SpooledBody.createFile(directory);
+            IOException failure = new IOException("the stream cannot be opened");
+
+            IOException thrown = assertThrows(IOException.class, () -> SpooledBody.open(spool, created -> {
+                throw failure;
+            }));
+
+            assertSame(failure, thrown);
+            assertEmpty(directory);
+        }
+    }
+
     private static void assertEmpty(Path directory) throws IOException {
         try (var files = Files.list(directory)) {
-            assertFalse(files.findAny().isPresent(), "the file that could not be restricted is deleted");
+            assertFalse(files.findAny().isPresent(), "the spooled file that failed is deleted");
         }
     }
 }
