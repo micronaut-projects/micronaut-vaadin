@@ -19,7 +19,7 @@ snippet::io.micronaut.vaadin.docs.views.GreetingView[tags="view", indent=0, titl
 <1> `@Route` makes the view a bean. Each navigation to the view creates an instance.
 <2> The constructor receives the beans the view needs, here a singleton service and a <<scopes, UI-scoped>> counter.
 
-NOTE: Views written in Python are not supported yet: Pyronaut cannot yet compile a Python class extending a Vaadin component. The other samples of this guide are available in Python.
+NOTE: In Python, a test of a view cannot call the generic methods it inherits from `MicronautBrowserlessTest`, such as `navigate`, `find` and `test`, until micronaut-core#13543 is released. Until then, navigate with `UI.getCurrent().navigate(...)` and read the view with `getCurrentView()`.
 
 === Vaadin services as beans
 

@@ -2,11 +2,11 @@ In production mode, Vaadin serves a frontend bundle built ahead of time, and no 
 
 With Gradle, apply Vaadin's plugin next to Micronaut's:
 
-[source,kotlin]
+[source,kotlin,subs="attributes+"]
 ----
 plugins {
     id("io.micronaut.application") version "..."
-    id("com.vaadin") version "25.3.1"
+    id("com.vaadin") version "{vaadinVersion}"
 }
 
 vaadin {

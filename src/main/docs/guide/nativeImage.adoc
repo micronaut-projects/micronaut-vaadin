@@ -1,10 +1,10 @@
 A Micronaut Vaadin application on the Netty server can be compiled into a GraalVM native image. Build it in production mode, with the frontend bundle in the jar of the application (see <<production, Production Builds>>), and build the image from that jar, with the `nativeCompile` task of Micronaut's Gradle plugin or the `native` packaging of Micronaut's Maven plugin.
 
-[source,kotlin]
+[source,kotlin,subs="attributes+"]
 ----
 plugins {
     id("io.micronaut.application") version "..."
-    id("com.vaadin") version "25.3.1"
+    id("com.vaadin") version "{vaadinVersion}"
 }
 
 vaadin {
