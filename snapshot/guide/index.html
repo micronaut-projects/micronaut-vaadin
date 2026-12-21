@@ -227,6 +227,64 @@ runtime = [
 </p>
 </div>
 <div class="paragraph">
+<p>Vaadin runs on a servlet container of <a href="https://micronaut-projects.github.io/micronaut-servlet/latest/guide/">Micronaut Servlet</a>. Add the servlet runtime of Micronaut Vaadin and one of the supported servers, Jetty, Tomcat, or Undertow:</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-servlet")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.vaadin&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-vaadin-servlet&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-servlet"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.servlet:micronaut-http-server-jetty")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.servlet&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-http-server-jetty&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"io.micronaut.servlet:micronaut-http-server-jetty"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>For Tomcat use <code>micronaut-http-server-tomcat</code>, and for Undertow <code>micronaut-http-server-undertow</code>, in place of <code>micronaut-http-server-jetty</code>.</p>
+</div>
+<div class="paragraph">
 <p>The annotation processor makes <code>@Route</code>, <code>@Layout</code>, and other Vaadin types into beans at compile time so views receive dependency injection and Vaadin starts without classpath scanning:</p>
 </div>
 <div class="listingblock multi-language-sample">

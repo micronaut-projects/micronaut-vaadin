@@ -4,4 +4,5 @@ io.micronaut.vaadin.browserless
 io.micronaut.vaadin.graal
 io.micronaut.vaadin.info
 io.micronaut.vaadin.processor
+io.micronaut.vaadin.servlet
 io.micronaut.vaadin.startup
