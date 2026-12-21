@@ -94,6 +94,13 @@
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>vaadin.executor</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The name of the executor used by the Netty runtime to run Vaadin requests and push handlers, which
+ block while holding session locks. Default value: "blocking".</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>vaadin.load-on-startup</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Whether the Vaadin servlet is loaded on startup instead of on the first request. Default value: true.</p></td>
@@ -102,7 +109,9 @@
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>vaadin.url-mapping</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The URL mapping of the Vaadin servlet. Default value: "/*".</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The URL mapping of the Vaadin servlet. Default value: "/<strong>". Either {@code /</strong>} or
+ {@code /}, for Vaadin to serve the root of the application, or a path prefix ending in {@code /<strong>}, such as
+ {@code /ui/</strong>}.</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 </tbody>

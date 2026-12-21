@@ -62,7 +62,8 @@ loadScripts(document, 'script');</script>
 </div>
 <hr>
 <div class="horizontal-scroll">
-<div class="package-signature">package <span class="element-name">io.micronaut.vaadin</span></div>
+<div class="package-signature"><span class="annotations">@NullMarked
+</span>package <span class="element-name">io.micronaut.vaadin</span></div>
 <section class="package-description" id="package-description">
 <div class="block">Integration between Micronaut and Vaadin Flow.</div>
 <dl class="notes">
@@ -81,8 +82,28 @@ loadScripts(document, 'script');</script>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Package</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color"><a href="info/package-summary.html">io.micronaut.vaadin.info</a></div>
-<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><a href="annotation/package-summary.html">io.micronaut.vaadin.annotation</a></div>
+<div class="col-last even-row-color">
+<div class="block">Scopes for Vaadin beans.</div>
+</div>
+<div class="col-first odd-row-color"><a href="browserless/package-summary.html">io.micronaut.vaadin.browserless</a></div>
+<div class="col-last odd-row-color">
+<div class="block">Browserless UI tests of Micronaut Vaadin applications, with Vaadin's browserless test library.</div>
+</div>
+<div class="col-first even-row-color"><a href="graal/package-summary.html">io.micronaut.vaadin.graal</a></div>
+<div class="col-last even-row-color">
+<div class="block">Support for GraalVM native images.</div>
+</div>
+<div class="col-first odd-row-color"><a href="info/package-summary.html">io.micronaut.vaadin.info</a></div>
+<div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><a href="processor/package-summary.html">io.micronaut.vaadin.processor</a></div>
+<div class="col-last even-row-color">
+<div class="block">Compile-time support for Micronaut Vaadin: makes the classes that Vaadin instantiates into beans.</div>
+</div>
+<div class="col-first odd-row-color"><a href="startup/package-summary.html">io.micronaut.vaadin.startup</a></div>
+<div class="col-last odd-row-color">
+<div class="block">Starts Vaadin from the types known at compile time, without classpath scanning.</div>
+</div>
 </div>
 </div>
 </li>
@@ -92,9 +113,46 @@ loadScripts(document, 'script');</script>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Class</div>
 <div class="table-header col-last">Description</div>
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="MicronautApplicationConfigurationFactory.html" title="class in io.micronaut.vaadin">MicronautApplicationConfigurationFactory</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="block">Creates Vaadin's application-wide configuration with the initialization parameters of the application
+configuration, under the <code>vaadin</code> prefix, as <a href="MicronautVaadinServlet.html" title="class in io.micronaut.vaadin"><code>MicronautVaadinServlet</code></a> does for each
+servlet.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="MicronautInstantiator.html" title="class in io.micronaut.vaadin">MicronautInstantiator</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="block">Creates the views, layouts and other components of Vaadin with the Micronaut bean context, so they
+receive dependency injection.</div>
+</div>
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="MicronautLookupInitializer.html" title="class in io.micronaut.vaadin">MicronautLookupInitializer</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="block">Initializes Vaadin's <code>Lookup</code> so that beans provide Vaadin's services: a bean that implements a
+service type, for example <code>com.vaadin.flow.di.ResourceProvider</code>, replaces Vaadin's own
+implementation.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="MicronautVaadinServlet.html" title="class in io.micronaut.vaadin">MicronautVaadinServlet</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="block">The Vaadin servlet of Micronaut.</div>
+</div>
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="MicronautVaadinServletService.html" title="class in io.micronaut.vaadin">MicronautVaadinServletService</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="block">The Vaadin service of Micronaut: instantiates through <a href="MicronautInstantiator.html" title="class in io.micronaut.vaadin"><code>MicronautInstantiator</code></a>, registers the
+<code>UIInitListener</code> beans and runs Vaadin's background tasks on the executor named
+<a href="MicronautVaadinServletService.html#EXECUTOR_NAME">"vaadin"</a> when one is configured.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="TranslationLocales.html" title="class in io.micronaut.vaadin">TranslationLocales</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="block">The locales of the translations of the application, recorded when a native image is built.</div>
+</div>
 <div class="col-first even-row-color class-summary class-summary-tab2"><a href="VaadinConfigurationProperties.html" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></div>
 <div class="col-last even-row-color class-summary class-summary-tab2">
 <div class="block">Configuration of the Vaadin integration, read from the <code>vaadin</code> prefix.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="VaadinInitParameters.html" title="class in io.micronaut.vaadin">VaadinInitParameters</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="block">Reads Vaadin's initialization parameters from the application configuration, under the <code>vaadin</code>
+prefix: <code>vaadin.production-mode</code> sets <code>productionMode</code>, and <code>vaadin.productionMode</code>
+works too.</div>
 </div>
 </div>
 </div>

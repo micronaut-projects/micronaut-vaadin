@@ -140,7 +140,7 @@ This project is under development. The configuration below is available; the Vaa
 
 
 <div class="paragraph">
-<p>Add the Micronaut Vaadin dependency to your build:</p>
+<p>Add the Micronaut Vaadin dependency and its annotation processor to your build:</p>
 </div>
 <div class="paragraph">
 <p>        <div class="listingblock multi-language-sample">
@@ -167,6 +167,100 @@ runtime = [
 </div>
 </div>
 </p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">annotationProcessor(<span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-processor")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;annotationProcessorPaths&gt;
+    &lt;path&gt;
+        &lt;groupId&gt;io.micronaut.vaadin&lt;/groupId&gt;
+        &lt;artifactId&gt;micronaut-vaadin-processor&lt;/artifactId&gt;
+    &lt;/path&gt;
+&lt;/annotationProcessorPaths&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+build = [
+    <span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-processor"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p><code>micronaut-vaadin-core</code> brings Vaadin Flow, but not its components. Add the components your views use, such as <code>flow-html-components</code> for HTML elements like <code>Div</code>; the <code>micronaut-vaadin-bom</code> manages their versions:</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"com.vaadin:flow-html-components")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;com.vaadin&lt;/groupId&gt;
+    &lt;artifactId&gt;flow-html-components&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"com.vaadin:flow-html-components"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>The annotation processor makes <code>@Route</code>, <code>@Layout</code>, and other Vaadin types into beans at compile time so views receive dependency injection and Vaadin starts without classpath scanning:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view that receives a bean</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Route("")
+public class HelloView extends Div {
+    public HelloView(GreetingService greetings) {
+        setText(greetings.greet());
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view that receives a bean</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">@Route("")
+class HelloView(greetings: GreetingService) : Div() {
+    init {
+        text = greetings.greet()
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view that receives a bean</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">@Route("")
+class HelloView extends Div {
+    HelloView(GreetingService greetings) {
+        text = greetings.greet()
+    }
+}</code></pre>
+</div>
 </div>
 <div class="paragraph">
 <p>The integration is configured under the <code>vaadin</code> prefix. The property names match those of Vaadin&#8217;s Spring Boot integration, so the Vaadin documentation applies unchanged:</p>
