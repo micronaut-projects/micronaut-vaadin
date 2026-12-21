@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -167,17 +168,21 @@ class VaadinSessionCarrierTest {
         InMemorySession healthy = stopping.newSession();
         healthy.put("name", "value");
         stopping.add(healthy);
-        CountingLock acquired = new CountingLock();
+        // whichever Vaadin session the carrier locks first is locked, and the second times out
+        AtomicInteger attempts = new AtomicInteger();
+        FirstAttemptLock one = new FirstAttemptLock(attempts);
+        FirstAttemptLock two = new FirstAttemptLock(attempts);
         InMemorySession locked = stopping.newSession();
-        locked.put("a", new LockedVaadinSession(acquired));
-        locked.put("b", new LockedVaadinSession(new TimingOutLock()));
+        locked.put("a", new LockedVaadinSession(one));
+        locked.put("b", new LockedVaadinSession(two));
         stopping.add(locked);
 
         carried.hold(stopping.carrier.capture());
         Generation next = new Generation();
 
-        assertEquals(1, acquired.locks, "the first Vaadin session is locked before the second times out");
-        assertFalse(acquired.isLocked(), "the lock taken before the timeout is released");
+        assertEquals(2, attempts.get(), "the first Vaadin session is locked before the second times out");
+        assertEquals(1, one.acquisitions + two.acquisitions);
+        assertFalse(one.isLocked() || two.isLocked(), "the lock taken before the timeout is released");
         assertTrue(next.find(locked.getId()).isEmpty());
         InMemorySession restored = next.find(healthy.getId()).orElseThrow();
         assertEquals(Optional.of("value"), restored.get("name", String.class));
@@ -300,36 +305,31 @@ class VaadinSessionCarrierTest {
     }
 
     /**
-     * A lock that counts how often it is taken.
+     * A lock of a group whose timed acquisitions share their attempts: the first attempt of the group takes the
+     * lock, and every later attempt times out.
      */
-    private static final class CountingLock extends ReentrantLock {
+    private static final class FirstAttemptLock extends ReentrantLock {
 
         @Serial
         private static final long serialVersionUID = 1L;
 
-        private int locks;
+        private final transient AtomicInteger attempts;
+        private int acquisitions;
+
+        FirstAttemptLock(AtomicInteger attempts) {
+            this.attempts = attempts;
+        }
 
         @Override
         public boolean tryLock(long timeout, TimeUnit unit) throws InterruptedException {
+            if (attempts.getAndIncrement() > 0) {
+                return false;
+            }
             boolean taken = super.tryLock(timeout, unit);
             if (taken) {
-                locks++;
+                acquisitions++;
             }
             return taken;
-        }
-    }
-
-    /**
-     * A lock whose timed acquisition always times out.
-     */
-    private static final class TimingOutLock extends ReentrantLock {
-
-        @Serial
-        private static final long serialVersionUID = 1L;
-
-        @Override
-        public boolean tryLock(long timeout, TimeUnit unit) {
-            return false;
         }
     }
 
