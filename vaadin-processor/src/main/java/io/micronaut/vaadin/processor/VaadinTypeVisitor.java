@@ -49,9 +49,9 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
 
     @Override
     public void visitClass(ClassElement element, VisitorContext context) {
-        if (element.hasAnnotation(Vetoed.class)) {
-            // a class that is not processed, such as the Java class of a Python class, which the Python compiler
-            // visits as a class of its own
+        if (element.hasAnnotation(Vetoed.class) || element.getPackage().hasAnnotation(Vetoed.class)) {
+            // a class that the bean processor of Micronaut skips: vetoed itself, such as the Java class of a Python
+            // class, which the Python compiler visits as a class of its own, or in a vetoed package
             return;
         }
         if (isDevelopmentType(element)) {
