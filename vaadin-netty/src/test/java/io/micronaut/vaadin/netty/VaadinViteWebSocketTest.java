@@ -17,7 +17,9 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -84,6 +86,28 @@ class VaadinViteWebSocketTest {
         socket.open(session);
         assertEquals(1, socket.connectionCount());
         socket.close(session);
+        assertEquals(0, socket.connectionCount());
+    }
+
+    @Test
+    void closesTheConnectionAfterTheExecutorRejectedASend() {
+        NettyServerContainer container = containerWithVite();
+        AtomicInteger scheduled = new AtomicInteger();
+        Executor executor = task -> {
+            if (scheduled.incrementAndGet() == 2) {
+                throw new RejectedExecutionException("saturated");
+            }
+            task.run();
+        };
+        VaadinViteWebSocket socket = new VaadinViteWebSocket(() -> container, executor);
+        WebSocketSession session = session("s4", new AtomicReference<>());
+
+        socket.open(session);
+        socket.message("rejected", session);
+        socket.close(session);
+
+        // the open, the rejected send, and the close that the rejection does not skip
+        assertEquals(3, scheduled.get());
         assertEquals(0, socket.connectionCount());
     }
 

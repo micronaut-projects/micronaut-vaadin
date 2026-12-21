@@ -144,7 +144,11 @@ final class VaadinViteWebSocket {
                 } catch (ExecutionException | RuntimeException e) {
                     LOG.debug("The proxy to Vite failed", e);
                 }
-            }, executor);
+            }, executor).exceptionally(failure -> {
+                // the executor rejected the task: the later tasks, such as the close of the connection, still run
+                LOG.debug("A task of the proxy to Vite could not be scheduled", failure);
+                return null;
+            });
         }
 
         void open(ViteHandler vite, @Nullable String subprotocol, WebSocketSession session) {
