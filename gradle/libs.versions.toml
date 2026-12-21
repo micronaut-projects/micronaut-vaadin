@@ -30,7 +30,7 @@ spock = "2.3-groovy-4.0"
 managed-vaadin = "25.3.10"
 managed-jakarta-websocket = "2.2.0"
 # The Jetty release of micronaut-servlet, to compile the session support against
-jetty = "12.1.14"
+jetty = "12.1.16"
 # The Tomcat and Undertow releases of micronaut-servlet, for their WebSocket support in tests
 tomcat = "11.0.30"
 undertow = "2.3.27.Final"
