@@ -217,6 +217,16 @@ final class SpooledBody extends OutputStream {
      * @throws IOException When the file cannot be created, or restricted to its owner
      */
     static Path createFile(Path directory) throws IOException {
+        return createFile(directory, Permissions.OF_VOLUME);
+    }
+
+    /**
+     * @param directory   The directory of the file
+     * @param permissions Reads back the permissions the volume keeps
+     * @return The file
+     * @throws IOException When the file cannot be created, or restricted to its owner
+     */
+    static Path createFile(Path directory, Permissions permissions) throws IOException {
         FileStore volume = Files.getFileStore(directory);
         boolean posix = volume.supportsFileAttributeView(PosixFileAttributeView.class);
         if (!posix && !volume.supportsFileAttributeView(AclFileAttributeView.class)) {
@@ -230,11 +240,11 @@ final class SpooledBody extends OutputStream {
         try {
             if (posix) {
                 Files.setPosixFilePermissions(spooled, OWNER_POSIX_PERMISSIONS);
-                if (!OWNER_POSIX_PERMISSIONS.equals(Files.getPosixFilePermissions(spooled))) {
+                if (!OWNER_POSIX_PERMISSIONS.equals(permissions.posix(spooled))) {
                     throw new IOException("The volume does not keep the POSIX permissions of the file");
                 }
             } else {
-                restrictAcl(spooled);
+                restrictAcl(spooled, permissions);
             }
         } catch (IOException | RuntimeException e) {
             Files.deleteIfExists(spooled);
@@ -243,7 +253,7 @@ final class SpooledBody extends OutputStream {
         return spooled;
     }
 
-    private static void restrictAcl(Path file) throws IOException {
+    private static void restrictAcl(Path file, Permissions permissions) throws IOException {
         AclFileAttributeView acl = Files.getFileAttributeView(file, AclFileAttributeView.class);
         if (acl == null) {
             throw new IOException("The file has no access control list");
@@ -255,7 +265,7 @@ final class SpooledBody extends OutputStream {
             .setPermissions(OWNER_PERMISSIONS)
             .build()));
         // the volume may store the permissions in its own form: what counts is that it grants nobody but the owner
-        List<AclEntry> kept = acl.getAcl();
+        List<AclEntry> kept = permissions.acl(acl);
         boolean ownerOnly = !kept.isEmpty() && kept.stream()
             .allMatch(entry -> entry.type() == AclEntryType.ALLOW && owner.equals(entry.principal()));
         boolean ownerAccess = kept.stream().anyMatch(entry -> entry.permissions()
@@ -263,5 +273,40 @@ final class SpooledBody extends OutputStream {
         if (!ownerOnly || !ownerAccess) {
             throw new IOException("The volume does not keep the access control list of the file");
         }
+    }
+
+    /**
+     * Reads the permissions that the volume of a spooled file keeps for it.
+     */
+    interface Permissions {
+
+        /**
+         * The permissions as the volume keeps them.
+         */
+        Permissions OF_VOLUME = new Permissions() {
+            @Override
+            public Set<PosixFilePermission> posix(Path file) throws IOException {
+                return Files.getPosixFilePermissions(file);
+            }
+
+            @Override
+            public List<AclEntry> acl(AclFileAttributeView view) throws IOException {
+                return view.getAcl();
+            }
+        };
+
+        /**
+         * @param file The file
+         * @return Its POSIX permissions
+         * @throws IOException When they cannot be read
+         */
+        Set<PosixFilePermission> posix(Path file) throws IOException;
+
+        /**
+         * @param view The access control list of a file
+         * @return Its entries
+         * @throws IOException When they cannot be read
+         */
+        List<AclEntry> acl(AclFileAttributeView view) throws IOException;
     }
 }
