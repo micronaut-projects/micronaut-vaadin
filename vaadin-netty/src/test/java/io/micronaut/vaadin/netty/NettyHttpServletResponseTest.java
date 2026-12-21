@@ -252,6 +252,28 @@ class NettyHttpServletResponseTest {
     }
 
     @Test
+    void theMessageOfAnErrorIsWrittenInTheCharsetTheResponseDeclares() throws IOException {
+        NettyHttpServletResponse written = new NettyHttpServletResponse();
+        written.getWriter();
+        written.sendError(HttpServletResponse.SC_BAD_REQUEST, "caf\u00e9");
+        MutableHttpResponse<?> latin = written.toHttpResponse();
+        assertEquals("text/plain;charset=ISO-8859-1", latin.getHeaders().get(HttpHeaders.CONTENT_TYPE).replace(" ", ""));
+        assertArrayEquals("caf\u00e9".getBytes(StandardCharsets.ISO_8859_1), (byte[]) latin.body());
+
+        NettyHttpServletResponse plain = new NettyHttpServletResponse();
+        plain.sendError(HttpServletResponse.SC_BAD_REQUEST, "caf\u00e9");
+        MutableHttpResponse<?> utf8 = plain.toHttpResponse();
+        assertEquals("text/plain;charset=UTF-8", utf8.getHeaders().get(HttpHeaders.CONTENT_TYPE).replace(" ", ""));
+        assertArrayEquals("caf\u00e9".getBytes(StandardCharsets.UTF_8), (byte[]) utf8.body());
+
+        NettyHttpServletResponse unknown = new NettyHttpServletResponse();
+        unknown.setCharacterEncoding("no-such-charset");
+        unknown.sendError(HttpServletResponse.SC_BAD_REQUEST, "caf\u00e9");
+        assertArrayEquals("caf\u00e9".getBytes(StandardCharsets.UTF_8), (byte[]) unknown.toHttpResponse().body());
+        assertEquals("text/plain;charset=UTF-8", unknown.getContentType());
+    }
+
+    @Test
     void errorsAndRedirectsSetTheStatus() {
         NettyHttpServletResponse error = new NettyHttpServletResponse();
         error.sendError(HttpServletResponse.SC_NOT_FOUND, "missing");
