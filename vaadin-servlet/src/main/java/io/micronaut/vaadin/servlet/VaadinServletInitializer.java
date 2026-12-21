@@ -185,17 +185,17 @@ public class VaadinServletInitializer implements ServletContainerInitializer {
     }
 
     /**
-     * The multipart configuration of the Vaadin servlet, from the HTTP server configuration: none when
-     * {@code micronaut.server.multipart.enabled} is false. Multipart is enabled when the property is unset, as for
-     * the Micronaut servlet.
-     */
-    /**
      * @return The HTTP server configuration the initializer applies to the Vaadin servlet
      */
     HttpServerConfiguration serverConfiguration() {
         return serverConfiguration;
     }
 
+    /**
+     * The multipart configuration of the Vaadin servlet, from the HTTP server configuration: none when
+     * {@code micronaut.server.multipart.enabled} is false. Multipart is enabled when the property is unset, as for
+     * the Micronaut servlet.
+     */
     static @Nullable MultipartConfigElement multipartConfig(HttpServerConfiguration serverConfiguration) {
         HttpServerConfiguration.MultipartConfiguration multipart = serverConfiguration.getMultipart();
         if (!multipart.getEnabled().orElse(true)) {
