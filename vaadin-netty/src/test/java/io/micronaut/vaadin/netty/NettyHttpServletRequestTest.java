@@ -137,7 +137,7 @@ class NettyHttpServletRequestTest {
 
     @Test
     void attributesAndTheConnection() {
-        NettyHttpServletRequest request = request(HttpRequest.GET("http://localhost:8080/ui/view").header("Accept-Language", "fr-FR, en"), "");
+        NettyHttpServletRequest request = request(HttpRequest.GET("http://localhost:8080/ui/view").header("Accept-Language", "fr-FR, en;q=0.8, *;q=0.5"), "");
         request.setAttribute("one", 1);
         assertEquals(1, request.getAttribute("one"));
         assertTrue(Collections.list(request.getAttributeNames()).contains("one"));
@@ -148,7 +148,7 @@ class NettyHttpServletRequestTest {
         assertNull(request.getAttribute("two"));
 
         assertEquals(Locale.FRANCE, request.getLocale());
-        assertTrue(Collections.list(request.getLocales()).contains(Locale.FRANCE));
+        assertEquals(List.of(Locale.FRANCE, Locale.ENGLISH), Collections.list(request.getLocales()));
         assertEquals("http", request.getScheme());
         assertFalse(request.isSecure());
         assertNotNull(request.getServerName());
