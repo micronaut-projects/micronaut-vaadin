@@ -42,8 +42,8 @@ class SessionCookieTest {
                 HttpResponse.BodyHandlers.ofString());
             assertEquals(200, view.statusCode());
             String renewed = sessionCookie(view.headers().allValues("Set-Cookie"));
-            assertTrue(renewed.contains("Max-Age=3600"), renewed);
-            assertTrue(renewed.contains("HTTPOnly") || renewed.contains("HttpOnly"), renewed);
+            assertTrue(renewed.contains("Max-Age=3600"), "the renewed session cookie has no Max-Age=3600");
+            assertTrue(renewed.contains("HTTPOnly") || renewed.contains("HttpOnly"), "the renewed session cookie is not HttpOnly");
         }
     }
 
@@ -62,7 +62,7 @@ class SessionCookieTest {
         return cookies.stream()
             .filter(cookie -> cookie.startsWith("SESSION="))
             .findFirst()
-            .orElseThrow(() -> new AssertionError("no session cookie in " + cookies));
+            .orElseThrow(() -> new AssertionError("no SESSION cookie among the " + cookies.size() + " cookies of the response"));
     }
 
     private URI uri(String path) {
