@@ -2,14 +2,23 @@ package io.micronaut.vaadin.processor;
 
 import io.micronaut.annotation.processing.test.JavaParser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,6 +28,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The bean definitions the processor creates for the Vaadin types of an application.
  */
 class VaadinProcessorTest {
+
+    private static final Map<String, String> ANNOTATIONS = Map.of(
+        "Custom", """
+            package example.scope;
+
+            @jakarta.inject.Scope
+            @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+            public @interface Custom {
+            }
+            """,
+        "Main", """
+            package example.scope;
+
+            @jakarta.inject.Qualifier
+            @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+            public @interface Main {
+            }
+            """);
 
     @Test
     void aRouteIsABean() {
@@ -182,23 +209,87 @@ class VaadinProcessorTest {
         // they are scopes or qualifiers
         String type = "extends com.vaadin.flow.component.Component implements com.vaadin.flow.router.RouterLayout";
         assertEquals(1, beanDefinitions("example.MainLayout",
-            source("example.scope.Custom", """
-                package example.scope;
+            source("example.scope.Custom", ANNOTATIONS.get("Custom")),
+            source("example.scope.Main", ANNOTATIONS.get("Main")),
+            source("example.MainLayout", "package example;\n" + code.formatted(type))).size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Custom", "Main"})
+    void aLayoutHasOneBeanDefinitionInAnIncrementalCompilation(String annotation) {
+        // javac then only tells Micronaut of the annotations it supports by name: the other class has one, and makes the
+        // processors run
+        assertEquals(1, beanDefinitions("example.MainLayout", List.of("-Amicronaut.processing.incremental=true"),
+            source("example.scope." + annotation, ANNOTATIONS.get(annotation)),
+            source("example.Service", "package example; @jakarta.inject.Singleton public class Service { }"),
+            source("example.MainLayout", annotatedLayout("@example.scope." + annotation))).size());
+    }
+
+    @Test
+    void aLayoutWithAnAnnotationOfAnotherVisitorHasOneBeanDefinition() {
+        // Micronaut processes the annotations that a visitor asks for by name
+        assertEquals(1, beanDefinitions("example.MainLayout", List.of("-Amicronaut.processing.incremental=true"),
+            source(VisitedScopeVisitor.ANNOTATION, """
+                package example.visited;
 
                 @jakarta.inject.Scope
                 @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
-                public @interface Custom {
+                public @interface VisitedScope {
                 }
                 """),
-            source("example.scope.Main", """
-                package example.scope;
+            source("example.MainLayout", annotatedLayout("@" + VisitedScopeVisitor.ANNOTATION))).size());
+    }
 
-                @jakarta.inject.Qualifier
-                @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
-                public @interface Main {
+    @Test
+    void aLayoutInAnAnnotatedPackageHasOneBeanDefinition(@TempDir Path classes) throws IOException {
+        JavaFileObject packageInfo = source("example.package-info",
+            "@io.micronaut.context.annotation.Requires(property = \"layouts\")\npackage example;");
+        JavaFileObject scope = source("example.scope.Custom", ANNOTATIONS.get("Custom"));
+        JavaFileObject layout = source("example.MainLayout", annotatedLayout("@example.scope.Custom"));
+        // compiled together, the annotation of the package makes Micronaut process its classes
+        assertEquals(1, beanDefinitions("example.MainLayout", packageInfo, scope, layout).size());
+
+        // compiled before, it does not
+        try (JavaParser parser = new JavaParser()) {
+            for (JavaFileObject file : parser.generate(packageInfo, scope)) {
+                if (file.getKind() == JavaFileObject.Kind.CLASS) {
+                    Path target = classes.resolve(file.getName().replaceFirst("^/?CLASS_OUTPUT/", ""));
+                    Files.createDirectories(target.getParent());
+                    try (InputStream in = file.openInputStream()) {
+                        Files.copy(in, target);
+                    }
                 }
-                """),
-            source("example.MainLayout", "package example;\n" + code.formatted(type))).size());
+            }
+        }
+        assertTrue(Files.exists(classes.resolve("example/package-info.class")));
+        assertEquals(1, beanDefinitions("example.MainLayout",
+            List.of("-classpath", classes + File.pathSeparator + System.getProperty("java.class.path")), layout).size());
+    }
+
+    @Test
+    void anAdvisedNestedLayoutHasTheDefinitionsOfMicronaut() {
+        // the bean and its proxy, and none of the visitor
+        List<String> definitions = beanDefinitions("example.Layouts$MainLayout", source("example.Layouts", """
+            package example;
+
+            public class Layouts {
+                @example.Traced
+                public static class MainLayout extends com.vaadin.flow.component.Component implements com.vaadin.flow.router.RouterLayout {
+                    public void refresh() {
+                    }
+                }
+            }
+            """),
+            source("example.Traced", """
+                package example;
+
+                @io.micronaut.aop.Around
+                @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+                public @interface Traced {
+                }
+                """));
+        assertTrue(definitions.stream().noneMatch(name -> name.contains("MainLayout0")), definitions::toString);
+        assertFalse(definitions.isEmpty());
     }
 
     @Test
@@ -291,10 +382,27 @@ class VaadinProcessorTest {
         return !beanDefinitions(className, sources).isEmpty();
     }
 
+    private static String annotatedLayout(String annotation) {
+        return "package example;\n" + annotation + " public class MainLayout extends com.vaadin.flow.component.Component"
+            + " implements com.vaadin.flow.router.RouterLayout { }";
+    }
+
     private static List<String> beanDefinitions(String className, JavaFileObject... sources) {
+        return beanDefinitions(className, List.of(), sources);
+    }
+
+    private static List<String> beanDefinitions(String className, List<String> options, JavaFileObject... sources) {
         String simpleName = className.substring(className.lastIndexOf('.') + 1);
         List<String> generated = new ArrayList<>();
-        try (JavaParser parser = new JavaParser()) {
+        try (JavaParser parser = new JavaParser() {
+            @Override
+            protected Set<String> getCompilerOptions() {
+                // in order: an option comes before its value
+                Set<String> all = new LinkedHashSet<>(super.getCompilerOptions());
+                all.addAll(options);
+                return all;
+            }
+        }) {
             for (JavaFileObject file : parser.generate(sources)) {
                 generated.add(file.getName());
             }
