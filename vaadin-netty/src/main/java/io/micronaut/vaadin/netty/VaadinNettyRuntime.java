@@ -15,7 +15,6 @@
  */
 package io.micronaut.vaadin.netty;
 
-import com.vaadin.flow.server.Constants;
 import com.vaadin.flow.server.VaadinServlet;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Context;
@@ -92,17 +91,13 @@ final class VaadinNettyRuntime {
     static final String SERVLET_NAME = "vaadinServlet";
     private static final String UPLOAD_PREFIX = "vaadin-uploads-";
     private static final Logger LOG = LoggerFactory.getLogger(VaadinNettyRuntime.class);
-    private static final String PATH_SEPARATOR = "/";
-    private static final String PUSH = "push";
-    private static final String VAADIN_PATH = PATH_SEPARATOR + Constants.VAADIN_MAPPING.substring(0, Constants.VAADIN_MAPPING.length() - 1);
 
     private final NettyServletContext servletContext;
     private final MicronautVaadinServlet servlet;
     private final SessionStore<Session> sessionStore;
     private final TaskScheduler scheduler;
     private final Executor executor;
-    private final String prefix;
-    private final String contextPath;
+    private final VaadinPaths paths;
     private final ServletConfig servletConfig;
     private final List<HttpSessionIdResolver> sessionIdResolvers;
     private final List<VaadinUserRoles> userRoles;
@@ -127,21 +122,20 @@ final class VaadinNettyRuntime {
         this.sessionStore = sessionStore;
         this.scheduler = scheduler;
         this.executor = resolveExecutor(applicationContext, configuration.getExecutor());
-        this.prefix = prefixOf(configuration.getUrlMapping());
-        this.contextPath = contextPathOf(serverConfiguration.getContextPath());
+        this.paths = new VaadinPaths(serverConfiguration.getContextPath(), configuration.getUrlMapping());
         this.sessionIdResolvers = List.copyOf(sessionIdResolvers);
         this.userRoles = List.copyOf(userRoles);
 
         List<String> mappings = new ArrayList<>();
         mappings.add(configuration.getUrlMapping());
         NettyServletRegistration registration = new NettyServletRegistration(SERVLET_NAME, MicronautVaadinServlet.class.getName(), mappings);
-        if (prefix.isEmpty()) {
+        if (paths.prefix().isEmpty()) {
             registration.setInitParameter(VaadinServlet.INTERNAL_VAADIN_SERVLET_VITE_DEV_MODE_FRONTEND_PATH, "");
         }
         // push: Atmosphere is initialized here with the asynchronous support of Netty, and the Vaadin servlet reuses it
         registration.setInitParameter(ApplicationConfig.PROPERTY_COMET_SUPPORT, NettyAtmosphereSupport.class.getName());
         this.servletContext = new NettyServletContext(applicationContext.getClassLoader(), registration);
-        servletContext.setContextPath(contextPath);
+        servletContext.setContextPath(paths.contextPath());
         startup.initialize(servletContext);
         JSR356WebsocketInitializer.initAtmosphereForVaadinServlet(registration, servletContext);
         this.atmosphere = (AtmosphereFramework) Objects.requireNonNull(
@@ -185,7 +179,7 @@ final class VaadinNettyRuntime {
      * @return The path under which Vaadin serves its views, empty when Vaadin serves the root
      */
     String getPrefix() {
-        return prefix;
+        return paths.prefix();
     }
 
     /**
@@ -198,26 +192,32 @@ final class VaadinNettyRuntime {
      * @return The response
      */
     CompletionStage<HttpResponse<?>> service(HttpRequest<?> request, AsyncRequestBody body) {
+        VaadinPaths.ServletPath path;
+        try {
+            path = paths.split(request.getPath());
+        } catch (IllegalArgumentException e) {
+            LOG.debug("Refused a request of Vaadin: {}", e.getMessage());
+            return CompletableFuture.completedFuture(HttpResponse.badRequest());
+        }
         if (isMultipart(request)) {
             // uploads: the parts are written to temporary files, which Vaadin reads through getParts(), without holding a
             // thread of the blocking executor, which writes the files; Vaadin then handles the request on that executor
             return readParts(body).thenCompose(parts -> dispatch(executor,
-                () -> service(request, InputStream.nullInputStream(), parts, () -> deleteParts(parts)), () -> deleteParts(parts)));
+                () -> service(request, path, InputStream.nullInputStream(), parts, () -> deleteParts(parts)), () -> deleteParts(parts)));
         }
         // the body stays open while the request is asynchronous: the servlet may still read it
         CloseableByteBody byteBody = body.takeBody();
         InputStream in = byteBody.toInputStream();
-        return service(request, in, null, () -> release(in, byteBody));
+        return service(request, path, in, null, () -> release(in, byteBody));
     }
 
     /**
      * Serves a request, then releases its body, or its parts, once the response is ready: when the servlet returns,
      * or when the request completes if it is asynchronous.
      */
-    private CompletionStage<HttpResponse<?>> service(HttpRequest<?> request, InputStream in, @Nullable List<NettyPart> parts,
+    private CompletionStage<HttpResponse<?>> service(HttpRequest<?> request, VaadinPaths.ServletPath path, InputStream in, @Nullable List<NettyPart> parts,
                                                      Runnable release) {
-        String path = relativePath(request.getPath());
-        NettyHttpServletRequest servletRequest = newRequest(request, in, servletPath(path), pathInfo(path));
+        NettyHttpServletRequest servletRequest = newRequest(request, in, path);
         if (parts != null) {
             servletRequest.setParts(parts);
         }
@@ -238,7 +238,7 @@ final class VaadinNettyRuntime {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } catch (ServletException e) {
-            throw new IllegalStateException("Vaadin failed to serve " + path, e);
+            throw new IllegalStateException("Vaadin failed to serve " + request.getPath(), e);
         } finally {
             // an asynchronous request releases its body once it completes
             if (!releasedLater) {
@@ -364,7 +364,7 @@ final class VaadinNettyRuntime {
      * @return Whether it is the path of Vaadin's push: {@code /VAADIN/push} below the prefix of the mapping
      */
     boolean isPushPath(String path) {
-        return relativePath(path).equals(prefix + VAADIN_PATH + PATH_SEPARATOR + PUSH);
+        return paths.isPushPath(path);
     }
 
     /**
@@ -376,8 +376,7 @@ final class VaadinNettyRuntime {
     void openPush(WebSocketSession session, HttpRequest<?> request) {
         AtmosphereWebSocket webSocket = new AtmosphereWebSocket(atmosphere.getAtmosphereConfig(), session, executor);
         webSockets.put(session.getId(), webSocket);
-        String path = relativePath(request.getPath());
-        NettyHttpServletRequest servletRequest = newRequest(request, InputStream.nullInputStream(), servletPath(path), pathInfo(path));
+        NettyHttpServletRequest servletRequest = newRequest(request, InputStream.nullInputStream(), paths.split(request.getPath()));
         AtmosphereRequest atmosphereRequest = AtmosphereRequestImpl.wrap(servletRequest);
         AtmosphereResponse atmosphereResponse = AtmosphereResponseImpl.newInstance(atmosphere.getAtmosphereConfig(), atmosphereRequest, webSocket);
         webSocket.runInOrder(() -> {
@@ -425,22 +424,6 @@ final class VaadinNettyRuntime {
         }
     }
 
-    private String servletPath(String path) {
-        if (prefix.isEmpty()) {
-            return "";
-        }
-        if (path.equals(prefix) || path.startsWith(prefix + PATH_SEPARATOR)) {
-            return prefix;
-        }
-        // the frontend resources of Vaadin, under /VAADIN whatever the mapping of the views
-        return VAADIN_PATH;
-    }
-
-    private @Nullable String pathInfo(String path) {
-        String servletPath = servletPath(path);
-        return path.length() == servletPath.length() ? null : path.substring(servletPath.length());
-    }
-
     private WebSocketProcessor processor() {
         return WebSocketProcessorFactory.getDefault().getWebSocketProcessor(atmosphere);
     }
@@ -457,19 +440,12 @@ final class VaadinNettyRuntime {
      * @return Its path below the context path of the server
      */
     String relativePath(HttpRequest<?> request) {
-        return relativePath(request.getPath());
+        return paths.relative(request.getPath());
     }
 
-    private String relativePath(String path) {
-        if (!contextPath.isEmpty() && (path.equals(contextPath) || path.startsWith(contextPath + PATH_SEPARATOR))) {
-            String relative = path.substring(contextPath.length());
-            return relative.isEmpty() ? PATH_SEPARATOR : relative;
-        }
-        return path;
-    }
-
-    private NettyHttpServletRequest newRequest(HttpRequest<?> request, InputStream in, String servletPath, @Nullable String pathInfo) {
-        NettyHttpServletRequest servletRequest = new NettyHttpServletRequest(request, in, servletContext, sessionStore, servletPath, pathInfo);
+    private NettyHttpServletRequest newRequest(HttpRequest<?> request, InputStream in, VaadinPaths.ServletPath path) {
+        NettyHttpServletRequest servletRequest = new NettyHttpServletRequest(request, in, servletContext, sessionStore,
+            path.servletPath(), path.pathInfo());
         servletRequest.setSessionIdResolvers(sessionIdResolvers);
         servletRequest.setUserRoles(userRoles);
         return servletRequest;
@@ -528,23 +504,5 @@ final class VaadinNettyRuntime {
         }
         servletContext.destroy();
         deleteUploadDirectory();
-    }
-
-    private static String contextPathOf(@Nullable String contextPath) {
-        if (contextPath == null || contextPath.isEmpty() || PATH_SEPARATOR.equals(contextPath)) {
-            return "";
-        }
-        String path = contextPath.startsWith(PATH_SEPARATOR) ? contextPath : PATH_SEPARATOR + contextPath;
-        return path.endsWith(PATH_SEPARATOR) ? path.substring(0, path.length() - 1) : path;
-    }
-
-    private static String prefixOf(String mapping) {
-        if ("/*".equals(mapping) || PATH_SEPARATOR.equals(mapping)) {
-            return "";
-        }
-        if (!mapping.startsWith(PATH_SEPARATOR) || !mapping.endsWith("/*")) {
-            throw new IllegalArgumentException("vaadin.url-mapping must be /* or a path ending with /*, such as /ui/*: " + mapping);
-        }
-        return mapping.substring(0, mapping.length() - 2);
     }
 }

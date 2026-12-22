@@ -111,6 +111,15 @@ class NettyHttpServletRequestTest {
     }
 
     @Test
+    void aCookieThatTheServletApiRefusesIsLeftOut() {
+        NettyHttpServletRequest request = request(HttpRequest.GET("/").cookie(Cookie.of("name", "value")).cookie(Cookie.of("foo[bar]", "refused")), "");
+        jakarta.servlet.http.Cookie[] cookies = request.getCookies();
+        assertEquals(1, cookies.length);
+        assertEquals("name", cookies[0].getName());
+        assertNull(request(HttpRequest.GET("/").cookie(Cookie.of("foo[bar]", "refused")), "").getCookies());
+    }
+
+    @Test
     void theBodyIsReadOnce() throws IOException {
         NettyHttpServletRequest request = request(HttpRequest.POST("/ui/view", "")
             .contentType(MediaType.of("text/plain; charset=UTF-8"))

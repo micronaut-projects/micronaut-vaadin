@@ -28,6 +28,7 @@ dependencies {
     testImplementation(libs.managed.vaadin.core)
     testImplementation(libs.vaadin.dev.server)
     testImplementation(mnTest.micronaut.test.junit5)
+    testImplementation(mnTest.junit.jupiter.params)
     testImplementation(libs.jimfs)
     testRuntimeOnly(mnTest.junit.jupiter.engine)
     testRuntimeOnly(mnTest.junit.platform.launcher)
