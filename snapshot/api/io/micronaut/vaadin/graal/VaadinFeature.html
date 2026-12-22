@@ -91,7 +91,8 @@ implements org.graalvm.nativeimage.hosted.Feature</span></div>
 <div class="block">Registers the classes that Vaadin uses through reflection in a native image. Vaadin reads the
 annotations, constructors, fields and methods of components and of their events at runtime, so every
 subclass of <code>Component</code> and <code>ComponentEvent</code> that the native image reaches is registered,
-in the application and in Vaadin's own jars, as the Spring integration of Vaadin does at build time.</div>
+in the application and in Vaadin's own jars, as the Spring integration of Vaadin does at build time.
+Vaadin implements the interfaces that declare JavaScript with dynamic proxies, which are registered too.</div>
 <dl class="notes">
 <dt>Since:</dt>
 <dd>1.0.0</dd>

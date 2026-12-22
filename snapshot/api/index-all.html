@@ -52,6 +52,8 @@ loadScripts(document, 'script');</script>
 <a href="#I:A">A</a>&nbsp;<a href="#I:B">B</a>&nbsp;<a href="#I:C">C</a>&nbsp;<a href="#I:D">D</a>&nbsp;<a href="#I:E">E</a>&nbsp;<a href="#I:F">F</a>&nbsp;<a href="#I:G">G</a>&nbsp;<a href="#I:H">H</a>&nbsp;<a href="#I:I">I</a>&nbsp;<a href="#I:J">J</a>&nbsp;<a href="#I:L">L</a>&nbsp;<a href="#I:M">M</a>&nbsp;<a href="#I:N">N</a>&nbsp;<a href="#I:O">O</a>&nbsp;<a href="#I:P">P</a>&nbsp;<a href="#I:R">R</a>&nbsp;<a href="#I:S">S</a>&nbsp;<a href="#I:T">T</a>&nbsp;<a href="#I:U">U</a>&nbsp;<a href="#I:V">V</a>&nbsp;<a href="#I:W">W</a>&nbsp;<br><a href="allclasses-index.html">All&nbsp;Classes&nbsp;and&nbsp;Interfaces</a><span class="vertical-separator">|</span><a href="allpackages-index.html">All&nbsp;Packages</a><span class="vertical-separator">|</span><a href="constant-values.html">Constant&nbsp;Field&nbsp;Values</a><span class="vertical-separator">|</span><a href="serialized-form.html">Serialized&nbsp;Form</a>
 <h2 class="title" id="I:A">A</h2>
 <dl class="index">
+<dt><a href="io/micronaut/vaadin/netty/NettyAtmosphereSupport.html#action(org.atmosphere.cpr.AtmosphereResourceImpl)" class="member-name-link">action(AtmosphereResourceImpl)</a> - Method in class io.micronaut.vaadin.netty.<a href="io/micronaut/vaadin/netty/NettyAtmosphereSupport.html" title="class in io.micronaut.vaadin.netty">NettyAtmosphereSupport</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/VaadinInitParameters.html#applyDefaults(java.util.Map)" class="member-name-link">applyDefaults(Map)</a> - Static method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinInitParameters.html" title="class in io.micronaut.vaadin">VaadinInitParameters</a></dt>
 <dd>
 <div class="block">Applies the integration defaults to the merged Vaadin initialization parameters, after explicit
@@ -503,6 +505,11 @@ hands to Atmosphere.</div>
 <dl class="index">
 <dt><a href="io/micronaut/vaadin/MicronautVaadinServlet.html#service(jakarta.servlet.http.HttpServletRequest,jakarta.servlet.http.HttpServletResponse)" class="member-name-link">service(HttpServletRequest, HttpServletResponse)</a> - Method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/MicronautVaadinServlet.html" title="class in io.micronaut.vaadin">MicronautVaadinServlet</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/netty/NettyAtmosphereSupport.html#service(org.atmosphere.cpr.AtmosphereRequest,org.atmosphere.cpr.AtmosphereResponse)" class="member-name-link">service(AtmosphereRequest, AtmosphereResponse)</a> - Method in class io.micronaut.vaadin.netty.<a href="io/micronaut/vaadin/netty/NettyAtmosphereSupport.html" title="class in io.micronaut.vaadin.netty">NettyAtmosphereSupport</a></dt>
+<dd>
+<div class="block">Atmosphere completes the asynchronous context of a request when it resumes it, and stores that context as the last
+step of suspending the request.</div>
+</dd>
 <dt><a href="io/micronaut/vaadin/servlet/VaadinServletInitializer.html#SERVLET_NAME" class="member-name-link">SERVLET_NAME</a> - Static variable in class io.micronaut.vaadin.servlet.<a href="io/micronaut/vaadin/servlet/VaadinServletInitializer.html" title="class in io.micronaut.vaadin.servlet">VaadinServletInitializer</a></dt>
 <dd>
 <div class="block">The name of the Vaadin servlet.</div>
@@ -551,8 +558,8 @@ authentication is taken.</div>
 </dd>
 <dt><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html#setLogoutPath(java.lang.String)" class="member-name-link">setLogoutPath(String)</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a></dt>
 <dd>
-<div class="block">The path the browser goes to when the user signs out with <a href="io/micronaut/vaadin/security/AuthenticationContext.html#logout()"><code>AuthenticationContext.logout()</code></a>: the
-logout endpoint of Micronaut Security.</div>
+<div class="block">The path the browser posts to when signing out with AuthenticationContext.logout(): the logout endpoint
+of Micronaut Security.</div>
 </dd>
 <dt><a href="io/micronaut/vaadin/browserless/MicronautBrowserlessTest.html#setUpVaadin(io.micronaut.context.ApplicationContext)" class="member-name-link">setUpVaadin(ApplicationContext)</a> - Method in class io.micronaut.vaadin.browserless.<a href="io/micronaut/vaadin/browserless/MicronautBrowserlessTest.html" title="class in io.micronaut.vaadin.browserless">MicronautBrowserlessTest</a></dt>
 <dd>

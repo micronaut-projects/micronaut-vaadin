@@ -63,6 +63,8 @@ loadScripts(document, 'script');</script>
 </li>
 <li><a href="#method-detail" tabindex="0">Method Details</a>
 <ol class="toc-list">
+<li><a href="#service(org.atmosphere.cpr.AtmosphereRequest,org.atmosphere.cpr.AtmosphereResponse)" tabindex="0">service(AtmosphereRequest, AtmosphereResponse)</a></li>
+<li><a href="#action(org.atmosphere.cpr.AtmosphereResourceImpl)" tabindex="0">action(AtmosphereResourceImpl)</a></li>
 <li><a href="#supportWebSocket()" tabindex="0">supportWebSocket()</a></li>
 <li><a href="#getContainerName()" tabindex="0">getContainerName()</a></li>
 </ol>
@@ -139,9 +141,19 @@ hands to Atmosphere.
 <div class="table-header col-first">Modifier and Type</div>
 <div class="table-header col-second">Method</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getContainerName()" class="member-name-link">getContainerName</a>()</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#action(org.atmosphere.cpr.AtmosphereResourceImpl)" class="member-name-link">action</a><wbr>(org.atmosphere.cpr.AtmosphereResourceImpl&nbsp;resource)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getContainerName()" class="member-name-link">getContainerName</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>org.atmosphere.cpr.Action</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#service(org.atmosphere.cpr.AtmosphereRequest,org.atmosphere.cpr.AtmosphereResponse)" class="member-name-link">service</a><wbr>(org.atmosphere.cpr.AtmosphereRequest&nbsp;request,
+ org.atmosphere.cpr.AtmosphereResponse&nbsp;response)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Atmosphere completes the asynchronous context of a request when it resumes it, and stores that context as the last
+step of suspending the request.</div>
+</div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#supportWebSocket()" class="member-name-link">supportWebSocket</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
@@ -150,7 +162,7 @@ hands to Atmosphere.
 </div>
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-org.atmosphere.container.Servlet30CometSupport">Methods inherited from class&nbsp;org.atmosphere.container.Servlet30CometSupport</h3>
-<code>action, cancelled, complete, endAsyncContext, service</code></div>
+<code>cancelled, complete, endAsyncContext</code></div>
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-org.atmosphere.cpr.AsynchronousProcessor">Methods inherited from class&nbsp;org.atmosphere.cpr.AsynchronousProcessor</h3>
 <code>allowSessionTimeoutRemoval, completeLifecycle, endRequest, init, invokeAtmosphereHandler, invokeInterceptors, map, postInterceptors, resumed, shutdown, supportSession, suspended, timedout</code></div>
@@ -188,6 +200,44 @@ hands to Atmosphere.
 <section class="method-details" id="method-detail">
 <h2>Method Details</h2>
 <ul class="member-list">
+<li>
+<section class="detail" id="service(org.atmosphere.cpr.AtmosphereRequest,org.atmosphere.cpr.AtmosphereResponse)">
+<h3>service</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">org.atmosphere.cpr.Action</span>&nbsp;<span class="element-name">service</span><wbr><span class="parameters">(org.atmosphere.cpr.AtmosphereRequest&nbsp;request,
+ org.atmosphere.cpr.AtmosphereResponse&nbsp;response)</span>
+                                  throws <span class="exceptions"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a>,
+jakarta.servlet.ServletException</span></div>
+<div class="block">Atmosphere completes the asynchronous context of a request when it resumes it, and stores that context as the last
+step of suspending the request. Something pushed from another thread in between resumes a request that has no
+context yet, which then waited forever: it completes here instead. Either thread writes what the other one reads
+before it reads itself, so at least one of them completes the context, and completing it twice does nothing.</div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code>service</code>&nbsp;in interface&nbsp;<code>org.atmosphere.cpr.AsyncSupport&lt;org.atmosphere.cpr.AtmosphereResourceImpl&gt;</code></dd>
+<dt>Overrides:</dt>
+<dd><code>service</code>&nbsp;in class&nbsp;<code>org.atmosphere.container.Servlet30CometSupport</code></dd>
+<dt>Throws:</dt>
+<dd><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></code></dd>
+<dd><code>jakarta.servlet.ServletException</code></dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="action(org.atmosphere.cpr.AtmosphereResourceImpl)">
+<h3>action</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">action</span><wbr><span class="parameters">(org.atmosphere.cpr.AtmosphereResourceImpl&nbsp;resource)</span></div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code>action</code>&nbsp;in interface&nbsp;<code>org.atmosphere.cpr.AsyncSupport&lt;org.atmosphere.cpr.AtmosphereResourceImpl&gt;</code></dd>
+<dt>Overrides:</dt>
+<dd><code>action</code>&nbsp;in class&nbsp;<code>org.atmosphere.container.Servlet30CometSupport</code></dd>
+</dl>
+</div>
+</section>
+</li>
 <li>
 <section class="detail" id="supportWebSocket()">
 <h3>supportWebSocket</h3>

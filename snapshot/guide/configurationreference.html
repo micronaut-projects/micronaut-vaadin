@@ -109,9 +109,8 @@
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>vaadin.url-mapping</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The URL mapping of the Vaadin servlet. Default value: "/<strong>". Either {@code /</strong>} or
- {@code /}, for Vaadin to serve the root of the application, or a path prefix ending in {@code /<strong>}, such as
- {@code /ui/</strong>}.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The URL mapping of the Vaadin servlet. Default value: "/<strong>". Accepts <code>/</strong></code> or <code>/</code>
+ to serve the root of the application, or a path prefix ending in <code>/<strong></code> such as <code>/ui/</strong></code>.</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 </tbody>
@@ -154,8 +153,8 @@
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>vaadin.security.logout-path</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The path the browser goes to when the user signs out with {@link AuthenticationContext#logout()}: the
- logout endpoint of Micronaut Security. Default value: "/logout".</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The path the browser posts to when signing out with AuthenticationContext.logout(): the logout endpoint
+ of Micronaut Security. Default value: "/logout".</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 </tbody>
