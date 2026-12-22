@@ -1,26 +1,35 @@
-Besides the scopes of Micronaut, a bean can live as long as a part of the Vaadin user interface:
+In addition to standard Micronaut scopes, three scopes tie a bean's lifetime to part of the Vaadin UI:
 
 [cols="1,3"]
 |===
 |Annotation |Lifecycle
 
 |link:{api}/io/micronaut/vaadin/annotation/UIScope.html[@UIScope]
-|One instance per browser window or tab, destroyed when the UI closes
+|One instance per browser tab or window; destroyed when the UI closes.
 
 |link:{api}/io/micronaut/vaadin/annotation/VaadinSessionScope.html[@VaadinSessionScope]
-|One instance per user session, destroyed when the session ends
+|One instance per user session; destroyed when the session ends.
 
 |link:{api}/io/micronaut/vaadin/annotation/RouteScope.html[@RouteScope]
-|One instance per navigation target: the bean is destroyed when the view that owns it is left
+|One instance per navigation target or owner layout; destroyed when its owner leaves the navigation chain.
 |===
 
 snippet::io.micronaut.vaadin.docs.views.VisitCounter[tags="counter", indent=0, title="A UI-scoped bean"]
 
-<1> Every view of the same browser tab receives the same counter.
+<1> Every view inside the same browser tab shares the same counter instance.
 
-The beans of these scopes can only be resolved while Vaadin has a current session or UI. A `@VaadinSessionScope` bean needs a current session, as `VaadinSession.getCurrent()` returns it, while `@UIScope` and `@RouteScope` beans also need a current UI, as `UI.getCurrent()` returns it. Vaadin sets both while it processes a request, and while it runs a `UI.access()` callback, such as one that pushes an update from a background thread. Inject them into views and other beans that Vaadin creates.
+=== When Scoped Beans Are Available
 
-A `@RouteScope` bean belongs to the navigation target that was current when it was created. To share it between the views below a layout, name the layout with `@RouteScopeOwner`, on the bean and where it is injected:
+These scopes require an active Vaadin context on the current thread:
+
+* `@VaadinSessionScope` requires an active session (`VaadinSession.getCurrent()`).
+* `@UIScope` and `@RouteScope` require both an active session and an active UI (`UI.getCurrent()`).
+
+Vaadin sets these automatically while handling HTTP requests and while running `UI.access()` callbacks (for example, pushing updates from a background thread). Inject scoped beans into views, layouts, and other Vaadin-managed beans.
+
+=== Sharing Route-Scoped Beans with `@RouteScopeOwner`
+
+By default, a `@RouteScope` bean belongs to the current navigation target. To share it across multiple views under a common layout, annotate both the bean and its injection points with `@RouteScopeOwner`:
 
 snippet::io.micronaut.vaadin.docs.scopes.Wizard[tags="wizard", indent=0, title="A bean owned by a layout"]
 
@@ -28,8 +37,14 @@ snippet::io.micronaut.vaadin.docs.scopes.Wizard[tags="wizard", indent=0, title="
 
 snippet::io.micronaut.vaadin.docs.scopes.StepOne[tags="step", indent=0, title="A view below the layout"]
 
-<1> The same owner, where the bean is injected.
+<1> The same owner, declared at the injection point.
 
-The bean lives as long as `WizardLayout` stays in the navigation chain.
+The bean stays alive for as long as `WizardLayout` remains in the active navigation chain.
 
-The beans of the route scope belong to the browser window, by its name: when the user reloads the page, the new UI of the window keeps the beans whose owners it navigates to, as the Spring integration of Vaadin does. The beans of a window that closes are destroyed with the session. A UI that opens while another open UI holds the beans of its window, as a duplicated tab does, keeps beans of its own instead, which are destroyed when it closes: they are not carried over a reload of that tab.
+=== Browser Window Lifecycle
+
+Route-scoped beans are tracked per browser window name (matching Vaadin's Spring integration):
+
+* **Page reload**: The new UI for the same browser window inherits the beans whose owners remain in its navigation chain.
+* **Closing a tab**: Beans held by a closed window are cleaned up when the session ends.
+* **Duplicated tab**: If a second open UI shares the same window name, it receives its own separate route-scoped beans. Those beans are destroyed when that tab closes and are not preserved across reloads of the duplicate tab.

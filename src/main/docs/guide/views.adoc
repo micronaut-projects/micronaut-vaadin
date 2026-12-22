@@ -1,50 +1,52 @@
-Vaadin creates the views of an application, its layouts and error views. With Micronaut Vaadin, it creates them through the application context, so they receive dependency injection like any other bean.
+Vaadin creates your views, layouts, and error views as needed. With Micronaut Vaadin, they are resolved from Micronaut's application context so they support constructor injection and Micronaut features just like any other bean.
 
-The annotation processor makes the following classes beans, with no annotation needed besides Vaadin's own:
+At compile time, the annotation processor automatically turns these types into beans—no extra Micronaut annotations are required:
 
-* views, annotated with `@Route`
-* layouts, annotated with `@Layout` or implementing `RouterLayout`
-* error views, implementing `HasErrorParameter`
-* the application shell, implementing `AppShellConfigurator`
-* web component exporters, extending `WebComponentExporter`
+* Views annotated with `@Route`
+* Layouts annotated with `@Layout` or implementing `RouterLayout`
+* Error views implementing `HasErrorParameter`
+* The application shell implementing `AppShellConfigurator`
+* Web component exporters extending `WebComponentExporter`
 
-These beans also tell the application which Vaadin types it has, so Vaadin starts without scanning the classpath.
+Because those bean definitions double as the type index, Vaadin starts without scanning the classpath.
 
-TIP: Annotate a Java class with `@Bean` when it extends a layout, an error view or an application shell with `@Inject` members, or when its only annotation is a scope or a qualifier of another library. It is a bean without it too. But unless Micronaut processes the class for another reason, such as an annotation processor that asks for that scope or qualifier, its definition is created at the end of the compilation. This turns off Gradle's incremental annotation processing: a later change compiles more classes than it needs to.
+TIP: If a Java class extends a layout, error view, or application shell that uses `@Inject` members—or carries only a scope or qualifier annotation from another library—add `@Bean` explicitly. It still becomes a bean without `@Bean`, but Micronaut generates its definition at the end of compilation, which disables Gradle incremental annotation processing and causes more classes to recompile on later edits.
 
-A view receives its dependencies through its constructor:
+Inject dependencies into a view through its constructor:
 
 snippet::io.micronaut.vaadin.docs.views.GreetingService[tags="service", indent=0, title="A service"]
 
 snippet::io.micronaut.vaadin.docs.views.GreetingView[tags="view", indent=0, title="A view"]
 
-<1> `@Route` makes the view a bean. Each navigation to the view creates an instance.
-<2> The constructor receives the beans the view needs, here a singleton service and a <<scopes, UI-scoped>> counter.
+<1> `@Route` registers the view as a bean; each navigation creates an instance.
+<2> The constructor receives Micronaut beans—here a singleton service and a <<scopes, UI-scoped>> counter.
 
-NOTE: In Python, a test of a view cannot call the generic methods it inherits from `MicronautBrowserlessTest`, such as `navigate`, `find` and `test`, until micronaut-core#13543 is released. Until then, navigate with `UI.getCurrent().navigate(...)` and read the view with `getCurrentView()`.
+NOTE: In Python, view tests cannot yet call the generic methods inherited from `MicronautBrowserlessTest` (`navigate`, `find`, `test`) until micronaut-core#13543 is released. Navigate with `UI.getCurrent().navigate(...)` and inspect the view with `getCurrentView()` instead.
 
-=== Vaadin services as beans
+=== Vaadin Services as Beans
 
-Vaadin looks up several services through its `Lookup` and `Instantiator`. A bean implementing one of the following providers replaces Vaadin's default, while listener beans are added to the listeners Vaadin already has:
+Vaadin looks up core services through its `Lookup` and `Instantiator`. Registering a Micronaut bean for one of the single-provider types below replaces Vaadin's default implementation, while listener beans are added alongside Vaadin's own listeners:
 
 [cols="1,2"]
 |===
 |Type |Purpose
 
 |`I18NProvider`
-|Translations
+|Provides localized translations.
 
 |`MenuAccessControl`
-|Access control of the menu entries
+|Controls which menu entries are visible.
 
 |`PageTitleGenerator`
-|Page titles
+|Generates browser page titles.
 
 |`VaadinServiceInitListener`
-|Called when the Vaadin service starts, besides the listeners Vaadin registers itself. The `ServiceInitEvent` is also published as an application event, so an `@EventListener` method can receive it.
+|Runs when the Vaadin service starts, alongside Vaadin's built-in listeners. `ServiceInitEvent` is also published as a Micronaut application event, so `@EventListener` methods can observe it too.
 
 |`UIInitListener`
-|Called for each new UI. Every `UIInitListener` bean is registered
+|Runs for every newly created UI. Every `UIInitListener` bean is registered.
 |===
 
-Vaadin runs its background tasks on the executor named `vaadin` when one is configured, for example with `micronaut.executors.vaadin`. Without it, Vaadin uses its own.
+=== Background Task Executor
+
+If you define an executor named `vaadin` (for example under `micronaut.executors.vaadin`), Vaadin uses it for background tasks. Otherwise, Vaadin falls back to its own default executor.

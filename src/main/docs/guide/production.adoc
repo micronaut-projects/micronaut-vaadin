@@ -1,6 +1,6 @@
-In production mode, Vaadin serves a frontend bundle built ahead of time, and no development server runs. Build it with Vaadin's Gradle or Maven plugin, as in any Vaadin application.
+In production mode, Vaadin serves a pre-compiled frontend bundle and disables the development server. Build the bundle with Vaadin's Gradle or Maven plugin, just like any standard Vaadin application.
 
-With Gradle, apply Vaadin's plugin next to Micronaut's:
+With Gradle, apply the Vaadin plugin alongside the Micronaut application plugin:
 
 [source,kotlin,subs="attributes+"]
 ----
@@ -13,12 +13,10 @@ vaadin {
     productionMode = true // <1>
 }
 ----
-<1> Or pass `-Pvaadin.productionMode` to the build of a production artifact, and leave development builds in development mode
+<1> Alternatively, pass `-Pvaadin.productionMode` only for production builds so local development stays in development mode.
 
-The plugin builds the bundle, and writes it with a `flow-build-info.json` file that turns production mode on into the jar of the application. Test the application as it is deployed: from its jar, or from an image or a distribution built from it.
+The plugin compiles the frontend bundle and packages it—together with `flow-build-info.json`—into your application JAR to enable production mode. Always verify the application the same way you deploy it (from the built JAR, distribution, or container image).
 
-With Maven, add the `prepare-frontend` and `build-frontend` goals of `com.vaadin:vaadin-maven-plugin` to a `production` profile, and build the application with it.
+With Maven, configure the `prepare-frontend` and `build-frontend` goals of `com.vaadin:vaadin-maven-plugin` inside a `production` profile.
 
-Leave `com.vaadin:vaadin-dev` out of production builds: see <<devMode, Development Mode>>.
-
-The bundle is built with Node.js, which the plugins download when it is not installed.
+Make sure `com.vaadin:vaadin-dev` is excluded from production builds (see <<devMode, Development Mode>>). Both build plugins automatically download Node.js if it is not already installed.

@@ -1,6 +1,8 @@
-Vaadin's development mode adds the development tools to the page, reloads the browser when the frontend changes, and builds the frontend on the fly when the application needs it. It starts when Vaadin's development server is on the classpath and production mode is off.
+Vaadin's development mode provides in-browser developer tools, live reload on frontend edits, and on-demand frontend builds. It activates automatically when `vaadin-dev` is on the classpath and production mode is off.
 
-Add it for development only. `micronaut-vaadin-bom` manages `com.vaadin:vaadin-dev`, so it needs no version once the BOM is imported. With Gradle:
+Add `com.vaadin:vaadin-dev` as a development-only dependency. `micronaut-vaadin-bom` manages its version, so no version number is needed when the BOM is imported.
+
+With Gradle:
 
 [source,groovy]
 ----
@@ -9,7 +11,7 @@ dependencies {
 }
 ----
 
-With Maven, add it in a profile that production builds leave out:
+With Maven, place it in a profile excluded from production builds:
 
 [source,xml]
 ----
@@ -24,17 +26,19 @@ With Maven, add it in a profile that production builds leave out:
 </profile>
 ----
 
-While the application uses only Vaadin's own components, Vaadin serves its pre-built development bundle and no Node.js installation is needed. Custom frontend code, themes or add-ons with frontend dependencies make Vaadin build the bundle, which needs Node.js.
+When your application uses only built-in Vaadin components, Vaadin serves a pre-built development bundle and requires no Node.js installation. Adding custom frontend code, themes, or add-ons with frontend dependencies triggers a local bundle build, which requires Node.js.
 
-Vaadin starts development mode with the views, the components and the other types with frontend dependencies that the Micronaut Vaadin processor indexes at compile time, so it finds the frontend dependencies of the application without scanning the classpath: a custom component used inside a view brings its own `@JsModule` or `@CssImport` this way. It also follows the classes those views use, as a production build does, so the components of add-ons, with their frontend modules and npm packages, are found too: an add-on with frontend code of its own makes Vaadin build a development bundle, with Node.js, the first time. Set `vaadin.devmode.optimize-bundle` to `false` to have Vaadin take only the classes it is given instead.
+At startup, development mode receives every view, component, and frontend-annotated type indexed at compile time by the Micronaut Vaadin processor—so custom components bring along their `@JsModule` or `@CssImport` dependencies without classpath scanning.
 
-=== Live updates of the frontend
+By default, Vaadin also traces the classes referenced by those views (just like a production build) so add-on components and their npm packages are picked up automatically. The first time you add such an add-on, Vaadin builds a development bundle using Node.js. Set `vaadin.devmode.optimize-bundle` to `false` if you want Vaadin to consider only the explicitly indexed classes instead.
 
-With `vaadin.frontend.hotdeploy` set to `true`, Vaadin runs Vite, and the browser receives the changes of the frontend sources as they are made. The Netty server proxies the browser's WebSocket to Vite on the port of the application, as a servlet container does, so that it works when the browser does not run on the same machine as Vite, such as with a development container.
+=== Live Frontend Updates with Vite
 
-=== Project folders
+Set `vaadin.frontend.hotdeploy` to `true` to run Vite and push frontend source edits to the browser immediately. The Netty runtime proxies Vite's WebSocket through the application's HTTP port—just like a servlet container—so live reload works even when the browser runs on another host or outside a dev container.
 
-Development mode reads the frontend sources of the project and writes generated files into it. Vaadin's Gradle and Maven plugins tell it where the project and its build folder are. Without them, set the folders in the configuration:
+=== Project and Build Folders
+
+Development mode reads frontend sources from your project and writes generated files back to it. Vaadin's Gradle and Maven plugins supply these paths automatically. If you run without them, configure the locations explicitly:
 
 [configuration]
 ----
@@ -47,32 +51,32 @@ vaadin:
 
 `vaadin.build.folder` defaults to Maven's `target`.
 
-=== Production mode
+=== Switching to Production Mode
 
-Set `vaadin.production-mode` to `true`, or build with the production profile of Vaadin's plugin, which also builds the production frontend bundle. Leave `com.vaadin:vaadin-dev` out of production builds.
+Enable production mode by setting `vaadin.production-mode: true` or by building with the production profile of Vaadin's Gradle or Maven plugin (which also compiles the production bundle). Always exclude `com.vaadin:vaadin-dev` from production artifacts.
 
-=== Micronaut's development mode
+=== Micronaut Development Mode (Experimental)
 
-Micronaut's development mode (`micronaut-dev`) recompiles the application as its sources change, and applies each change in place or restarts the application with a new generation of its classes. Add Micronaut Vaadin's development module next to Vaadin's, for development only:
+Micronaut's development mode (`micronaut-dev`) recompiles changes as you edit, applying compatible changes in place or restarting with a fresh classloader generation. Add `micronaut-vaadin-dev` alongside `com.vaadin:vaadin-dev`:
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-dev[scope="developmentOnly"]
 
-WARNING: Micronaut's development mode is experimental and is not released yet: `micronaut-vaadin-dev` builds against its branch of Micronaut core, and is not published with the snapshots of Micronaut Vaadin.
+WARNING: Micronaut's development mode is experimental and not yet released. `micronaut-vaadin-dev` builds against a development branch of Micronaut core and is not published with snapshots.
 
-To try it, build both from source:
+To try it locally:
 
-. Check out the development mode branch of Micronaut core next to Micronaut Vaadin.
-. Build Micronaut Vaadin with the core checkout as an included build, which adds the `vaadin-dev` module to the build: `./gradlew --include-build ../micronaut-core publishToMavenLocal`.
-. Add `mavenLocal()` to the repositories of the application, with the version of Micronaut Vaadin just built, and build the application with the same `--include-build`, so that it uses the development mode of that core checkout.
+. Check out the development-mode branch of Micronaut core next to Micronaut Vaadin.
+. Publish Micronaut Vaadin locally with the core checkout included: `./gradlew --include-build ../micronaut-core publishToMavenLocal`.
+. Add `mavenLocal()` to your application, depend on the freshly built version, and run it with the same `--include-build` flag.
 
-Each change is handled as follows:
+How changes are applied:
 
-* An edit of method bodies is applied in place, without a restart, when the development agent is attached. Vaadin's own hotswap then clears its caches of the changed classes and refreshes the views that use them: the session and the state of the UI are kept.
-* An edit of the translations under `vaadin-i18n` reaches the running application without a restart.
-* Any other change, such as a new view or a changed constructor, restarts the application. Vaadin starts again with the views of the new generation. A restart ends the Vaadin sessions: the browser reloads the page quietly instead of reporting that the session expired. Set `vaadin.dev.quiet-restart` to `false` to keep Vaadin's notification. An application that sets its own system messages keeps them.
-* Frontend sources, under `src/main/frontend`, stay with Vaadin's development server.
+* **Method body edits**: Applied in place without a restart when the development agent is attached. Vaadin's hotswap clears caches for changed classes and refreshes active views while preserving session and UI state.
+* **Translation edits (`vaadin-i18n`)**: Reloaded in place without a restart.
+* **Structural changes (new views, changed constructors, etc.)**: Trigger a full application restart with the new generation of classes. By default, the browser quietly reloads the page instead of showing a "Session expired" warning; set `vaadin.dev.quiet-restart` to `false` to keep Vaadin's default message. Custom `SystemMessagesProvider` beans are left untouched.
+* **Frontend sources (`src/main/frontend`)**: Handled directly by Vaadin's development server.
 
-To keep the Vaadin sessions, with their UIs, across a restart, enable Vaadin's session serialization for development mode:
+To preserve Vaadin sessions and UIs across restarts on the Netty server with Micronaut Session's in-memory store, enable session serialization:
 
 [configuration]
 ----
@@ -82,6 +86,6 @@ vaadin:
       enabled: true
 ----
 
-The stopping generation serializes the HTTP sessions, and the next one reads them back with its own classes: the browser keeps its session, and the views their state. Only serializable state carries over. A view that holds a bean which is not serializable, for example, is left behind, and the page reloads as without the option. This applies to the Netty server with Micronaut Session's in-memory store.
+The stopping generation serializes HTTP sessions and the new generation restores them using its own classes. Only serializable state is preserved; views holding non-serializable beans fall back to a normal page reload.
 
-Prefer the Netty server for the development loop: during a restart it keeps its port and holds the requests that arrive until the new generation serves them.
+TIP: Prefer the Netty server for development reloads—it keeps the listening port bound during a restart and holds incoming requests until the new generation is ready.
