@@ -1,24 +1,24 @@
-Vaadin's browserless testing drives views on the server, with no browser. Micronaut Vaadin adds a base class for tests that run with `@MicronautTest`:
+Vaadin's browserless testing lets you test views on the server without starting a real browser. Add the browserless test module to get a base class integrated with `@MicronautTest`:
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-browserless-test[scope="test"]
 
 snippet::io.micronaut.vaadin.docs.views.GreetingViewTest[tags="test", indent=0, title="Testing a view", languages="java,kotlin,groovy"]
 
-<1> `@MicronautTest` starts the application context of the test.
-<2> `MicronautBrowserlessTest` sets up a mock Vaadin environment, using the views the application knows at compile time.
-<3> Navigation creates the view through the application context, with its dependencies.
-<4> Scoped beans, here a UI-scoped one, behave as in the running application.
+<1> `@MicronautTest` boots the application context for the test.
+<2> `MicronautBrowserlessTest` initializes a mock Vaadin environment using the compile-time type index.
+<3> Navigating creates the view through the application context with injected dependencies.
+<4> Scoped beans (such as `@UIScope`) behave the same way they do at runtime.
 
-The views, components and testers are those of the `com.vaadin:browserless-test` library: see the https://vaadin.com/docs/latest/flow/testing/browserless[Vaadin documentation].
+Component queries and testers come directly from `com.vaadin:browserless-test`. See the https://vaadin.com/docs/latest/flow/testing/browserless[Vaadin browserless testing guide] for the full API.
 
-=== End-to-end tests
+=== End-to-End Browser Tests
 
-Browserless tests run the views on the server. To test the application in a real browser, start it with `@MicronautTest` and drive it with a browser automation library such as https://playwright.dev/java/[Playwright]:
+To verify your application in a real browser, start it with `@MicronautTest` and drive it with a tool such as https://playwright.dev/java/[Playwright]:
 
 snippet::io.micronaut.vaadin.docs.e2e.CounterViewBrowserTest[tags="test", indent=0, title="Testing a view in a browser", project="test-suite-e2e", languages="java"]
 
-<1> `@MicronautTest` starts the application on a random port.
-<2> The browser opens the view at the root of the application.
-<3> A click on the button runs on the server, and the browser shows the result.
+<1> `@MicronautTest` starts the server on a random port.
+<2> The browser navigates to the application root.
+<3> Clicking the button triggers a server-side event and updates the browser DOM.
 
-In development mode with only Vaadin's own components, the application serves Vaadin's pre-built development bundle, so these tests need no Node.js either.
+When using only Vaadin's standard components in development mode, Vaadin serves its pre-built development bundle, so browser tests require no Node.js installation either.

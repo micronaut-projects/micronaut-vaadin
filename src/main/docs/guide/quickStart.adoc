@@ -1,10 +1,12 @@
-Add the Micronaut Vaadin dependency to your build, with its annotation processor:
+=== Adding Dependencies
+
+Add the core module and its annotation processor to your build:
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-core[]
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-processor[scope="annotationProcessor"]
 
-Add the Vaadin components that your views use. `micronaut-vaadin-core` brings Vaadin Flow, but not its components. The `micronaut-vaadin-bom` manages the versions of the components, for example of those used by the views of this guide. `flow-html-components` holds the HTML elements, such as `Div` and `Span`:
+`micronaut-vaadin-core` brings in Vaadin Flow, but not its UI components. Add only the component artifacts your views use (versions are managed by `micronaut-vaadin-bom`):
 
 dependency:com.vaadin:flow-html-components[]
 
@@ -14,27 +16,35 @@ dependency:com.vaadin:vaadin-button-flow[]
 
 dependency:com.vaadin:vaadin-text-field-flow[]
 
-To add all the free components of Vaadin at once, use `com.vaadin:vaadin-core`. The `micronaut-vaadin-bom` manages `com.vaadin:vaadin-core`, `com.vaadin:vaadin-dev`, and `com.vaadin:vaadin-dev-bundle`, so no explicit version is needed when importing the BOM.
+If you prefer all free Vaadin components at once, depend on `com.vaadin:vaadin-core` instead. `micronaut-vaadin-bom` manages `com.vaadin:vaadin-core`, `com.vaadin:vaadin-dev`, and `com.vaadin:vaadin-dev-bundle`, so you do not need to specify versions when importing the BOM.
 
-Then add the runtime of the server Vaadin runs on. To run Vaadin on the default Netty server of Micronaut, add the Netty runtime:
+=== Choosing a Server Runtime
+
+Next, choose the HTTP runtime Vaadin will run on.
+
+For Micronaut's default Netty server (no servlet container required), add:
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-netty[]
 
-It serves Vaadin through Micronaut's routing, with the session of Micronaut Session and push over WebSockets, so no servlet container is needed.
+This serves Vaadin through Micronaut's router, backed by Micronaut Session and WebSocket push.
 
-To run Vaadin on a servlet container of https://micronaut-projects.github.io/micronaut-servlet/latest/guide/[Micronaut Servlet] instead, add the servlet runtime of Micronaut Vaadin and one of the supported servers, Jetty, Tomcat, or Undertow:
+To run on a servlet container via https://micronaut-projects.github.io/micronaut-servlet/latest/guide/[Micronaut Servlet] instead, add the servlet runtime plus Jetty, Tomcat, or Undertow:
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-servlet[]
 
 dependency:io.micronaut.servlet:micronaut-http-server-jetty[]
 
-For Tomcat use `micronaut-http-server-tomcat`, and for Undertow `micronaut-http-server-undertow`, in place of `micronaut-http-server-jetty`.
+Replace `micronaut-http-server-jetty` with `micronaut-http-server-tomcat` or `micronaut-http-server-undertow` to use another container.
 
-The processor makes the classes Vaadin creates, such as views, into beans, and lets the application start Vaadin without scanning the classpath. See <<views, Views and Dependency Injection>>.
+=== Writing Your First View
+
+The annotation processor registers Vaadin types as Micronaut beans at compile time, enabling dependency injection without classpath scanning. See <<views, Views and Dependency Injection>> for details.
 
 snippet::io.micronaut.vaadin.docs.quickstart.HelloView[tags="view", indent=0, title="A view that receives a bean"]
 
-The integration is configured under the `vaadin` prefix. The property names match those of Vaadin's Spring Boot integration, so the Vaadin documentation applies unchanged:
+=== Configuration
+
+Configure the integration under the `vaadin` prefix. Property names match Vaadin's Spring Boot integration, so existing Vaadin documentation applies directly:
 
 [configuration]
 ----
@@ -45,37 +55,43 @@ vaadin:
     - /health
 ----
 
-Any other Vaadin initialization parameter can be set under the same prefix. For example, `vaadin.heartbeat-interval` sets `heartbeatInterval`.
+Any other Vaadin initialization parameter can also be set under `vaadin` using kebab-case or camelCase. For example, `vaadin.heartbeat-interval` sets `heartbeatInterval`.
 
-Two of them are new in Vaadin 25.4:
+Two initialization parameters introduced in Vaadin 25.4 are worth noting:
 
 [cols="1,3"]
 |===
 |Property |Purpose
 
 |`vaadin.content-security-policy`
-a|How the application runs under a strict Content Security Policy, which blocks inline scripts and `eval`:
+a|Controls how Vaadin behaves under a strict Content Security Policy (blocking inline scripts and `eval`):
 
-* `off` (the default) sends no policy.
-* `warn` logs the calls that the policy would block, such as `Element.executeJs`, and sends the policy for the browser to report on only.
-* `strict` makes those calls fail, and sends the policy for the browser to enforce in production mode. In development mode the browser only reports.
+* `off` (default) sends no CSP header.
+* `warn` logs blocked calls (such as `Element.executeJs`) and sends the header in report-only mode.
+* `strict` throws on blocked calls and enforces the policy in production mode (report-only in development mode).
 
-In YAML, put `off` in quotes: without them it is a boolean, which Vaadin rejects.
+In YAML, quote `"off"`—otherwise YAML parses it as a boolean and Vaadin rejects it.
 
 |`vaadin.npm.allow-exotic-versions`
-|Set it to `true` to let `@NpmPackage` name a tarball URL or a git repository as the version of a package, besides a version of the registry or a local path. `false` by default.
+|Set to `true` to let `@NpmPackage` reference tarball URLs or Git repositories in addition to registry versions and local paths. Defaults to `false`.
 |===
 
-The configuration is available as a bean:
+You can also inject the configuration directly as a bean:
 
 snippet::io.micronaut.vaadin.docs.quickstart.VaadinConfigurationTest[tags="config", indent=0, title="Reading the Vaadin configuration"]
 
 <1> Inject the `VaadinConfigurationProperties` bean.
-<2> The URL mapping of the Vaadin servlet, `/*` by default.
+<2> The URL mapping of the Vaadin servlet (`/*` by default).
 
-The `vaadin.url-mapping` property chooses where Vaadin serves its views:
+==== URL Mapping Behavior
 
-* `/*` (the default) or `/` makes Vaadin serve the root of the application. On Netty, the routes of the application's controllers and of other Micronaut modules still take precedence, and requests for static resources and for paths that match a `vaadin.exclude-urls` pattern stay with Micronaut.
-* A path prefix ending in `/*`, such as `/ui/*`, makes Vaadin serve only the paths below that prefix, plus its frontend resources under `/VAADIN`. Every other path stays with Micronaut, so `vaadin.exclude-urls` applies only to a root mapping.
+Use `vaadin.url-mapping` to decide where Vaadin handles requests:
 
-Other forms, such as an exact path, are rejected at startup. Paths are relative to the context path of the server (`micronaut.server.context-path`), when one is set.
+* **`/*` (default) or `/`**: Vaadin serves the application root. On Netty and servlet containers, your Micronaut controllers and other module routes still take precedence, and requests matching static resources or `vaadin.exclude-urls` remain with Micronaut.
+* **Path prefix ending in `/*` (for example `/ui/*`)**: Vaadin serves only paths under that prefix, plus its frontend assets under `/VAADIN`. All other paths stay with Micronaut, so `vaadin.exclude-urls` applies only to root mappings.
+
+Any other form (such as an exact path like `/ui`) is rejected at startup. All paths are relative to `micronaut.server.context-path` when configured.
+
+==== Configuration Reference
+
+include::{includedir}configurationProperties/io.micronaut.vaadin.VaadinConfigurationProperties.adoc[]

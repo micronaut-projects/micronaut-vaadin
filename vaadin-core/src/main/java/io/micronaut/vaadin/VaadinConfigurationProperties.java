@@ -73,9 +73,8 @@ public class VaadinConfigurationProperties {
     }
 
     /**
-     * The URL mapping of the Vaadin servlet. Default value: {@value #DEFAULT_URL_MAPPING}. Either {@code /*} or
-     * {@code /}, for Vaadin to serve the root of the application, or a path prefix ending in {@code /*}, such as
-     * {@code /ui/*}.
+     * The URL mapping of the Vaadin servlet. Default value: {@value #DEFAULT_URL_MAPPING}. Accepts `/*` or `/`
+     * to serve the root of the application, or a path prefix ending in `/*` such as `/ui/*`.
      *
      * @param urlMapping The URL mapping
      * @throws IllegalArgumentException If the mapping is none of these forms, such as an exact path

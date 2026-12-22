@@ -1,31 +1,58 @@
-Micronaut Vaadin runs on Micronaut's default Netty server, with no servlet container. Add the Netty integration:
+Micronaut Vaadin runs on Micronaut's default Netty server without a servlet container. Add the Netty runtime dependency:
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-netty[]
 
-Vaadin's requests are served by functional routes, on the blocking executor: Vaadin holds the lock of a user's session while it runs application code, which must never block an event loop. The executor bean name can be customized with `vaadin.executor` (`blocking` by default); Netty event-loop executors are rejected at startup. Vaadin itself is written against the servlet API, so the integration gives it a request, a response and a servlet context of its own, backed by Micronaut.
+Because Vaadin holds a session lock while running application code, requests are routed to a blocking executor—never a Netty event loop. By default it uses the `blocking` executor; customize the executor bean name with `vaadin.executor`. Configuring a Netty `EventLoopGroup` as `vaadin.executor` fails fast at startup.
 
-=== URL mapping
+Vaadin itself is built against the Jakarta Servlet API, so this module provides a lightweight servlet facade (request, response, context, and session) backed by Micronaut.
 
-`vaadin.url-mapping` and `vaadin.exclude-urls` work as on a servlet container. With the default `/*`, Vaadin serves the root of the application next to your controllers: any other route that matches a request wins, such as the routes of your controllers or the login endpoint of Micronaut Security, and the paths of static resources and of `vaadin.exclude-urls` stay with Micronaut. Under a prefix such as `/ui/*`, Vaadin serves the paths below it, the exclusions and the static resources included, except those another route of the application matches: a controller at `/ui/status` takes precedence over Vaadin, as it does at the root. Vaadin's paths are below `micronaut.server.context-path`, which the servlet API reports as the context path, and `vaadin.load-on-startup: false` defers the start of the servlet to the first request.
+[[netty-url-mapping]]
+=== URL Mapping and Routing
 
-The servlet path and the path info of a request are decoded, as are the parameters of a route and the paths that `vaadin.exclude-urls` is matched against, while `getRequestURI()` returns the path as the browser sent it. Vaadin answers a path that could be read in two ways once decoded with `400 Bad Request`, as Jetty and Tomcat do: one with an encoded `/` or `\`, a control character, a `.` or `..` segment, or an escape that is malformed or not UTF-8. Pass such a value as a query parameter instead. A path that is excluded from Vaadin is answered by Micronaut, whatever its form.
+`vaadin.url-mapping` and `vaadin.exclude-urls` work the same way as on a servlet container:
 
-Micronaut filters, including those of Micronaut Security, apply to Vaadin's requests like to any other route. `HttpServletRequest.isUserInRole`, which Flow's access control asks, is answered by the `io.micronaut.vaadin.netty.VaadinUserRoles` beans of the application: the Netty module ships none, so the application, or the module that authenticates its users, defines one. Without such a bean, or for a request with no authenticated user, every role check returns `false`.
+* **Root mapping (`/*`, the default)**: Vaadin shares the root with your controllers. Any other matching Micronaut route wins (including controllers and Micronaut Security's login endpoint), and static resources or paths matching `vaadin.exclude-urls` stay with Micronaut.
+* **Prefix mapping (for example `/ui/*`)**: Vaadin serves paths beneath the prefix, including exclusions and static resources, except where a more specific Micronaut route matches (such as a controller at `/ui/status`).
+* **Context path and lazy startup**: All paths are relative to `micronaut.server.context-path`, reported as the servlet context path. Set `vaadin.load-on-startup: false` to defer servlet initialization until the first request.
 
+==== Path Decoding and Validation
+
+Servlet paths, path info, route parameters, and `vaadin.exclude-urls` matching use decoded paths, while `getRequestURI()` returns the raw URI sent by the browser. Like Jetty and Tomcat, ambiguous paths are rejected with `400 Bad Request`:
+
+* Encoded `/` or `\`
+* Control characters
+* `.` or `..` segments
+* Malformed or non-UTF-8 percent-encoding
+
+Pass values containing those characters as query parameters instead. Paths excluded from Vaadin are handled directly by Micronaut regardless of encoding.
+
+[[netty-roles]]
+=== Filters and User Roles
+
+Micronaut HTTP filters—including Micronaut Security filters—apply to Vaadin requests just like any other route.
+
+Flow's `HttpServletRequest.isUserInRole` checks are delegated to `io.micronaut.vaadin.netty.VaadinUserRoles` beans. The Netty runtime ships no default implementation; authentication modules (such as `micronaut-vaadin-security`) or your application provide one. Without a `VaadinUserRoles` bean—or for unauthenticated requests—role checks return `false`.
+
+[[netty-sessions]]
 === Sessions
 
-Vaadin keeps its state in a session of https://micronaut-projects.github.io/micronaut-session/latest/guide/[Micronaut Session], which the integration brings in. The session is tracked with Micronaut Session's cookie, named `SESSION` by default. A Vaadin session holds the components of the user interface, so keep the sessions in memory and use sticky sessions when the application has several instances. When Micronaut Session deletes a session, or it expires, the Vaadin session in it is destroyed, with its UIs and its session-scoped beans.
+Vaadin stores UI state in https://micronaut-projects.github.io/micronaut-session/latest/guide/[Micronaut Session] (included transitively), tracked via the `SESSION` cookie by default. Because a Vaadin session holds live component trees, keep sessions in memory and enable sticky sessions when running multiple instances. When Micronaut Session deletes or expires a session, the corresponding `VaadinSession` is destroyed along with its UIs and session-scoped beans.
 
-=== Responses
+[[netty-responses]]
+=== Response Buffering and Spooling
 
-Vaadin's response is buffered until Vaadin has written it. A body larger than 256 KiB, a download for example, is spooled to a temporary file in `java.io.tmpdir` and deleted once it is sent. Netty writes response data to disk only after it verifies owner-only access: the empty file is restricted to the user running the application, with POSIX permissions or an access control list, and its permissions are read back. A volume may advertise those permissions yet not keep them; when the check fails, the file is deleted before any data is written to it, and a response larger than 256 KiB fails.
+Responses are buffered until Vaadin finishes writing them. Payloads larger than 256 KiB (such as large downloads) are spooled to a temporary file in `java.io.tmpdir` and deleted once sent.
 
-=== Push
+Before writing any response data to disk, the Netty runtime restricts the empty file to the current OS user (via POSIX permissions or ACLs) and reads the permissions back to verify them. On filesystems that advertise permission support without enforcing it, the file is deleted immediately and responses larger than 256 KiB fail.
 
-Push runs over Micronaut's WebSocket support, which the integration brings in, at `/VAADIN/push` or below the prefix of `vaadin.url-mapping`. The live reload of Vaadin's development tools uses the same endpoint. Each connection's messages are handed to Vaadin one at a time, in order, on the blocking executor.
+[[netty-push]]
+=== Push and Long Polling
 
-With long polling, a poll that has nothing to push ends before `micronaut.server.idle-timeout` closes its connection, after four fifths of that time, and the browser polls again. Set `vaadin.push-long-polling-suspend-timeout`, in milliseconds, for shorter polls, for example behind a proxy that closes idle connections sooner.
+Server push runs over Micronaut WebSockets (included transitively) at `/VAADIN/push`, or below the `vaadin.url-mapping` prefix. Vaadin's development-mode live reload shares this endpoint. Messages for each connection are processed sequentially in order on the configured blocking executor.
 
-=== Uploads
+For long polling, idle polls finish after four-fifths of `micronaut.server.idle-timeout`—before the server closes the connection—so the browser seamlessly opens a new poll. Set `vaadin.push-long-polling-suspend-timeout` (in milliseconds) for shorter polls, such as behind proxies with tighter idle timeouts.
 
-The parts of an upload are written to temporary files before Vaadin handles the request, and deleted once the response is sent. `micronaut.server.max-request-size` limits the size of a whole upload, and `micronaut.server.multipart.max-file-size` the size of each of its files, besides the limits of Vaadin's `Upload` component. A file over either limit fails the upload. A relative name given to `Part.write` is resolved against the directory of the temporary files.
+[[netty-uploads]]
+=== File Uploads
+
+Multipart upload parts are written to temporary files before Vaadin handles the request and deleted once the response completes. In addition to limits configured on Vaadin's `Upload` component, `micronaut.server.max-request-size` caps total upload size and `micronaut.server.multipart.max-file-size` caps individual file size. Relative paths passed to `Part.write` resolve against the temporary uploads directory.

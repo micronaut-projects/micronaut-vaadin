@@ -1,4 +1,4 @@
-A Micronaut Vaadin application on the Netty server can be compiled into a GraalVM native image. Build it in production mode, with the frontend bundle in the jar of the application (see <<production, Production Builds>>), and build the image from that jar, with the `nativeCompile` task of Micronaut's Gradle plugin or the `native` packaging of Micronaut's Maven plugin.
+Micronaut Vaadin applications on the Netty server can be compiled to GraalVM native images. First build the application in production mode so the frontend bundle is embedded in the JAR (see <<production, Production Builds>>), then compile the native executable with Micronaut's Gradle `nativeCompile` task or Maven `native` packaging:
 
 [source,kotlin,subs="attributes+"]
 ----
@@ -12,15 +12,15 @@ vaadin {
 }
 ----
 
-The modules of Micronaut Vaadin register for the image what Vaadin and its libraries use through reflection:
+Micronaut Vaadin automatically registers the reflection and resource metadata Vaadin needs at runtime:
 
-* the routes, layouts and other components of the application and of Vaadin, with their events;
-* the classes of Vaadin that Flow sends to the browser as JSON, such as the translations of components;
-* the classes of Atmosphere, which carries push;
-* the bundle, the build information and the other resources of Vaadin.
+* Application and Vaadin routes, layouts, components, and their events.
+* Vaadin model classes serialized to JSON (such as component translations).
+* Atmosphere classes required for server push.
+* Frontend bundles, build metadata, and Vaadin resources.
 
-No classpath scanning is needed at runtime: the views are known at build time, as on the JVM.
+Because views are indexed at compile time, no runtime classpath scanning is needed inside the native executable.
 
-Register the classes of the application that Vaadin reads by reflection yourself, for example the beans of a `Binder` or of a `Grid` that are read with property names, with `@ReflectiveAccess` or reachability metadata. Vaadin reads those properties with JavaBeans reflection, not with the bean introspections that `@Introspected` generates, so `@Introspected` alone is not enough.
+IMPORTANT: If Vaadin accesses your own domain beans by property name—for example in `Binder` or `Grid`—annotate those classes with `@ReflectiveAccess` or provide reachability metadata. Vaadin uses JavaBeans reflection rather than Micronaut's `@Introspected` metadata, so `@Introspected` alone is not sufficient.
 
-NOTE: The native image is tested on the Netty server. A servlet container in a native image depends on the native image support of that container.
+NOTE: Native image support is verified on the Netty server. Compiling a servlet-based application depends on the native image support of the chosen servlet container.

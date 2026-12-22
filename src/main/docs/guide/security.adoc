@@ -1,29 +1,36 @@
-Micronaut Vaadin controls the access to views with https://micronaut-projects.github.io/micronaut-security/latest/guide/[Micronaut Security]: the users and their roles come from Micronaut Security, and Vaadin checks them against the annotations of each view. Add the security integration:
+Micronaut Vaadin integrates with https://micronaut-projects.github.io/micronaut-security/latest/guide/[Micronaut Security] to protect views. Micronaut Security authenticates users and supplies their roles, while Vaadin enforces access rules based on each view's security annotations.
+
+Add the security module:
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-security[]
 
-=== Access to views
+=== Access Control for Views
 
-Annotate each view with who may see it. A view without an annotation is denied to everyone.
+Annotate every view to declare who may access it. Any view without a security annotation is denied by default.
 
 [cols="1,2"]
 |===
-|Annotation |Who may see the view
+|Annotation |Who can access the view
 
 |`@AnonymousAllowed` (`com.vaadin.flow.server.auth`)
-|Everyone, signed in or not
+|Anyone, authenticated or not.
 
 |`@PermitAll` (`jakarta.annotation.security`)
-|Every authenticated user
+|Any authenticated user.
 
 |`@RolesAllowed("ADMIN")` (`jakarta.annotation.security`)
-|The authenticated users with one of the roles
+|Authenticated users holding at least one listed role.
 
 |`@DenyAll` (`jakarta.annotation.security`)
-|Nobody
+|No one.
 |===
 
-An anonymous user who opens a view that needs authentication is taken to the login view, when one is configured. When its path is the URL Vaadin generates for a view of the application without parameters, Vaadin navigates to that view without reloading the page. Otherwise the browser is redirected to the configured URL: for a route with a required parameter, such as `/tenant/acme/login` for `tenant/:tenant/login`; for an alias of a view, such as a `@RouteAlias("signin")` of a view whose route is `login`; and for a path that no view of the application serves. A signed-in user without the required role gets an access denied error, which production mode reports as a view that does not exist.
+When an anonymous user visits a protected view and `vaadin.security.login-view` is configured:
+
+* If the path matches a parameterless Vaadin view, Vaadin navigates to it directly without reloading the page.
+* Otherwise, the browser redirects to the configured URL—this covers routes with required parameters (such as `/tenant/acme/login` for `tenant/:tenant/login`), `@RouteAlias` paths, and non-Vaadin login pages.
+
+An authenticated user who lacks the required role receives an access denied error (reported as view not found in production mode).
 
 [configuration]
 ----
@@ -32,31 +39,31 @@ vaadin:
     login-view: /login
 ----
 
-Set `vaadin.security.enabled` to `false` to turn the access control off. To change how views are checked, define a `NavigationAccessControl` bean, or add checks with `NavigationAccessChecker` beans.
+Set `vaadin.security.enabled` to `false` to disable view access control. To customize access checks, define your own `NavigationAccessControl` bean or contribute additional `NavigationAccessChecker` beans.
 
-=== The current user
+=== Reading the Current User and Signing Out
 
-Inject `AuthenticationContext` to know who is signed in, with which roles, and to sign out:
+Inject `AuthenticationContext` to inspect the authenticated user, check roles, or trigger sign-out:
 
 snippet::io.micronaut.vaadin.docs.security.AdminView[tags="admin", indent=0, title="A view for administrators"]
 
-<1> Only the users with the `ADMIN` role may see the view
-<2> `AuthenticationContext` knows the user of the current request
-<3> Sign the user out
+<1> Restrict access to users with the `ADMIN` role.
+<2> `AuthenticationContext` provides the current authenticated user.
+<3> Sign the user out.
 
-`logout()` has the browser post to the logout endpoint of Micronaut Security, `vaadin.security.logout-path`, `/logout` by default, below the context path of the application. The endpoint takes a `POST`, as Micronaut Security does by default, and redirects to `micronaut.security.redirect.logout`.
+`logout()` closes the `VaadinSession` and submits a `POST` request from the browser to `vaadin.security.logout-path` (`/logout` by default, relative to the context path). This matches Micronaut Security's default `POST /logout` endpoint and redirects to `micronaut.security.redirect.logout`.
 
-=== Signing in
+=== Signing In with `LoginForm`
 
-Vaadin's `LoginForm` can post the credentials straight to the login endpoint of Micronaut Security, which authenticates them with the authentication providers of the application:
+Vaadin's `LoginForm` can submit credentials directly to Micronaut Security's login endpoint, reusing your configured authentication providers:
 
 snippet::io.micronaut.vaadin.docs.security.LoginView[tags="login", indent=0, title="A login view"]
 
-<1> Everyone may see the login view
-<2> The form posts to `/login`, the login endpoint of Micronaut Security, which wins over the view of the same path for a `POST`
-<3> Micronaut Security redirects to the login failure URL, configured below, when the credentials are wrong
+<1> Allow anonymous users to access the login view.
+<2> Post credentials to `/login`; Micronaut Security's `POST /login` endpoint takes precedence over the view route.
+<3> On failure, Micronaut Security redirects to the configured `login-failure` URL.
 
-Keep the user in a cookie, for example a JWT with `micronaut-security-jwt`, and configure where Micronaut Security redirects:
+Store the authenticated user in a cookie (for example a JWT with `micronaut-security-jwt`) and configure Micronaut Security's redirects:
 
 [configuration]
 ----
@@ -78,34 +85,15 @@ micronaut:
       logout: /
 ----
 
-The views can also read the user from the request: `VaadinRequest.getCurrent().getUserPrincipal()` is the `Authentication` of Micronaut Security.
+Views can also read the Micronaut Security `Authentication` directly via `VaadinRequest.getCurrent().getUserPrincipal()`.
 
 === Configuration
 
-The integration is configured under the `vaadin.security` prefix:
+include::{includedir}configurationProperties/io.micronaut.vaadin.security.VaadinSecurityConfiguration.adoc[]
 
-.Vaadin security configuration
-|===
-|Property |Default |Description
+=== How Requests Are Authenticated
 
-|`vaadin.security.enabled`
-|`true`
-|Whether Vaadin checks the access to its views. Set it to `false` to turn off the access control of views.
+* **Netty**: Micronaut Security authenticates Vaadin requests through the standard HTTP filter chain, supporting every Micronaut Security authentication mechanism. Vaadin delegates view authorization to `MicronautNavigationAccessControl`.
+* **Servlet containers**: Because Vaadin requests bypass Micronaut's HTTP filters, `micronaut-vaadin-security` registers a `VaadinServletFilter` that runs Micronaut Security's authentication fetchers. Fetchers receive the request method, URI, headers, cookies, and Micronaut session (when Micronaut Session is present)—supporting HTTP Basic, cookie/header tokens, and `micronaut.security.authentication: session`. Static assets under `/VAADIN/static/`, `/VAADIN/build/`, and `/VAADIN/themes/` skip session resolution and authentication fetchers.
 
-|`vaadin.security.login-view`
-|none
-|The path where an anonymous user who navigates to a view that needs authentication is taken. When the path is the route of a view whose route has no parameters, Vaadin navigates to that view; any other path is a URL the browser goes to, such as a login page that is not a Vaadin view. Without it, the user gets an access denied error.
-
-|`vaadin.security.logout-path`
-|`/logout`
-|The path the browser goes to when a view calls `AuthenticationContext.logout()`: the logout endpoint of Micronaut Security. The browser posts a form to it, below the context path of the application, and the Vaadin session is closed. The endpoint takes a `POST`, as Micronaut Security does by default.
-|===
-
-=== How users are authenticated
-
-* On the Netty server, Micronaut Security authenticates Vaadin's requests like any other request, with every authentication mechanism it supports. Vaadin's routes let every request through Micronaut Security's rules: Vaadin checks the access to its views itself.
-* On a servlet container, Vaadin's requests do not pass through Micronaut's filters, so the integration authenticates them with the authentication fetchers of Micronaut Security. The fetchers see the method, URI, headers and cookies of each request, and its Micronaut session when Micronaut Session is present: HTTP Basic, a token in a cookie or a header, and an authentication kept in the session, with `micronaut.security.authentication: session`, all work. Static Vaadin assets under `/VAADIN/static/`, `/VAADIN/build/`, and `/VAADIN/themes/` skip session resolution and authentication fetchers.
-
-`micronaut-vaadin-security` also registers a security rule ahead of `intercept-url-map` so Vaadin's static assets (`/VAADIN/static/**`, `/VAADIN/build/**`, `/VAADIN/themes/**`) and push endpoint remain accessible even when catch-all `intercept-url-map` rules are configured.
-
-Micronaut Security keeps protecting the controllers of the application as usual.
+`micronaut-vaadin-security` also registers a `SecurityRule` ordered ahead of `intercept-url-map` so Vaadin's static assets (`/VAADIN/static/**`, `/VAADIN/build/**`, `/VAADIN/themes/**`) and push endpoint remain reachable even when catch-all `intercept-url-map` rules are configured. Micronaut Security continues protecting your application controllers as usual.

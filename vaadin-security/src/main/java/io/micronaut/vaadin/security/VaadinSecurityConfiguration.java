@@ -86,8 +86,8 @@ public class VaadinSecurityConfiguration implements Toggleable {
     }
 
     /**
-     * The path the browser goes to when the user signs out with {@link AuthenticationContext#logout()}: the
-     * logout endpoint of Micronaut Security. Default value: {@value #DEFAULT_LOGOUT_PATH}.
+     * The path the browser posts to when signing out with AuthenticationContext.logout(): the logout endpoint
+     * of Micronaut Security. Default value: {@value #DEFAULT_LOGOUT_PATH}.
      *
      * @param logoutPath The logout path
      */

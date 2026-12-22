@@ -1,5 +1,15 @@
-This project integrates https://vaadin.com/flow[Vaadin Flow] with Micronaut. Vaadin Flow lets you build web user interfaces in Java: views are server-side components, and Vaadin keeps the browser in sync.
+Micronaut Vaadin integrates https://vaadin.com/flow[Vaadin Flow] with Micronaut. Vaadin Flow lets you build web UIs entirely in Java (or Kotlin, Groovy, or Python): views live on the server, and Vaadin automatically keeps the browser in sync.
 
-The integration targets Vaadin 25 and Micronaut 5.3. It runs Vaadin on the default Netty server and on the servlet containers of https://micronaut-projects.github.io/micronaut-servlet/latest/guide/[Micronaut Servlet] (Jetty, Tomcat and Undertow).
+This integration targets Vaadin 25 and Micronaut 5.3, and runs on both Micronaut's default Netty server and https://micronaut-projects.github.io/micronaut-servlet/latest/guide/[Micronaut Servlet] containers (Jetty, Tomcat, and Undertow).
 
-WARNING: This project is under development. Views, dependency injection, the Vaadin scopes, browserless testing, the Netty server, and the servlet containers of Micronaut Servlet are available, with development mode, push, uploads, and access control with Micronaut Security.
+What it includes:
+
+* Compile-time registration of views, layouts, error views, app shells, and web component exporters—no classpath scanning at startup.
+* Full dependency injection and Vaadin scopes (`@UIScope`, `@VaadinSessionScope`, and `@RouteScope`).
+* Server push over WebSockets (and long polling on Netty), plus multipart file uploads.
+* Development mode with pre-built bundles (no Node.js required for standard Vaadin components) and Vite live reload.
+* Production builds and GraalVM native image support on Netty.
+* Access control integrated with Micronaut Security.
+* Browserless server-side UI testing with `@MicronautTest`.
+
+NOTE: This project is still under active development. APIs and configuration details may evolve before `1.0.0`.
