@@ -168,6 +168,71 @@ class VaadinProcessorTest {
         assertEquals(1, beanDefinitions("example.MainLayout", source("example.MainLayout", "package example;\n" + code.formatted(type))).size());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "@example.scope.Custom public class MainLayout %s { }",
+        "@example.scope.Main public class MainLayout %s { }",
+        // besides annotations that make Micronaut process the class
+        "@example.scope.Custom public class MainLayout %s { @jakarta.inject.Inject String title; }",
+        "@example.scope.Custom public class MainLayout %s { @jakarta.annotation.PostConstruct void init() { } }",
+        "@example.scope.Custom @io.micronaut.context.annotation.Requires(property = \"main\") public class MainLayout %s { }"
+    })
+    void aLayoutWithAnAnnotationOfAnotherLibraryHasOneBeanDefinition(String code) {
+        // javac only gives Micronaut the classes with annotations of its own: not those of another library, whether or not
+        // they are scopes or qualifiers
+        String type = "extends com.vaadin.flow.component.Component implements com.vaadin.flow.router.RouterLayout";
+        assertEquals(1, beanDefinitions("example.MainLayout",
+            source("example.scope.Custom", """
+                package example.scope;
+
+                @jakarta.inject.Scope
+                @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+                public @interface Custom {
+                }
+                """),
+            source("example.scope.Main", """
+                package example.scope;
+
+                @jakarta.inject.Qualifier
+                @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+                public @interface Main {
+                }
+                """),
+            source("example.MainLayout", "package example;\n" + code.formatted(type))).size());
+    }
+
+    @Test
+    void aLayoutThatInheritsWhatIsInjectedHasOneBeanDefinition() {
+        assertEquals(1, beanDefinitions("example.MainLayout",
+            source("example.BaseLayout", """
+                package example;
+
+                public abstract class BaseLayout extends com.vaadin.flow.component.Component implements com.vaadin.flow.router.RouterLayout {
+                    @jakarta.inject.Inject
+                    protected String title;
+                }
+                """),
+            source("example.MainLayout", """
+                package example;
+
+                public class MainLayout extends BaseLayout {
+                }
+                """)).size());
+    }
+
+    @Test
+    void aLayoutWithAPrivateConstructorForReflectionHasOneBeanDefinition() {
+        assertEquals(1, beanDefinitions("example.Panel", source("example.Panel", """
+            package example;
+
+            public class Panel extends com.vaadin.flow.component.Component implements com.vaadin.flow.router.RouterLayout {
+                @io.micronaut.core.annotation.ReflectiveAccess
+                private Panel() {
+                }
+            }
+            """)).size());
+    }
+
     @Test
     void anInjectedErrorViewHasOneBeanDefinition() {
         assertEquals(1, beanDefinitions("example.NotFound", source("example.NotFound", """

@@ -18,7 +18,7 @@ package io.micronaut.vaadin.processor;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Vetoed;
 import io.micronaut.inject.ast.ClassElement;
-import io.micronaut.inject.processing.BeanDefinitionCreatorFactory;
+import io.micronaut.inject.utils.BeanInjectionUtils;
 import io.micronaut.inject.visitor.TypeElementVisitor;
 import io.micronaut.inject.visitor.VisitorContext;
 import io.micronaut.inject.writer.GeneratedFile;
@@ -62,17 +62,18 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
         if (element.isAbstract() || element.isInterface() || element.isEnum() || !isInstantiatedByVaadin(element)) {
             return;
         }
-        if (BeanDefinitionCreatorFactory.mayProduce(element)) {
+        if (ProcessedClasses.hasBeanDefinition(element, context)) {
             // already a bean: annotated as one, or one for its scope, its qualifier, its advice or what is injected into
             // it. A second definition would make its lookup ambiguous
             return;
         }
-        if (element.getPrimaryConstructor().isEmpty()) {
+        if (BeanInjectionUtils.findBeanConstructor(element).isEmpty()) {
             context.warn("Vaadin cannot create " + element.getName() + ", which has no accessible constructor: it is not made a bean", element);
             return;
         }
-        // a class needs an annotation to become a bean on its own: the visitor creates its definition instead
-        element.addAssociatedBean(element);
+        // a class needs an annotation to become a bean on its own: the visitor creates its definition instead, with what the
+        // class inherits to be injected
+        element.addAssociatedBean(element).inject();
     }
 
     /**
