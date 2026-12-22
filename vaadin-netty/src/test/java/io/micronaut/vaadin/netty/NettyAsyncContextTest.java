@@ -369,7 +369,8 @@ class NettyAsyncContextTest {
             public void onError(AsyncEvent event) {
                 notified.complete(Thread.currentThread());
                 try {
-                    locked.await();
+                    // bounded, so that the test fails rather than hangs if this is the thread that counts down
+                    locked.await(5, TimeUnit.SECONDS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
