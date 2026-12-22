@@ -6,7 +6,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
-import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -69,12 +69,23 @@ final class PushClient implements AutoCloseable {
      * @return The body of the response, once the server answered the poll
      */
     String longPoll(String pushPath, Page page) throws Exception {
+        return longPollAsync(pushPath, page).get(30, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Polls the push endpoint of a page once, over long polling, without waiting for the answer.
+     *
+     * @param pushPath The path of the push endpoint
+     * @param page     The page
+     * @return The body of the response, once the server answered the poll
+     */
+    CompletableFuture<String> longPollAsync(String pushPath, Page page) {
         URI uri = URI.create("http://" + base + pushPath + "?v-r=push&v-uiId=" + page.uiId() + "&v-pushId=" + page.pushId()
             + "&X-Atmosphere-Transport=long-polling&X-Atmosphere-tracking-id=0");
-        HttpResponse<String> response = client.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(30)).build(),
-            HttpResponse.BodyHandlers.ofString());
-        assertEquals(200, response.statusCode(), response::body);
-        return response.body();
+        return client.sendAsync(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofString()).thenApply(response -> {
+            assertEquals(200, response.statusCode(), response::body);
+            return response.body();
+        });
     }
 
     @Override

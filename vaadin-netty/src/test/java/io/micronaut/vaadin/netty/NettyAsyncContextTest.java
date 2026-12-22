@@ -9,16 +9,21 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.channels.ClosedChannelException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Delayed;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -26,6 +31,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -59,7 +65,7 @@ class NettyAsyncContextTest {
     }
 
     private NettyAsyncContext asyncContext() {
-        request.setAsyncContextFactory(() -> new NettyAsyncContext(request, response, new ScheduledExecutorTaskScheduler(executor), executor));
+        request.setAsyncContextFactory(() -> new NettyAsyncContext(request, response, new ScheduledExecutorTaskScheduler(executor), executor, null));
         return (NettyAsyncContext) request.startAsync();
     }
 
@@ -219,7 +225,7 @@ class NettyAsyncContextTest {
             for (int attempt = 0; attempt < 500; attempt++) {
                 NettyHttpServletRequest raced = new NettyHttpServletRequest(HttpRequest.GET("/push"),
                     new ByteArrayInputStream(new byte[0]), servletContext, new TestSessionStore(), "", "/push");
-                raced.setAsyncContextFactory(() -> new NettyAsyncContext(raced, response, new ScheduledExecutorTaskScheduler(executor), executor));
+                raced.setAsyncContextFactory(() -> new NettyAsyncContext(raced, response, new ScheduledExecutorTaskScheduler(executor), executor, null));
                 NettyAsyncContext asyncContext = (NettyAsyncContext) raced.startAsync();
                 AtomicInteger completions = new AtomicInteger();
                 AtomicInteger timeouts = new AtomicInteger();
@@ -284,6 +290,75 @@ class NettyAsyncContextTest {
     }
 
     @Test
+    void aRequestThatNeverTimesOutSchedulesNothing() {
+        ScheduledThreadPoolExecutor timeouts = new ScheduledThreadPoolExecutor(1);
+        try {
+            NettyAsyncContext asyncContext = asyncContext(timeouts, null);
+            // what Atmosphere asks for when a request is suspended without a timeout
+            asyncContext.setTimeout(Integer.MAX_VALUE);
+            assertFalse(asyncContext.whenComplete().isDone());
+            assertTrue(timeouts.getQueue().isEmpty());
+        } finally {
+            timeouts.shutdownNow();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 1000", "2147483647, 1000", "5000, 1000", "500, 500"})
+    void aRequestWaitsNoLongerThanTheLimit(long timeout, long expected) {
+        ScheduledThreadPoolExecutor timeouts = new ScheduledThreadPoolExecutor(1);
+        try {
+            NettyAsyncContext asyncContext = asyncContext(timeouts, Duration.ofSeconds(1));
+            asyncContext.setTimeout(timeout);
+            asyncContext.whenComplete();
+            long delay = ((Delayed) timeouts.getQueue().element()).getDelay(TimeUnit.MILLISECONDS);
+            assertTrue(delay <= expected && delay > expected - 400, "delay " + delay);
+        } finally {
+            timeouts.shutdownNow();
+        }
+    }
+
+    @Test
+    void aClosedConnectionFailsTheRequest() {
+        NettyAsyncContext asyncContext = asyncContext();
+        CompletableFuture<Void> completion = asyncContext.whenComplete();
+        asyncContext.connectionClosed();
+        ExecutionException failure = assertThrows(ExecutionException.class, () -> completion.get(5, TimeUnit.SECONDS));
+        assertInstanceOf(ClosedChannelException.class, failure.getCause());
+    }
+
+    @Test
+    void aClosedConnectionCancelsTheTimeout() {
+        ScheduledThreadPoolExecutor timeouts = new ScheduledThreadPoolExecutor(1);
+        try {
+            NettyAsyncContext asyncContext = asyncContext(timeouts, Duration.ofMinutes(1));
+            CompletableFuture<Void> completion = asyncContext.whenComplete();
+            Future<?> timeout = (Future<?>) timeouts.getQueue().element();
+            asyncContext.connectionClosed();
+            assertThrows(ExecutionException.class, () -> completion.get(5, TimeUnit.SECONDS));
+            assertTrue(timeout.isCancelled());
+        } finally {
+            timeouts.shutdownNow();
+        }
+    }
+
+    @Test
+    void aConnectionClosedAfterTheResponseChangesNothing() {
+        NettyAsyncContext asyncContext = asyncContext();
+        CompletableFuture<Void> completion = asyncContext.whenComplete();
+        asyncContext.complete();
+        asyncContext.connectionClosed();
+        assertFalse(completion.isCompletedExceptionally());
+    }
+
+    private NettyAsyncContext asyncContext(ScheduledExecutorService timeouts, Duration maxTimeout) {
+        NettyHttpServletRequest fresh = freshRequest();
+        fresh.setAsyncContextFactory(() ->
+            new NettyAsyncContext(fresh, response, new ScheduledExecutorTaskScheduler(timeouts), executor, maxTimeout));
+        return (NettyAsyncContext) fresh.startAsync();
+    }
+
+    @Test
     void tasksRunOnTheExecutor() throws Exception {
         CompletableFuture<String> thread = new CompletableFuture<>();
         asyncContext().start(() -> thread.complete(Thread.currentThread().getName()));
@@ -298,7 +373,7 @@ class NettyAsyncContextTest {
             NettyHttpServletRequest fresh = new NettyHttpServletRequest(HttpRequest.GET("/push"),
                 new ByteArrayInputStream(new byte[0]), servletContext, new TestSessionStore(), "", "/push");
             fresh.setAsyncContextFactory(() -> new NettyAsyncContext(
-                fresh, response, new ScheduledExecutorTaskScheduler(schedulerExecutor), blockingExecutor));
+                fresh, response, new ScheduledExecutorTaskScheduler(schedulerExecutor), blockingExecutor, null));
             NettyAsyncContext asyncContext = (NettyAsyncContext) fresh.startAsync();
             asyncContext.setTimeout(10);
             CompletableFuture<String> timeoutThread = new CompletableFuture<>();
@@ -372,7 +447,7 @@ class NettyAsyncContextTest {
         };
         NettyHttpServletRequest fresh = new NettyHttpServletRequest(HttpRequest.GET("/download"),
             new ByteArrayInputStream(new byte[0]), servletContext, new TestSessionStore(), "", "/download");
-        fresh.setAsyncContextFactory(() -> new NettyAsyncContext(fresh, response, new ScheduledExecutorTaskScheduler(executor), rejecting));
+        fresh.setAsyncContextFactory(() -> new NettyAsyncContext(fresh, response, new ScheduledExecutorTaskScheduler(executor), rejecting, null));
         return (NettyAsyncContext) fresh.startAsync();
     }
 
@@ -394,7 +469,7 @@ class NettyAsyncContextTest {
         };
         NettyHttpServletRequest fresh = new NettyHttpServletRequest(HttpRequest.GET("/push"),
             new ByteArrayInputStream(new byte[0]), servletContext, new TestSessionStore(), "", "/push");
-        fresh.setAsyncContextFactory(() -> new NettyAsyncContext(fresh, response, new ScheduledExecutorTaskScheduler(executor), rejecting));
+        fresh.setAsyncContextFactory(() -> new NettyAsyncContext(fresh, response, new ScheduledExecutorTaskScheduler(executor), rejecting, null));
         NettyAsyncContext asyncContext = (NettyAsyncContext) fresh.startAsync();
         asyncContext.setTimeout(10);
         asyncContext.addListener(listener("listener"));
@@ -424,7 +499,7 @@ class NettyAsyncContextTest {
     private NettyHttpServletRequest freshRequest() {
         NettyHttpServletRequest fresh = new NettyHttpServletRequest(HttpRequest.GET("/push"),
             new ByteArrayInputStream(new byte[0]), servletContext, new TestSessionStore(), "", "/push");
-        fresh.setAsyncContextFactory(() -> new NettyAsyncContext(fresh, response, new ScheduledExecutorTaskScheduler(executor), executor));
+        fresh.setAsyncContextFactory(() -> new NettyAsyncContext(fresh, response, new ScheduledExecutorTaskScheduler(executor), executor, null));
         return fresh;
     }
 

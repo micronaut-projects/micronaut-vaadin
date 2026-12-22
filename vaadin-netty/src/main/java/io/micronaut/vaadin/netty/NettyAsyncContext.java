@@ -27,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.nio.channels.ClosedChannelException;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -79,12 +80,22 @@ final class NettyAsyncContext implements AsyncContext {
     private final AtomicReference<State> state = new AtomicReference<>(State.STARTED);
     private final AtomicReference<@Nullable ScheduledFuture<?>> timeoutTask = new AtomicReference<>();
     private volatile long timeout = DEFAULT_TIMEOUT;
+    private final @Nullable Duration maxTimeout;
     private final AtomicReference<Supplied> supplied;
 
+    /**
+     * @param request    The request
+     * @param response   Its response
+     * @param scheduler  Schedules the timeout
+     * @param executor   Runs the listeners when the request times out or fails
+     * @param maxTimeout The longest the request waits, whatever its timeout, if there is a limit
+     */
     NettyAsyncContext(NettyHttpServletRequest request,
                       NettyHttpServletResponse response,
                       TaskScheduler scheduler,
-                      Executor executor) {
+                      Executor executor,
+                      @Nullable Duration maxTimeout) {
+        this.maxTimeout = maxTimeout;
         this.request = request;
         this.response = response;
         this.scheduler = scheduler;
@@ -116,10 +127,11 @@ final class NettyAsyncContext implements AsyncContext {
      * @return Completes when the response can be sent
      */
     CompletableFuture<Void> whenComplete() {
-        if (timeout > 0 && state.get() == State.STARTED) {
+        Duration delay = effectiveTimeout();
+        if (delay != null && state.get() == State.STARTED) {
             ScheduledFuture<?> task;
             try {
-                task = scheduler.schedule(Duration.ofMillis(timeout), this::dispatchTimeout);
+                task = scheduler.schedule(delay, this::dispatchTimeout);
             } catch (RejectedExecutionException e) {
                 failed(e);
                 return completion;
@@ -131,6 +143,35 @@ final class NettyAsyncContext implements AsyncContext {
             }
         }
         return completion;
+    }
+
+    /**
+     * @return How long the request waits at most, {@code null} to wait until it completes
+     */
+    private @Nullable Duration effectiveTimeout() {
+        long millis = timeout;
+        // Atmosphere asks for the largest integer when a request has no timeout
+        if (millis <= 0 || millis >= Integer.MAX_VALUE) {
+            return maxTimeout;
+        }
+        Duration requested = Duration.ofMillis(millis);
+        return maxTimeout != null && maxTimeout.compareTo(requested) < 0 ? maxTimeout : requested;
+    }
+
+    /**
+     * The connection of the request closed: nobody receives the response, so the request fails instead of waiting. Runs
+     * on the executor, since the listeners block on the lock of the session.
+     */
+    void connectionClosed() {
+        if (state.get() != State.STARTED) {
+            return;
+        }
+        ClosedChannelException failure = new ClosedChannelException();
+        try {
+            executor.execute(() -> failed(failure));
+        } catch (RejectedExecutionException e) {
+            failed(failure);
+        }
     }
 
     /**
@@ -179,11 +220,15 @@ final class NettyAsyncContext implements AsyncContext {
         }
     }
 
-    private void completed() {
+    private void cancelTimeout() {
         ScheduledFuture<?> task = timeoutTask.get();
         if (task != null) {
             task.cancel(false);
         }
+    }
+
+    private void completed() {
+        cancelTimeout();
         for (Registration registration : listeners) {
             try {
                 registration.listener().onComplete(event(registration));
@@ -267,6 +312,7 @@ final class NettyAsyncContext implements AsyncContext {
         if (!state.compareAndSet(State.STARTED, State.COMPLETE)) {
             return;
         }
+        cancelTimeout();
         LOG.debug("An asynchronous request failed before it completed", failure);
         for (Registration registration : listeners) {
             try {
