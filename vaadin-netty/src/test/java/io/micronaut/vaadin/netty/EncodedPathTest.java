@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @MicronautTest
 @Property(name = "vaadin.production-mode", value = "true")
 @Property(name = "vaadin.eager-server-load", value = "true")
-@Property(name = "vaadin.exclude-urls", value = "/parameter/daily reports/**,/parameter/excluded/**")
+@Property(name = "vaadin.exclude-urls", value = "/parameter/daily reports,/parameter/excluded/**")
 class EncodedPathTest {
 
     private static final Pattern DOWNLOAD = Pattern.compile("VAADIN/dynamic/resource/[^\"\\\\]+");
@@ -74,8 +74,8 @@ class EncodedPathTest {
 
     @Test
     void anExclusionMatchesTheDecodedPath() throws Exception {
-        // answered by Micronaut, which has no such route, rather than by the view
-        assertEquals(404, get("/parameter/daily%20reports/today").statusCode());
+        // the view would show this one, as it shows any other: Micronaut answers instead, and has no such route
+        assertEquals(404, get("/parameter/daily%20reports").statusCode());
         // a path that Vaadin would refuse can be excluded too
         assertEquals(404, get("/parameter/excluded/a%2Fb").statusCode());
         assertEquals(200, get("/parameter/daily%20report").statusCode());
