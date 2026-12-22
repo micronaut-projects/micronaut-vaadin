@@ -41,6 +41,8 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpUpgradeHandler;
 import jakarta.servlet.http.Part;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -77,6 +79,7 @@ import java.util.function.Supplier;
  */
 final class NettyHttpServletRequest implements HttpServletRequest {
 
+    private static final Logger LOG = LoggerFactory.getLogger(NettyHttpServletRequest.class);
     private static final long SESSION_DELETE_TIMEOUT_SECONDS = 5;
 
     private final HttpRequest<?> request;
@@ -120,12 +123,20 @@ final class NettyHttpServletRequest implements HttpServletRequest {
     public Cookie @Nullable [] getCookies() {
         List<Cookie> cookies = request.getCookies().getAll().stream()
             .map(NettyHttpServletRequest::servletCookie)
+            .filter(Objects::nonNull)
             .toList();
         return cookies.isEmpty() ? null : cookies.toArray(Cookie[]::new);
     }
 
-    private static Cookie servletCookie(io.micronaut.http.cookie.Cookie cookie) {
-        Cookie servletCookie = new Cookie(cookie.getName(), cookie.getValue());
+    private static @Nullable Cookie servletCookie(io.micronaut.http.cookie.Cookie cookie) {
+        Cookie servletCookie;
+        try {
+            servletCookie = new Cookie(cookie.getName(), cookie.getValue());
+        } catch (IllegalArgumentException e) {
+            // the servlet API refuses some names that browsers send: as in a servlet container, the others are kept
+            LOG.debug("Ignored a cookie whose name the servlet API refuses");
+            return null;
+        }
         // what the browser sent: a request cookie keeps its attributes, the secure flag among them
         servletCookie.setSecure(cookie.isSecure());
         servletCookie.setHttpOnly(cookie.isHttpOnly());
