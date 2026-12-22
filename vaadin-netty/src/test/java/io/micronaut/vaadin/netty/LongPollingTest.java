@@ -100,7 +100,7 @@ class LongPollingTest {
         assertNull(VaadinNettyRuntime.maxAsyncTimeout(null));
     }
 
-    private static boolean isPushConnected(UI ui) {
+    static boolean isPushConnected(UI ui) {
         ui.getSession().lock();
         try {
             return ui.getInternals().getPushConnection().isConnected();
@@ -109,7 +109,7 @@ class LongPollingTest {
         }
     }
 
-    private static void await(BooleanSupplier condition) throws InterruptedException {
+    static void await(BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (!condition.getAsBoolean()) {
             assertTrue(System.nanoTime() < deadline, "Timed out");

@@ -26,10 +26,15 @@ final class PushClient implements AutoCloseable {
     private static final Pattern PUSH_ID = Pattern.compile("\"Vaadin-Push-ID\":\"([^\"]+)\"");
 
     // the cookies, and so the session, are shared by the pages this client opens, as by the tabs of a browser
-    private final HttpClient client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+    private final HttpClient client;
     private final String base;
 
     PushClient(int port) {
+        this(port, HttpClient.Version.HTTP_1_1);
+    }
+
+    PushClient(int port, HttpClient.Version version) {
+        this.client = HttpClient.newBuilder().version(version).cookieHandler(new CookieManager()).build();
         this.base = "localhost:" + port;
     }
 
@@ -77,13 +82,15 @@ final class PushClient implements AutoCloseable {
      *
      * @param pushPath The path of the push endpoint
      * @param page     The page
-     * @return The body of the response, once the server answered the poll
+     * @return The body of the response, once the server answered the poll. Cancelling it closes the connection of the poll,
+     * or resets its stream with HTTP/2
      */
     CompletableFuture<String> longPollAsync(String pushPath, Page page) {
         URI uri = URI.create("http://" + base + pushPath + "?v-r=push&v-uiId=" + page.uiId() + "&v-pushId=" + page.pushId()
             + "&X-Atmosphere-Transport=long-polling&X-Atmosphere-tracking-id=0");
         return client.sendAsync(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofString()).thenApply(response -> {
             assertEquals(200, response.statusCode(), response::body);
+            assertEquals(client.version(), response.version());
             return response.body();
         });
     }

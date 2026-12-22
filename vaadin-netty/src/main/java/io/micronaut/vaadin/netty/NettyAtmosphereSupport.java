@@ -22,6 +22,7 @@ import org.atmosphere.cpr.AtmosphereConfig;
 import org.atmosphere.cpr.AtmosphereRequest;
 import org.atmosphere.cpr.AtmosphereResourceImpl;
 import org.atmosphere.cpr.AtmosphereResponse;
+import org.atmosphere.cpr.FrameworkConfig;
 
 import jakarta.servlet.ServletException;
 import java.io.IOException;
@@ -57,6 +58,9 @@ public final class NettyAtmosphereSupport extends Servlet30CometSupport {
     @Override
     public Action service(AtmosphereRequest request, AtmosphereResponse response) throws IOException, ServletException {
         Action action = super.service(request, response);
+        if (request.getAttribute(FrameworkConfig.ASYNC_CONTEXT) instanceof NettyAsyncContext asyncContext) {
+            asyncContext.longPoll();
+        }
         if (request.getAttribute(RESUMED) != null) {
             endAsyncContext(request);
         }

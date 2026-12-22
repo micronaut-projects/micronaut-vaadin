@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -290,10 +291,11 @@ class NettyAsyncContextTest {
     }
 
     @Test
-    void aRequestThatNeverTimesOutSchedulesNothing() {
+    void aLongPollThatNeverTimesOutSchedulesNothing() {
         ScheduledThreadPoolExecutor timeouts = new ScheduledThreadPoolExecutor(1);
         try {
             NettyAsyncContext asyncContext = asyncContext(timeouts, null);
+            asyncContext.longPoll();
             // what Atmosphere asks for when a request is suspended without a timeout
             asyncContext.setTimeout(Integer.MAX_VALUE);
             assertFalse(asyncContext.whenComplete().isDone());
@@ -305,10 +307,11 @@ class NettyAsyncContextTest {
 
     @ParameterizedTest
     @CsvSource({"0, 1000", "2147483647, 1000", "5000, 1000", "500, 500"})
-    void aRequestWaitsNoLongerThanTheLimit(long timeout, long expected) {
+    void aLongPollWaitsNoLongerThanTheLimit(long timeout, long expected) {
         ScheduledThreadPoolExecutor timeouts = new ScheduledThreadPoolExecutor(1);
         try {
             NettyAsyncContext asyncContext = asyncContext(timeouts, Duration.ofSeconds(1));
+            asyncContext.longPoll();
             asyncContext.setTimeout(timeout);
             asyncContext.whenComplete();
             long delay = ((Delayed) timeouts.getQueue().element()).getDelay(TimeUnit.MILLISECONDS);
@@ -322,19 +325,78 @@ class NettyAsyncContextTest {
     void aClosedConnectionFailsTheRequest() {
         NettyAsyncContext asyncContext = asyncContext();
         CompletableFuture<Void> completion = asyncContext.whenComplete();
-        asyncContext.connectionClosed();
+        asyncContext.abandoned();
         ExecutionException failure = assertThrows(ExecutionException.class, () -> completion.get(5, TimeUnit.SECONDS));
         assertInstanceOf(ClosedChannelException.class, failure.getCause());
     }
 
+    @ParameterizedTest
+    @ValueSource(longs = {5000, Integer.MAX_VALUE, Integer.MAX_VALUE + 1L})
+    void anyOtherRequestKeepsItsTimeout(long timeout) {
+        for (Duration maxTimeout : new Duration[] {null, Duration.ofSeconds(1)}) {
+            ScheduledThreadPoolExecutor timeouts = new ScheduledThreadPoolExecutor(1);
+            try {
+                NettyAsyncContext asyncContext = asyncContext(timeouts, maxTimeout);
+                asyncContext.setTimeout(timeout);
+                assertFalse(asyncContext.whenComplete().isDone());
+                long delay = ((Delayed) timeouts.getQueue().element()).getDelay(TimeUnit.MILLISECONDS);
+                assertTrue(delay <= timeout && delay > timeout - 1000, () -> "waits " + delay);
+            } finally {
+                timeouts.shutdownNow();
+            }
+        }
+    }
+
     @Test
-    void aClosedConnectionCancelsTheTimeout() {
+    void aFailureThatTheExecutorRejectsLeavesTheCallingThread() throws Exception {
+        // the caller is the event loop of the connection: the listeners wait for the lock of the session
+        NettyAsyncContext asyncContext = rejectingAsyncContext(new NettyHttpServletResponse());
+        asyncContext.setTimeout(0);
+        CompletableFuture<Thread> notified = new CompletableFuture<>();
+        CountDownLatch locked = new CountDownLatch(1);
+        asyncContext.addListener(new AsyncListener() {
+            @Override
+            public void onComplete(AsyncEvent event) {
+                // not called
+            }
+
+            @Override
+            public void onTimeout(AsyncEvent event) {
+                // not called
+            }
+
+            @Override
+            public void onError(AsyncEvent event) {
+                notified.complete(Thread.currentThread());
+                try {
+                    locked.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+
+            @Override
+            public void onStartAsync(AsyncEvent event) {
+                // not called
+            }
+        });
+        CompletableFuture<Void> done = asyncContext.whenComplete();
+        asyncContext.abandoned();
+        // returned while the listener waits
+        assertNotEquals(Thread.currentThread(), notified.get(5, TimeUnit.SECONDS));
+        assertFalse(done.isDone());
+        locked.countDown();
+        assertThrows(ExecutionException.class, () -> done.get(5, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void anAbandonedRequestCancelsTheTimeout() {
         ScheduledThreadPoolExecutor timeouts = new ScheduledThreadPoolExecutor(1);
         try {
             NettyAsyncContext asyncContext = asyncContext(timeouts, Duration.ofMinutes(1));
             CompletableFuture<Void> completion = asyncContext.whenComplete();
             Future<?> timeout = (Future<?>) timeouts.getQueue().element();
-            asyncContext.connectionClosed();
+            asyncContext.abandoned();
             assertThrows(ExecutionException.class, () -> completion.get(5, TimeUnit.SECONDS));
             assertTrue(timeout.isCancelled());
         } finally {
@@ -343,11 +405,11 @@ class NettyAsyncContextTest {
     }
 
     @Test
-    void aConnectionClosedAfterTheResponseChangesNothing() {
+    void aRequestAbandonedAfterTheResponseChangesNothing() {
         NettyAsyncContext asyncContext = asyncContext();
         CompletableFuture<Void> completion = asyncContext.whenComplete();
         asyncContext.complete();
-        asyncContext.connectionClosed();
+        asyncContext.abandoned();
         assertFalse(completion.isCompletedExceptionally());
     }
 

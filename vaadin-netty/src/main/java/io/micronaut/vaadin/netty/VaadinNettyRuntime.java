@@ -41,8 +41,6 @@ import io.micronaut.vaadin.VaadinConfigurationProperties;
 import io.micronaut.vaadin.startup.VaadinStartup;
 import io.micronaut.websocket.WebSocketSession;
 import com.vaadin.flow.server.communication.JSR356WebsocketInitializer;
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.EventLoopGroup;
 import org.atmosphere.cpr.ApplicationConfig;
 import org.atmosphere.cpr.AtmosphereFramework;
@@ -229,10 +227,11 @@ final class VaadinNettyRuntime {
             servletRequest.setParts(parts);
         }
         NettyHttpServletResponse servletResponse = new NettyHttpServletResponse();
-        Channel channel = channelOf(request);
+        NettyHttpRequest<?> nettyRequest = NettyHttpRequest.findBodyRequest(request);
         // the event loop of the connection forgets a timeout once it is cancelled. The scheduler of the application keeps
         // it until it expires, and with it the request and its session: one for every update that is pushed
-        TaskScheduler timeouts = channel == null ? scheduler : new ScheduledExecutorTaskScheduler(channel.eventLoop());
+        TaskScheduler timeouts = nettyRequest == null ? scheduler
+            : new ScheduledExecutorTaskScheduler(nettyRequest.getChannelHandlerContext().channel().eventLoop());
         servletRequest.setAsyncContextFactory(() -> new NettyAsyncContext(servletRequest, servletResponse, timeouts, executor, maxAsyncTimeout));
         boolean releasedLater = false;
         try {
@@ -242,8 +241,9 @@ final class VaadinNettyRuntime {
                 return CompletableFuture.<HttpResponse<?>>completedFuture(servletResponse.toHttpResponse());
             }
             CompletableFuture<Void> completion = asyncContext.whenComplete();
-            if (channel != null) {
-                failWhenClosed(channel, asyncContext, completion);
+            if (nettyRequest != null) {
+                // with HTTP/2, a client resets the stream of the request, and keeps the connection for the others
+                nettyRequest.whenAbandoned(asyncContext::abandoned);
             }
             CompletionStage<HttpResponse<?>> response = completion
                 .whenComplete((done, failure) -> release.run())
@@ -263,26 +263,7 @@ final class VaadinNettyRuntime {
     }
 
     /**
-     * @param request A request
-     * @return The channel it was received on, if known
-     */
-    private static @Nullable Channel channelOf(HttpRequest<?> request) {
-        NettyHttpRequest<?> nettyRequest = NettyHttpRequest.findBodyRequest(request);
-        return nettyRequest == null ? null : nettyRequest.getChannelHandlerContext().channel();
-    }
-
-    /**
-     * Fails an asynchronous request when its connection closes before it completes. The channel, which serves other
-     * requests later, forgets about the request once it completes.
-     */
-    private static void failWhenClosed(Channel channel, NettyAsyncContext asyncContext, CompletableFuture<Void> completion) {
-        ChannelFutureListener listener = closed -> asyncContext.connectionClosed();
-        channel.closeFuture().addListener(listener);
-        completion.whenComplete((done, failure) -> channel.closeFuture().removeListener(listener));
-    }
-
-    /**
-     * The longest an asynchronous request waits: less than the server lets a connection idle, which would close the
+     * The longest a request of long polling waits: less than the server lets a connection idle, which would close the
      * connection under a request that waits for something to push. The client polls again when its poll ends.
      *
      * @param idleTimeout The idle timeout of the server

@@ -80,6 +80,7 @@ final class NettyAsyncContext implements AsyncContext {
     private final AtomicReference<State> state = new AtomicReference<>(State.STARTED);
     private final AtomicReference<@Nullable ScheduledFuture<?>> timeoutTask = new AtomicReference<>();
     private volatile long timeout = DEFAULT_TIMEOUT;
+    private volatile boolean longPoll;
     private final @Nullable Duration maxTimeout;
     private final AtomicReference<Supplied> supplied;
 
@@ -88,7 +89,7 @@ final class NettyAsyncContext implements AsyncContext {
      * @param response   Its response
      * @param scheduler  Schedules the timeout
      * @param executor   Runs the listeners when the request times out or fails
-     * @param maxTimeout The longest the request waits, whatever its timeout, if there is a limit
+     * @param maxTimeout The longest a request of long polling waits, whatever its timeout, if there is a limit
      */
     NettyAsyncContext(NettyHttpServletRequest request,
                       NettyHttpServletResponse response,
@@ -146,23 +147,31 @@ final class NettyAsyncContext implements AsyncContext {
     }
 
     /**
+     * Tells the context that Atmosphere suspended the request, until there is something to push. It asks for the largest
+     * integer when the request has no timeout, and the client polls again when its poll ends, so the poll ends before the
+     * server closes its connection. The timeout of any other request is the one the application asked for.
+     */
+    void longPoll() {
+        longPoll = true;
+    }
+
+    /**
      * @return How long the request waits at most, {@code null} to wait until it completes
      */
     private @Nullable Duration effectiveTimeout() {
         long millis = timeout;
-        // Atmosphere asks for the largest integer when a request has no timeout
-        if (millis <= 0 || millis >= Integer.MAX_VALUE) {
-            return maxTimeout;
+        Duration requested = millis <= 0 || longPoll && millis == Integer.MAX_VALUE ? null : Duration.ofMillis(millis);
+        if (!longPoll || maxTimeout == null) {
+            return requested;
         }
-        Duration requested = Duration.ofMillis(millis);
-        return maxTimeout != null && maxTimeout.compareTo(requested) < 0 ? maxTimeout : requested;
+        return requested == null || maxTimeout.compareTo(requested) < 0 ? maxTimeout : requested;
     }
 
     /**
-     * The connection of the request closed: nobody receives the response, so the request fails instead of waiting. Runs
-     * on the executor, since the listeners block on the lock of the session.
+     * The client went away: it closed the connection of the request, or reset its HTTP/2 stream. Nobody receives the
+     * response, so the request fails instead of waiting.
      */
-    void connectionClosed() {
+    void abandoned() {
         if (state.get() != State.STARTED) {
             return;
         }
@@ -170,8 +179,16 @@ final class NettyAsyncContext implements AsyncContext {
         try {
             executor.execute(() -> failed(failure));
         } catch (RejectedExecutionException e) {
-            failed(failure);
+            failOnNewThread(failure);
         }
+    }
+
+    /**
+     * Fails the request when the executor rejects the task that would. The caller may be an event loop, which must not
+     * wait for the lock of the session, that the listeners take, nor delete a file.
+     */
+    private void failOnNewThread(Throwable failure) {
+        Thread.ofVirtual().name("vaadin-async-failure").start(() -> failed(failure));
     }
 
     /**
@@ -297,7 +314,7 @@ final class NettyAsyncContext implements AsyncContext {
         try {
             executor.execute(this::timeout);
         } catch (RejectedExecutionException e) {
-            failed(e);
+            failOnNewThread(e);
         }
     }
 
