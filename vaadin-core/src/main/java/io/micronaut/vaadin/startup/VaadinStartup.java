@@ -92,15 +92,7 @@ public class VaadinStartup {
         new LookupServletContainerInitializer().process(lookupTypes, servletContext);
 
         Set<Class<?>> types = typeIndex.getTypes();
-        List<ClassLoaderAwareServletContainerInitializer> initializers = List.of(
-            new RouteRegistryInitializer(),
-            new ErrorNavigationTargetInitializer(),
-            new VaadinAppShellInitializer(),
-            new WebComponentConfigurationRegistryInitializer(),
-            new AnnotationValidator(),
-            new WebComponentExporterAwareValidator()
-        );
-        for (ClassLoaderAwareServletContainerInitializer initializer : initializers) {
+        for (ClassLoaderAwareServletContainerInitializer initializer : initializers()) {
             // the lookup is in place, so the initializers run straight away rather than through onStartup,
             // which also expects the servlet context to have a class loader
             initializer.process(handledTypes(initializer, types), servletContext);
@@ -111,6 +103,21 @@ public class VaadinStartup {
             && !ApplicationConfiguration.get(new VaadinServletContext(servletContext)).isProductionMode()) {
             DevModeStartup.initialize(typeIndex.getDevelopmentTypes(), servletContext);
         }
+    }
+
+    /**
+     * @return The initializers of Vaadin that run once its lookup is in place, in order. A test checks them against those
+     * of the Vaadin version in use
+     */
+    static List<ClassLoaderAwareServletContainerInitializer> initializers() {
+        return List.of(
+            new RouteRegistryInitializer(),
+            new ErrorNavigationTargetInitializer(),
+            new VaadinAppShellInitializer(),
+            new WebComponentConfigurationRegistryInitializer(),
+            new AnnotationValidator(),
+            new WebComponentExporterAwareValidator()
+        );
     }
 
     /**

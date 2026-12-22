@@ -5,13 +5,11 @@ import com.vaadin.flow.router.Layout;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
-import com.vaadin.flow.server.startup.AnnotationValidator;
 import com.vaadin.flow.server.startup.ErrorNavigationTargetInitializer;
 import com.vaadin.flow.server.startup.LookupServletContainerInitializer;
 import com.vaadin.flow.server.startup.RouteRegistryInitializer;
 import com.vaadin.flow.server.startup.VaadinAppShellInitializer;
 import com.vaadin.flow.server.startup.WebComponentConfigurationRegistryInitializer;
-import com.vaadin.flow.server.startup.WebComponentExporterAwareValidator;
 import jakarta.servlet.ServletContainerInitializer;
 import jakarta.servlet.annotation.HandlesTypes;
 import org.junit.jupiter.api.Test;
@@ -63,11 +61,10 @@ class HandledTypesTest {
             .map(ServiceLoader.Provider::type)
             .filter(type -> type.getName().startsWith("com.vaadin.flow.server.startup."))
             .collect(Collectors.toSet());
-        // those of VaadinStartup
-        assertEquals(Set.of(LookupServletContainerInitializer.class, RouteRegistryInitializer.class,
-            ErrorNavigationTargetInitializer.class, VaadinAppShellInitializer.class,
-            WebComponentConfigurationRegistryInitializer.class, AnnotationValidator.class,
-            WebComponentExporterAwareValidator.class), initializers);
+        Set<Class<?>> run = VaadinStartup.initializers().stream().map(Object::getClass).collect(Collectors.toSet());
+        // runs first, with the services of the lookup rather than with the types of the index
+        run.add(LookupServletContainerInitializer.class);
+        assertEquals(initializers, run);
     }
 
     private static Stream<Class<?>> handledTypes(Class<? extends ServletContainerInitializer> initializer) {

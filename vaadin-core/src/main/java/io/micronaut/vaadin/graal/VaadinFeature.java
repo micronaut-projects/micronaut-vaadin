@@ -225,7 +225,8 @@ public final class VaadinFeature implements Feature {
     private static void registerHierarchy(Class<?> type) {
         registerAll(type);
         try {
-            RuntimeReflection.register(type.getMethods());
+            // Vaadin lists the public methods, with those that the interface inherits
+            RuntimeReflection.registerAllMethods(type);
         } catch (LinkageError _) {
             // a class that refers to a library that is not on the class path
         }
