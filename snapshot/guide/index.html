@@ -644,7 +644,7 @@ void "reads the Vaadin configuration"() {
 <p>views, annotated with <code>@Route</code></p>
 </li>
 <li>
-<p>automatic layouts, annotated with <code>@Layout</code></p>
+<p>layouts, annotated with <code>@Layout</code> or implementing <code>RouterLayout</code></p>
 </li>
 <li>
 <p>error views, implementing <code>HasErrorParameter</code></p>
@@ -659,6 +659,18 @@ void "reads the Vaadin configuration"() {
 </div>
 <div class="paragraph">
 <p>These beans also tell the application which Vaadin types it has, so Vaadin starts without scanning the classpath.</p>
+</div>
+<div class="admonitionblock tip">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-tip" title="Tip"></i>
+</td>
+<td class="content">
+Annotate a Java class with <code>@Bean</code> when it extends a layout, an error view or an application shell with <code>@Inject</code> members, or when its only annotation is a scope or a qualifier of another library. It is a bean without it too. But unless Micronaut processes the class for another reason, such as an annotation processor that asks for that scope or qualifier, its definition is created at the end of the compilation. This turns off Gradle&#8217;s incremental annotation processing: a later change compiles more classes than it needs to.
+</td>
+</tr>
+</table>
 </div>
 <div class="paragraph">
 <p>A view receives its dependencies through its constructor:</p>
