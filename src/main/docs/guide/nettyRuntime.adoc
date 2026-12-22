@@ -16,7 +16,7 @@ Vaadin keeps its state in a session of https://micronaut-projects.github.io/micr
 
 === Responses
 
-Vaadin's response is buffered until Vaadin has written it. A body larger than 256 KiB, a download for example, is spooled to a temporary file, which only the user running the application may read, and deleted once it is sent. The file is created in `java.io.tmpdir`, whose volume must keep a file to its owner with POSIX permissions or an access control list: where it cannot, no file is created, and a response larger than 256 KiB fails.
+Vaadin's response is buffered until Vaadin has written it. A body larger than 256 KiB, a download for example, is spooled to a temporary file in `java.io.tmpdir` and deleted once it is sent. Netty writes response data to disk only after it verifies owner-only access: the empty file is restricted to the user running the application, with POSIX permissions or an access control list, and its permissions are read back. A volume may advertise those permissions yet not keep them; when the check fails, the file is deleted before any data is written to it, and a response larger than 256 KiB fails.
 
 === Push
 
