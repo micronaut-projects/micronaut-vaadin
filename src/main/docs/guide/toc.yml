@@ -2,5 +2,6 @@ introduction:
   title: Introduction
 quickStart:
   title: Quick Start
+security: Security
 repository: Repository
 releaseHistory: Release History

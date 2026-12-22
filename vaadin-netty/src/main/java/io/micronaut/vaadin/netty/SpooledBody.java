@@ -208,18 +208,46 @@ final class SpooledBody extends OutputStream {
     }
 
     private void discardFile() {
+        OutputStream out = fileOut;
+        Path spool = file;
+        file = null;
+        fileOut = null;
         try {
-            if (fileOut != null) {
-                fileOut.close();
-            }
-            if (file != null) {
-                Files.deleteIfExists(file);
-            }
+            delete(out, spool);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot delete the spooled body of a response", e);
-        } finally {
-            file = null;
-            fileOut = null;
+        }
+    }
+
+    /**
+     * Closes the stream of a spooled file and deletes the file, even when the stream cannot be closed.
+     *
+     * @param out   The stream that writes the file, if it is open
+     * @param spool The file, if there is one
+     * @throws IOException The first failure, with the one of the deletion suppressed when both fail
+     */
+    static void delete(@Nullable OutputStream out, @Nullable Path spool) throws IOException {
+        IOException failure = null;
+        if (out != null) {
+            try {
+                out.close();
+            } catch (IOException e) {
+                failure = e;
+            }
+        }
+        if (spool != null) {
+            try {
+                Files.deleteIfExists(spool);
+            } catch (IOException e) {
+                if (failure == null) {
+                    failure = e;
+                } else {
+                    failure.addSuppressed(e);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
         }
     }
 

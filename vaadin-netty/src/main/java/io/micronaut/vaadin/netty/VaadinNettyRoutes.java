@@ -74,6 +74,8 @@ final class VaadinNettyRoutes implements HttpRoutes {
 
     private void route(HttpRouteGroup group, String uri) {
         group.any(uri)
+            // tells Vaadin's routes from those of the application, see VaadinNettyRoute
+            .annotationMetadata(VaadinNettyRoute.ELEMENT)
             // Vaadin reads every kind of body itself, uploads included
             .consumesAll()
             // every other route matching a request wins: the controllers of the application, and the endpoints of
