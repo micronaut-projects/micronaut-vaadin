@@ -50,9 +50,11 @@
                                 
                                 <div class="toc-item" style="margin-left:0"><a href="#quickStart"><strong>2</strong><span>Quick Start</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#repository"><strong>3</strong><span>Repository</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#security"><strong>3</strong><span>Security</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#releaseHistory"><strong>4</strong><span>Release History</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#repository"><strong>4</strong><span>Repository</span></a></div>
+                                
+                                <div class="toc-item" style="margin-left:0"><a href="#releaseHistory"><strong>5</strong><span>Release History</span></a></div>
                                 
                             </div>
                         </div>
@@ -87,9 +89,11 @@
         
         <div class="toc-item" style="margin-left:0px" id="toc-item-quickStart"><a href="#quickStart"><strong>2</strong><span>Quick Start</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-repository"><a href="#repository"><strong>3</strong><span>Repository</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-security"><a href="#security"><strong>3</strong><span>Security</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-releaseHistory"><a href="#releaseHistory"><strong>4</strong><span>Release History</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-repository"><a href="#repository"><strong>4</strong><span>Repository</span></a></div>
+        
+        <div class="toc-item" style="margin-left:0px" id="toc-item-releaseHistory"><a href="#releaseHistory"><strong>5</strong><span>Release History</span></a></div>
         
         </div>
     </div>
@@ -492,7 +496,416 @@ void "reads the Vaadin configuration"() {
 <p>Other forms, such as an exact path, are rejected at startup. Paths are relative to the context path of the server (<code>micronaut.server.context-path</code>), when one is set.</p>
 </div>
 
-<h1 id="repository"><a class="anchor" href="#repository"></a>3 Repository</h1>
+<h1 id="security"><a class="anchor" href="#security"></a>3 Security</h1>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/security.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>The <code>micronaut-vaadin-security</code> module checks the access to Vaadin views with the users of <a href="https://micronaut-projects.github.io/micronaut-security/latest/guide/">Micronaut Security</a>. Add it next to the runtime of your application, <code>micronaut-vaadin-netty</code> or <code>micronaut-vaadin-servlet</code>:</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-security")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.vaadin&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-vaadin-security&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-security"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>The module brings in Micronaut Security. Add the authentication your application uses too, for example <code>micronaut-security-jwt</code> for a token in a cookie, or <code>micronaut-security-session</code> for an authentication kept in the session.</p>
+</div>
+<div class="sect2">
+<h3 id="_access_to_views">Access to views</h3>
+<div class="paragraph">
+<p>By default, Vaadin checks every navigation against the access annotations of the view:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>@AnonymousAllowed</code> (<code>com.vaadin.flow.server.auth.AnonymousAllowed</code>): everyone, signed in or not.</p>
+</li>
+<li>
+<p><code>@PermitAll</code>: every signed in user.</p>
+</li>
+<li>
+<p><code>@RolesAllowed</code>: signed in users with one of the roles, the roles of the user&#8217;s <code>Authentication</code>.</p>
+</li>
+<li>
+<p><code>@DenyAll</code>: nobody.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>A view without one of these annotations is denied to everyone, so annotate every view, including the login view:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view for administrators</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Route("admin")
+@RolesAllowed("ADMIN")
+public class AdminView extends VerticalLayout {
+    public AdminView(AuthenticationContext authentication) { // <b class="conum">(1)</b>
+        add(new Span("Admin area for " + authentication.getName().orElse("nobody")),
+            new Button("Log out", event -&gt; authentication.logout())); // <b class="conum">(2)</b>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view for administrators</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">@Route("admin")
+@RolesAllowed("ADMIN")
+class AdminView(authentication: AuthenticationContext) : VerticalLayout() { // <b class="conum">(1)</b>
+    init {
+        add(Span("Admin area for " + authentication.name.orElse("nobody")),
+            Button("Log out") { authentication.logout() }) // <b class="conum">(2)</b>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view for administrators</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">@Route("admin")
+@RolesAllowed("ADMIN")
+class AdminView extends VerticalLayout {
+    AdminView(AuthenticationContext authentication) { // <b class="conum">(1)</b>
+        add(new Span("Admin area for " + authentication.name.orElse("nobody")),
+            new Button("Log out", { authentication.logout() })) // <b class="conum">(2)</b>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td><code>AuthenticationContext</code> tells views who the user of the current request is: <code>getAuthentication()</code>, <code>isAuthenticated()</code>, <code>getName()</code> and <code>hasRole(String)</code>.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td><code>logout()</code> signs the user out (see below).</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>When a signed in user may not see a view, Vaadin answers with an error; in production mode, it answers as for a view that does not exist. An anonymous user who may not see a view is taken to the login view, if one is configured.</p>
+</div>
+<div class="paragraph">
+<p>Within a view, <code>VaadinRequest.isUserInRole</code> answers with the same roles as the access control, on Netty and on a servlet container. On a servlet container, the module authenticates Vaadin&#8217;s requests with the authentication fetchers of Micronaut Security, which only run for Micronaut&#8217;s own routes there.</p>
+</div>
+<div class="paragraph">
+<p>To change the access control, define a <code>NavigationAccessChecker</code> bean to add a check, or a <code>NavigationAccessControl</code> bean to replace it. <code>MicronautNavigationAccessControl</code> is the access control of Vaadin with the users of Micronaut Security, to extend.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_login_and_logout">Login and logout</h3>
+<div class="paragraph">
+<p>The access control is configured under <code>vaadin.security</code>:</p>
+</div>
+<div class="openblock">
+<div class="content">
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">vaadin.security.enabled=true
+vaadin.security.login-view=/login
+vaadin.security.logout-path=/logout</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">vaadin:
+  security:
+    enabled: true
+    login-view: /login
+    logout-path: /logout</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[vaadin.security]
+enabled = true
+login-view = "/login"
+logout-path = "/logout"</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">vaadin {
+  security {
+    enabled = true
+    loginView = "/login"
+    logoutPath = "/logout"
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
+  vaadin {
+    security {
+      enabled = true
+      login-view = "/login"
+      logout-path = "/logout"
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
+  "vaadin": {
+    "security": {
+      "enabled": true,
+      "login-view": "/login",
+      "logout-path": "/logout"
+    }
+  }
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 1. Vaadin security configuration</caption>
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 33.3333%;">
+<col style="width: 33.3334%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Property</th>
+<th class="tableblock halign-left valign-top">Default</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>vaadin.security.enabled</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether Vaadin checks the access to its views. Set it to <code>false</code> to turn off the access control of views.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>vaadin.security.login-view</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">none</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The path where an anonymous user who navigates to a view that needs authentication is taken. When the path is the route of a view whose route has no parameters, Vaadin navigates to that view; any other path is a URL the browser goes to, such as a login page that is not a Vaadin view. Without it, the user gets an access denied error.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>vaadin.security.logout-path</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/logout</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The path the browser goes to when a view calls <code>AuthenticationContext.logout()</code>: the logout endpoint of Micronaut Security. The browser posts a form to it, below the context path of the application, and the Vaadin session is closed. The endpoint takes a <code>POST</code>, as Micronaut Security does by default.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>A login view can post Vaadin&#8217;s <code>LoginForm</code> to the login endpoint of Micronaut Security, which redirects as <code>micronaut.security.redirect.login-success</code> and <code>micronaut.security.redirect.login-failure</code> say:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A login view</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Route("login")
+@AnonymousAllowed
+public class LoginView extends VerticalLayout implements BeforeEnterObserver {
+
+    private final LoginForm login = new LoginForm();
+
+    public LoginView() {
+        login.setAction("login"); // <b class="conum">(1)</b>
+        add(login);
+    }
+
+    @Override
+    public void beforeEnter(BeforeEnterEvent event) {
+        login.setError(event.getLocation().getQueryParameters().getParameters().containsKey("error")); // <b class="conum">(2)</b>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A login view</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">@Route("login")
+@AnonymousAllowed
+class LoginView : VerticalLayout(), BeforeEnterObserver {
+
+    private val login = LoginForm()
+
+    init {
+        login.action = "login" // <b class="conum">(1)</b>
+        add(login)
+    }
+
+    override fun beforeEnter(event: BeforeEnterEvent) {
+        login.isError = event.location.queryParameters.parameters.containsKey("error") // <b class="conum">(2)</b>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A login view</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">@Route("login")
+@AnonymousAllowed
+class LoginView extends VerticalLayout implements BeforeEnterObserver {
+
+    private final LoginForm login = new LoginForm()
+
+    LoginView() {
+        login.action = "login" // <b class="conum">(1)</b>
+        add(login)
+    }
+
+    @Override
+    void beforeEnter(BeforeEnterEvent event) {
+        login.error = event.location.queryParameters.parameters.containsKey("error") // <b class="conum">(2)</b>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>The form posts to the <code>/login</code> endpoint of Micronaut Security.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td>Shows an error after <code>micronaut.security.redirect.login-failure</code> redirects to <code>/login?error</code>.</td>
+</tr>
+</table>
+</div>
+<div class="openblock">
+<div class="content">
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">vaadin.security.login-view=/login
+micronaut.security.authentication=cookie
+micronaut.security.redirect.login-success=/admin
+micronaut.security.redirect.login-failure=/login?error
+micronaut.security.redirect.logout=/</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">vaadin:
+  security:
+    login-view: /login
+micronaut:
+  security:
+    authentication: cookie
+    redirect:
+      login-success: /admin
+      login-failure: /login?error
+      logout: /</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[vaadin.security]
+login-view = "/login"
+
+[micronaut.security]
+authentication = "cookie"
+
+[micronaut.security.redirect]
+login-success = "/admin"
+login-failure = "/login?error"
+logout = "/"</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">vaadin {
+  security {
+    loginView = "/login"
+  }
+}
+micronaut {
+  security {
+    authentication = "cookie"
+    redirect {
+      loginSuccess = "/admin"
+      loginFailure = "/login?error"
+      logout = "/"
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
+  vaadin {
+    security {
+      login-view = "/login"
+    }
+  }
+  micronaut {
+    security {
+      authentication = "cookie"
+      redirect {
+        login-success = "/admin"
+        login-failure = "/login?error"
+        logout = "/"
+      }
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
+  "vaadin": {
+    "security": {
+      "login-view": "/login"
+    }
+  },
+  "micronaut": {
+    "security": {
+      "authentication": "cookie",
+      "redirect": {
+        "login-success": "/admin",
+        "login-failure": "/login?error",
+        "logout": "/"
+      }
+    }
+  }
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<h1 id="repository"><a class="anchor" href="#repository"></a>4 Repository</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/repository.adoc"'>
@@ -508,7 +921,7 @@ void "reads the Vaadin configuration"() {
 <p><a href="https://github.com/micronaut-projects/micronaut-vaadin">https://github.com/micronaut-projects/micronaut-vaadin</a></p>
 </div>
 
-<h1 id="releaseHistory"><a class="anchor" href="#releaseHistory"></a>4 Release History</h1>
+<h1 id="releaseHistory"><a class="anchor" href="#releaseHistory"></a>5 Release History</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/releaseHistory.adoc"'>

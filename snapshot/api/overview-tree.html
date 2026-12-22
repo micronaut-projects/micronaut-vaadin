@@ -59,6 +59,7 @@ loadScripts(document, 'script');</script>
 <li><a href="io/micronaut/vaadin/netty/package-tree.html">io.micronaut.vaadin.netty</a>, </li>
 <li><a href="io/micronaut/vaadin/netty/graal/package-tree.html">io.micronaut.vaadin.netty.graal</a>, </li>
 <li><a href="io/micronaut/vaadin/processor/package-tree.html">io.micronaut.vaadin.processor</a>, </li>
+<li><a href="io/micronaut/vaadin/security/package-tree.html">io.micronaut.vaadin.security</a>, </li>
 <li><a href="io/micronaut/vaadin/servlet/package-tree.html">io.micronaut.vaadin.servlet</a>, </li>
 <li><a href="io/micronaut/vaadin/startup/package-tree.html">io.micronaut.vaadin.startup</a></li>
 </ul>
@@ -82,6 +83,7 @@ loadScripts(document, 'script');</script>
 <li class="circle">io.micronaut.vaadin.info.<a href="io/micronaut/vaadin/info/MicronautVaadinCoreModuleInfo.html" class="type-name-link" title="class in io.micronaut.vaadin.info">MicronautVaadinCoreModuleInfo</a></li>
 <li class="circle">io.micronaut.vaadin.info.<a href="io/micronaut/vaadin/info/MicronautVaadinNettyModuleInfo.html" class="type-name-link" title="class in io.micronaut.vaadin.info">MicronautVaadinNettyModuleInfo</a></li>
 <li class="circle">io.micronaut.vaadin.info.<a href="io/micronaut/vaadin/info/MicronautVaadinProcessorModuleInfo.html" class="type-name-link" title="class in io.micronaut.vaadin.info">MicronautVaadinProcessorModuleInfo</a></li>
+<li class="circle">io.micronaut.vaadin.info.<a href="io/micronaut/vaadin/info/MicronautVaadinSecurityModuleInfo.html" class="type-name-link" title="class in io.micronaut.vaadin.info">MicronautVaadinSecurityModuleInfo</a></li>
 <li class="circle">io.micronaut.vaadin.info.<a href="io/micronaut/vaadin/info/MicronautVaadinServletModuleInfo.html" class="type-name-link" title="class in io.micronaut.vaadin.info">MicronautVaadinServletModuleInfo</a></li>
 </ul>
 </li>
@@ -94,6 +96,7 @@ loadScripts(document, 'script');</script>
 </li>
 </ul>
 </li>
+<li class="circle">io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/AuthenticationContext.html" class="type-name-link" title="class in io.micronaut.vaadin.security">AuthenticationContext</a></li>
 <li class="circle">com.vaadin.browserless.BaseBrowserlessTest
 <ul>
 <li class="circle">io.micronaut.vaadin.browserless.<a href="io/micronaut/vaadin/browserless/MicronautBrowserlessTest.html" class="type-name-link" title="class in io.micronaut.vaadin.browserless">MicronautBrowserlessTest</a> (implements com.vaadin.browserless.TesterWrappers)</li>
@@ -128,12 +131,20 @@ loadScripts(document, 'script');</script>
 <li class="circle">io.micronaut.vaadin.<a href="io/micronaut/vaadin/MicronautLookupInitializer.html" class="type-name-link" title="class in io.micronaut.vaadin">MicronautLookupInitializer</a></li>
 </ul>
 </li>
+<li class="circle">com.vaadin.flow.server.auth.NavigationAccessControl (implements com.vaadin.flow.router.BeforeEnterListener)
+<ul>
+<li class="circle">io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/MicronautNavigationAccessControl.html" class="type-name-link" title="class in io.micronaut.vaadin.security">MicronautNavigationAccessControl</a></li>
+</ul>
+</li>
 <li class="circle">io.micronaut.vaadin.processor.<a href="io/micronaut/vaadin/processor/RouteAnnotationMapper.html" class="type-name-link" title="class in io.micronaut.vaadin.processor">RouteAnnotationMapper</a> (implements io.micronaut.inject.annotation.NamedAnnotationMapper)</li>
 <li class="circle">io.micronaut.vaadin.<a href="io/micronaut/vaadin/TranslationLocales.html" class="type-name-link" title="class in io.micronaut.vaadin">TranslationLocales</a></li>
 <li class="circle">io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinConfigurationProperties.html" class="type-name-link" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></li>
 <li class="circle">io.micronaut.vaadin.graal.<a href="io/micronaut/vaadin/graal/VaadinFeature.html" class="type-name-link" title="class in io.micronaut.vaadin.graal">VaadinFeature</a> (implements org.graalvm.nativeimage.hosted.Feature)</li>
 <li class="circle">io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinInitParameters.html" class="type-name-link" title="class in io.micronaut.vaadin">VaadinInitParameters</a></li>
 <li class="circle">io.micronaut.vaadin.netty.graal.<a href="io/micronaut/vaadin/netty/graal/VaadinNettyFeature.html" class="type-name-link" title="class in io.micronaut.vaadin.netty.graal">VaadinNettyFeature</a> (implements org.graalvm.nativeimage.hosted.Feature)</li>
+<li class="circle">io.micronaut.vaadin.netty.<a href="io/micronaut/vaadin/netty/VaadinNettyRoute.html" class="type-name-link" title="class in io.micronaut.vaadin.netty">VaadinNettyRoute</a> (implements io.micronaut.core.annotation.AnnotationMetadataProvider)</li>
+<li class="circle">io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" class="type-name-link" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a> (implements io.micronaut.core.util.Toggleable)</li>
+<li class="circle">io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityFactory.html" class="type-name-link" title="class in io.micronaut.vaadin.security">VaadinSecurityFactory</a></li>
 <li class="circle">com.vaadin.flow.server.VaadinService (implements java.io.<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/Serializable.html" title="class or interface in java.io" class="external-link">Serializable</a>)
 <ul>
 <li class="circle">com.vaadin.flow.server.VaadinServletService

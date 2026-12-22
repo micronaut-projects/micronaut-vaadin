@@ -6,5 +6,6 @@ io.micronaut.vaadin.info
 io.micronaut.vaadin.netty
 io.micronaut.vaadin.netty.graal
 io.micronaut.vaadin.processor
+io.micronaut.vaadin.security
 io.micronaut.vaadin.servlet
 io.micronaut.vaadin.startup

@@ -118,6 +118,50 @@
 </table>
 <div style="page-break-after: always;"></div>
 </div>
+<div class="sect2">
+<h3 id="_micronaut_vaadin_security_config_properties">Micronaut Vaadin Security Config Properties</h3>
+<a id="io.micronaut.vaadin.security.VaadinSecurityConfiguration" href="#io.micronaut.vaadin.security.VaadinSecurityConfiguration">&#128279;</a>
+<table class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 2. Configuration Properties for <a href="../api/io/micronaut/vaadin/security/VaadinSecurityConfiguration.html">VaadinSecurityConfiguration</a></caption>
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Property</th>
+<th class="tableblock halign-left valign-top">Type</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Default value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>vaadin.security.enabled</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether Vaadin checks the access to its views. Default value: true.</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>vaadin.security.login-view</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The path of the view, or of another page, where an anonymous user who navigates to a view that needs
+ authentication is taken. Without it, the user gets an access denied error.</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>vaadin.security.logout-path</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The path the browser goes to when the user signs out with {@link AuthenticationContext#logout()}: the
+ logout endpoint of Micronaut Security. Default value: "/logout".</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+</tbody>
+</table>
+<div style="page-break-after: always;"></div>
+</div>
         </div>
     </div>
 </body>

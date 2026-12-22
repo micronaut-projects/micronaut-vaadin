@@ -55,35 +55,46 @@ loadScripts(document, 'script');</script>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Class</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/graal/JarClasses.html" title="class in io.micronaut.vaadin.graal">JarClasses</a></div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/security/AuthenticationContext.html" title="class in io.micronaut.vaadin.security">AuthenticationContext</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="block">The user of the current Vaadin request, for views and the beans they use: who is signed in, with which
+roles, and how to sign out.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/graal/JarClasses.html" title="class in io.micronaut.vaadin.graal">JarClasses</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Lists the classes of a library, packaged in a jar or unpacked in a directory, at native image build time,
 for the libraries that load their own classes by name.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/processor/LayoutAnnotationMapper.html" title="class in io.micronaut.vaadin.processor">LayoutAnnotationMapper</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/processor/LayoutAnnotationMapper.html" title="class in io.micronaut.vaadin.processor">LayoutAnnotationMapper</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Makes a class annotated with <code>@Layout</code> a bean, so that layouts receive dependency injection.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/MicronautApplicationConfigurationFactory.html" title="class in io.micronaut.vaadin">MicronautApplicationConfigurationFactory</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/MicronautApplicationConfigurationFactory.html" title="class in io.micronaut.vaadin">MicronautApplicationConfigurationFactory</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Creates Vaadin's application-wide configuration with the initialization parameters of the application
 configuration, under the <code>vaadin</code> prefix, as <a href="io/micronaut/vaadin/MicronautVaadinServlet.html" title="class in io.micronaut.vaadin"><code>MicronautVaadinServlet</code></a> does for each
 servlet.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/browserless/MicronautBrowserlessTest.html" title="class in io.micronaut.vaadin.browserless">MicronautBrowserlessTest</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/browserless/MicronautBrowserlessTest.html" title="class in io.micronaut.vaadin.browserless">MicronautBrowserlessTest</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Base class of browserless UI tests for Micronaut Vaadin applications.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/MicronautInstantiator.html" title="class in io.micronaut.vaadin">MicronautInstantiator</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/MicronautInstantiator.html" title="class in io.micronaut.vaadin">MicronautInstantiator</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Creates the views, layouts and other components of Vaadin with the Micronaut bean context, so they
 receive dependency injection.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/MicronautLookupInitializer.html" title="class in io.micronaut.vaadin">MicronautLookupInitializer</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/MicronautLookupInitializer.html" title="class in io.micronaut.vaadin">MicronautLookupInitializer</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Initializes Vaadin's <code>Lookup</code> so that beans provide Vaadin's services: a bean that implements a
 service type, for example <code>com.vaadin.flow.di.ResourceProvider</code>, replaces Vaadin's own
 implementation.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/security/MicronautNavigationAccessControl.html" title="class in io.micronaut.vaadin.security">MicronautNavigationAccessControl</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="block">Vaadin's access control of views with the authentication of Micronaut Security: the user is the
+principal of the request, which Micronaut Security authenticates, and the roles are the roles of its
+<code>Authentication</code>.</div>
 </div>
 <div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/info/MicronautVaadinBrowserlessTestModuleInfo.html" title="class in io.micronaut.vaadin.info">MicronautVaadinBrowserlessTestModuleInfo</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
@@ -93,70 +104,72 @@ implementation.</div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
 <div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/info/MicronautVaadinProcessorModuleInfo.html" title="class in io.micronaut.vaadin.info">MicronautVaadinProcessorModuleInfo</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/MicronautVaadinServlet.html" title="class in io.micronaut.vaadin">MicronautVaadinServlet</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/info/MicronautVaadinSecurityModuleInfo.html" title="class in io.micronaut.vaadin.info">MicronautVaadinSecurityModuleInfo</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/MicronautVaadinServlet.html" title="class in io.micronaut.vaadin">MicronautVaadinServlet</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">The Vaadin servlet of Micronaut.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/info/MicronautVaadinServletModuleInfo.html" title="class in io.micronaut.vaadin.info">MicronautVaadinServletModuleInfo</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/MicronautVaadinServletService.html" title="class in io.micronaut.vaadin">MicronautVaadinServletService</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/info/MicronautVaadinServletModuleInfo.html" title="class in io.micronaut.vaadin.info">MicronautVaadinServletModuleInfo</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/MicronautVaadinServletService.html" title="class in io.micronaut.vaadin">MicronautVaadinServletService</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">The Vaadin service of Micronaut: instantiates through <a href="io/micronaut/vaadin/MicronautInstantiator.html" title="class in io.micronaut.vaadin"><code>MicronautInstantiator</code></a>, registers the
 <code>UIInitListener</code> beans and runs Vaadin's background tasks on the executor named
 <a href="io/micronaut/vaadin/MicronautVaadinServletService.html#EXECUTOR_NAME">"vaadin"</a> when one is configured.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/browserless/MockMicronautServlet.html" title="class in io.micronaut.vaadin.browserless">MockMicronautServlet</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/browserless/MockMicronautServlet.html" title="class in io.micronaut.vaadin.browserless">MockMicronautServlet</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">A <a href="io/micronaut/vaadin/MicronautVaadinServlet.html" title="class in io.micronaut.vaadin"><code>MicronautVaadinServlet</code></a> for browserless tests: it registers the given routes and uses a
 <a href="io/micronaut/vaadin/browserless/MockMicronautServletService.html" title="class in io.micronaut.vaadin.browserless"><code>MockMicronautServletService</code></a>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/browserless/MockMicronautServletService.html" title="class in io.micronaut.vaadin.browserless">MockMicronautServletService</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/browserless/MockMicronautServletService.html" title="class in io.micronaut.vaadin.browserless">MockMicronautServletService</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">A <a href="io/micronaut/vaadin/MicronautVaadinServletService.html" title="class in io.micronaut.vaadin"><code>MicronautVaadinServletService</code></a> for browserless tests: it creates mock sessions and disables
 push.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/netty/NettyAtmosphereSupport.html" title="class in io.micronaut.vaadin.netty">NettyAtmosphereSupport</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/netty/NettyAtmosphereSupport.html" title="class in io.micronaut.vaadin.netty">NettyAtmosphereSupport</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">The asynchronous support of Atmosphere on Netty: long polling through the asynchronous servlet API of
 the facade, and WebSockets through Micronaut's WebSocket support, which <code>VaadinPushWebSocket</code>
 hands to Atmosphere.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/processor/RouteAnnotationMapper.html" title="class in io.micronaut.vaadin.processor">RouteAnnotationMapper</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/processor/RouteAnnotationMapper.html" title="class in io.micronaut.vaadin.processor">RouteAnnotationMapper</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Makes a class annotated with <code>@Route</code> a bean, so that views receive dependency injection.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab6"><a href="io/micronaut/vaadin/annotation/RouteScope.html" title="annotation interface in io.micronaut.vaadin.annotation">RouteScope</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab6">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab6"><a href="io/micronaut/vaadin/annotation/RouteScope.html" title="annotation interface in io.micronaut.vaadin.annotation">RouteScope</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab6">
 <div class="block">Scopes a bean to the navigation target that owns it: the instance lives while that target, or the layout named by <a href="io/micronaut/vaadin/annotation/RouteScopeOwner.html" title="annotation interface in io.micronaut.vaadin.annotation"><code>RouteScopeOwner</code></a>, stays in the navigation chain of the UI.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab6"><a href="io/micronaut/vaadin/annotation/RouteScopeOwner.html" title="annotation interface in io.micronaut.vaadin.annotation">RouteScopeOwner</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab6">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab6"><a href="io/micronaut/vaadin/annotation/RouteScopeOwner.html" title="annotation interface in io.micronaut.vaadin.annotation">RouteScopeOwner</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab6">
 <div class="block">Names the navigation target or layout that owns a <a href="io/micronaut/vaadin/annotation/RouteScope.html" title="annotation interface in io.micronaut.vaadin.annotation"><code>RouteScope</code></a> bean.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/TranslationLocales.html" title="class in io.micronaut.vaadin">TranslationLocales</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/TranslationLocales.html" title="class in io.micronaut.vaadin">TranslationLocales</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">The locales of the translations of the application, recorded when a native image is built.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab6"><a href="io/micronaut/vaadin/annotation/UIScope.html" title="annotation interface in io.micronaut.vaadin.annotation">UIScope</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab6">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab6"><a href="io/micronaut/vaadin/annotation/UIScope.html" title="annotation interface in io.micronaut.vaadin.annotation">UIScope</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab6">
 <div class="block">Scopes a bean to a <code>UI</code>: one instance per browser window or tab, destroyed when the UI closes.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/VaadinConfigurationProperties.html" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/VaadinConfigurationProperties.html" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Configuration of the Vaadin integration, read from the <code>vaadin</code> prefix.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/graal/VaadinFeature.html" title="class in io.micronaut.vaadin.graal">VaadinFeature</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/graal/VaadinFeature.html" title="class in io.micronaut.vaadin.graal">VaadinFeature</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Registers the classes that Vaadin uses through reflection in a native image.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/VaadinInitParameters.html" title="class in io.micronaut.vaadin">VaadinInitParameters</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/VaadinInitParameters.html" title="class in io.micronaut.vaadin">VaadinInitParameters</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Reads Vaadin's initialization parameters from the application configuration, under the <code>vaadin</code>
 prefix: <code>vaadin.production-mode</code> sets <code>productionMode</code>, and <code>vaadin.productionMode</code>
 works too.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/netty/graal/VaadinNettyFeature.html" title="class in io.micronaut.vaadin.netty.graal">VaadinNettyFeature</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/netty/graal/VaadinNettyFeature.html" title="class in io.micronaut.vaadin.netty.graal">VaadinNettyFeature</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Registers what the Netty runtime of Vaadin loads by name in a native image:
 
     the async support of Atmosphere for Netty, which Atmosphere creates from its class name;
@@ -166,6 +179,21 @@ works too.</div>
     the methods of Netty's <code>ReferenceCountUtil</code>, which its static initializer lists to exclude them
     from leak reports, when Micronaut compresses a response.
 </div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/netty/VaadinNettyRoute.html" title="class in io.micronaut.vaadin.netty">VaadinNettyRoute</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="block">Identifies the routes of Vaadin on Netty: the element of the routes that <code>VaadinNettyRoutes</code> adds, and the
+push WebSocket endpoint.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="block">Configuration of the access control of Vaadin views, under <code>vaadin.security</code>.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/vaadin/security/VaadinSecurityFactory.html" title="class in io.micronaut.vaadin.security">VaadinSecurityFactory</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="block">The access control of Vaadin views: by default, the views are checked against their annotations,
+<code>@AnonymousAllowed</code>, <code>@PermitAll</code>, <code>@RolesAllowed</code> and <code>@DenyAll</code>, and a view
+without one is denied.</div>
 </div>
 <div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/vaadin/servlet/VaadinServletFilter.html" title="interface in io.micronaut.vaadin.servlet">VaadinServletFilter</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab1">

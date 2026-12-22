@@ -49,7 +49,7 @@ loadScripts(document, 'script');</script>
 <div class="header">
 <h1>Index</h1>
 </div>
-<a href="#I:A">A</a>&nbsp;<a href="#I:B">B</a>&nbsp;<a href="#I:C">C</a>&nbsp;<a href="#I:D">D</a>&nbsp;<a href="#I:E">E</a>&nbsp;<a href="#I:F">F</a>&nbsp;<a href="#I:G">G</a>&nbsp;<a href="#I:I">I</a>&nbsp;<a href="#I:J">J</a>&nbsp;<a href="#I:L">L</a>&nbsp;<a href="#I:M">M</a>&nbsp;<a href="#I:N">N</a>&nbsp;<a href="#I:O">O</a>&nbsp;<a href="#I:P">P</a>&nbsp;<a href="#I:R">R</a>&nbsp;<a href="#I:S">S</a>&nbsp;<a href="#I:T">T</a>&nbsp;<a href="#I:U">U</a>&nbsp;<a href="#I:V">V</a>&nbsp;<a href="#I:W">W</a>&nbsp;<br><a href="allclasses-index.html">All&nbsp;Classes&nbsp;and&nbsp;Interfaces</a><span class="vertical-separator">|</span><a href="allpackages-index.html">All&nbsp;Packages</a><span class="vertical-separator">|</span><a href="constant-values.html">Constant&nbsp;Field&nbsp;Values</a><span class="vertical-separator">|</span><a href="serialized-form.html">Serialized&nbsp;Form</a>
+<a href="#I:A">A</a>&nbsp;<a href="#I:B">B</a>&nbsp;<a href="#I:C">C</a>&nbsp;<a href="#I:D">D</a>&nbsp;<a href="#I:E">E</a>&nbsp;<a href="#I:F">F</a>&nbsp;<a href="#I:G">G</a>&nbsp;<a href="#I:H">H</a>&nbsp;<a href="#I:I">I</a>&nbsp;<a href="#I:J">J</a>&nbsp;<a href="#I:L">L</a>&nbsp;<a href="#I:M">M</a>&nbsp;<a href="#I:N">N</a>&nbsp;<a href="#I:O">O</a>&nbsp;<a href="#I:P">P</a>&nbsp;<a href="#I:R">R</a>&nbsp;<a href="#I:S">S</a>&nbsp;<a href="#I:T">T</a>&nbsp;<a href="#I:U">U</a>&nbsp;<a href="#I:V">V</a>&nbsp;<a href="#I:W">W</a>&nbsp;<br><a href="allclasses-index.html">All&nbsp;Classes&nbsp;and&nbsp;Interfaces</a><span class="vertical-separator">|</span><a href="allpackages-index.html">All&nbsp;Packages</a><span class="vertical-separator">|</span><a href="constant-values.html">Constant&nbsp;Field&nbsp;Values</a><span class="vertical-separator">|</span><a href="serialized-form.html">Serialized&nbsp;Form</a>
 <h2 class="title" id="I:A">A</h2>
 <dl class="index">
 <dt><a href="io/micronaut/vaadin/VaadinInitParameters.html#applyDefaults(java.util.Map)" class="member-name-link">applyDefaults(Map)</a> - Static method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinInitParameters.html" title="class in io.micronaut.vaadin">VaadinInitParameters</a></dt>
@@ -62,6 +62,13 @@ servlet or context parameters and Micronaut configuration have been combined.</d
 <div class="block">Applies the integration defaults to the merged Vaadin initialization parameters, after explicit
 servlet or context parameters and Micronaut configuration have been combined.</div>
 </dd>
+<dt><a href="io/micronaut/vaadin/security/AuthenticationContext.html" class="type-name-link" title="class in io.micronaut.vaadin.security">AuthenticationContext</a> - Class in <a href="io/micronaut/vaadin/security/package-summary.html">io.micronaut.vaadin.security</a></dt>
+<dd>
+<div class="block">The user of the current Vaadin request, for views and the beans they use: who is signed in, with which
+roles, and how to sign out.</div>
+</dd>
+<dt><a href="io/micronaut/vaadin/security/AuthenticationContext.html#%3Cinit%3E(io.micronaut.vaadin.security.VaadinSecurityConfiguration)" class="member-name-link">AuthenticationContext(VaadinSecurityConfiguration)</a> - Constructor for class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/AuthenticationContext.html" title="class in io.micronaut.vaadin.security">AuthenticationContext</a></dt>
+<dd>&nbsp;</dd>
 </dl>
 <h2 class="title" id="I:B">B</h2>
 <dl class="index">
@@ -97,6 +104,10 @@ servlet or context parameters and Micronaut configuration have been combined.</d
 <dd>
 <div class="block">Whether the Vaadin servlet supports asynchronous requests by default.</div>
 </dd>
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html#DEFAULT_ENABLED" class="member-name-link">DEFAULT_ENABLED</a> - Static variable in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a></dt>
+<dd>
+<div class="block">Whether the access control of Vaadin views is enabled by default.</div>
+</dd>
 <dt><a href="io/micronaut/vaadin/VaadinConfigurationProperties.html#DEFAULT_EXECUTOR" class="member-name-link">DEFAULT_EXECUTOR</a> - Static variable in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinConfigurationProperties.html" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></dt>
 <dd>
 <div class="block">The default executor name used by the Netty runtime to run blocking Vaadin work.</div>
@@ -104,6 +115,10 @@ servlet or context parameters and Micronaut configuration have been combined.</d
 <dt><a href="io/micronaut/vaadin/VaadinConfigurationProperties.html#DEFAULT_LOAD_ON_STARTUP" class="member-name-link">DEFAULT_LOAD_ON_STARTUP</a> - Static variable in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinConfigurationProperties.html" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></dt>
 <dd>
 <div class="block">Whether the Vaadin servlet is loaded on startup by default.</div>
+</dd>
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html#DEFAULT_LOGOUT_PATH" class="member-name-link">DEFAULT_LOGOUT_PATH</a> - Static variable in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a></dt>
+<dd>
+<div class="block">The default path of the logout endpoint of Micronaut Security.</div>
 </dd>
 <dt><a href="io/micronaut/vaadin/VaadinConfigurationProperties.html#DEFAULT_URL_MAPPING" class="member-name-link">DEFAULT_URL_MAPPING</a> - Static variable in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinConfigurationProperties.html" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></dt>
 <dd>
@@ -152,6 +167,8 @@ class path of the image.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/MicronautVaadinServlet.html#getApplicationContext()" class="member-name-link">getApplicationContext()</a> - Method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/MicronautVaadinServlet.html" title="class in io.micronaut.vaadin">MicronautVaadinServlet</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/security/AuthenticationContext.html#getAuthentication()" class="member-name-link">getAuthentication()</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/AuthenticationContext.html" title="class in io.micronaut.vaadin.security">AuthenticationContext</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/MicronautVaadinServletService.html#getBeanContext()" class="member-name-link">getBeanContext()</a> - Method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/MicronautVaadinServletService.html" title="class in io.micronaut.vaadin">MicronautVaadinServletService</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/VaadinConfigurationProperties.html#getBlockedPackages()" class="member-name-link">getBlockedPackages()</a> - Method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinConfigurationProperties.html" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></dt>
@@ -179,6 +196,10 @@ inside a view brings its own modules, and is no bean.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/startup/VaadinTypeIndex.html#getLayouts()" class="member-name-link">getLayouts()</a> - Method in class io.micronaut.vaadin.startup.<a href="io/micronaut/vaadin/startup/VaadinTypeIndex.html" title="class in io.micronaut.vaadin.startup">VaadinTypeIndex</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html#getLoginView()" class="member-name-link">getLoginView()</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html#getLogoutPath()" class="member-name-link">getLogoutPath()</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/browserless/MockMicronautServletService.html#getMainDivId(com.vaadin.flow.server.VaadinSession,com.vaadin.flow.server.VaadinRequest)" class="member-name-link">getMainDivId(VaadinSession, VaadinRequest)</a> - Method in class io.micronaut.vaadin.browserless.<a href="io/micronaut/vaadin/browserless/MockMicronautServletService.html" title="class in io.micronaut.vaadin.browserless">MockMicronautServletService</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/MicronautInstantiator.html#getMenuAccessControl()" class="member-name-link">getMenuAccessControl()</a> - Method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/MicronautInstantiator.html" title="class in io.micronaut.vaadin">MicronautInstantiator</a></dt>
@@ -187,9 +208,15 @@ inside a view brings its own modules, and is no bean.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/processor/RouteAnnotationMapper.html#getName()" class="member-name-link">getName()</a> - Method in class io.micronaut.vaadin.processor.<a href="io/micronaut/vaadin/processor/RouteAnnotationMapper.html" title="class in io.micronaut.vaadin.processor">RouteAnnotationMapper</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/security/AuthenticationContext.html#getName()" class="member-name-link">getName()</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/AuthenticationContext.html" title="class in io.micronaut.vaadin.security">AuthenticationContext</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/MicronautInstantiator.html#getOrCreate(java.lang.Class)" class="member-name-link">getOrCreate(Class)</a> - Method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/MicronautInstantiator.html" title="class in io.micronaut.vaadin">MicronautInstantiator</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/MicronautInstantiator.html#getPageTitleGenerator()" class="member-name-link">getPageTitleGenerator()</a> - Method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/MicronautInstantiator.html" title="class in io.micronaut.vaadin">MicronautInstantiator</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/security/MicronautNavigationAccessControl.html#getPrincipal(com.vaadin.flow.server.VaadinRequest)" class="member-name-link">getPrincipal(VaadinRequest)</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/MicronautNavigationAccessControl.html" title="class in io.micronaut.vaadin.security">MicronautNavigationAccessControl</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/security/MicronautNavigationAccessControl.html#getRolesChecker(com.vaadin.flow.server.VaadinRequest)" class="member-name-link">getRolesChecker(VaadinRequest)</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/MicronautNavigationAccessControl.html" title="class in io.micronaut.vaadin.security">MicronautNavigationAccessControl</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/startup/VaadinTypeIndex.html#getRoutes()" class="member-name-link">getRoutes()</a> - Method in class io.micronaut.vaadin.startup.<a href="io/micronaut/vaadin/startup/VaadinTypeIndex.html" title="class in io.micronaut.vaadin.startup">VaadinTypeIndex</a></dt>
 <dd>&nbsp;</dd>
@@ -205,6 +232,11 @@ the jars on the classpath: embedded servlet containers and Netty do not serve th
 <dt><a href="io/micronaut/vaadin/VaadinConfigurationProperties.html#getUrlMapping()" class="member-name-link">getUrlMapping()</a> - Method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinConfigurationProperties.html" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/processor/VaadinTypeVisitor.html#getVisitorKind()" class="member-name-link">getVisitorKind()</a> - Method in class io.micronaut.vaadin.processor.<a href="io/micronaut/vaadin/processor/VaadinTypeVisitor.html" title="class in io.micronaut.vaadin.processor">VaadinTypeVisitor</a></dt>
+<dd>&nbsp;</dd>
+</dl>
+<h2 class="title" id="I:H">H</h2>
+<dl class="index">
+<dt><a href="io/micronaut/vaadin/security/AuthenticationContext.html#hasRole(java.lang.String)" class="member-name-link">hasRole(String)</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/AuthenticationContext.html" title="class in io.micronaut.vaadin.security">AuthenticationContext</a></dt>
 <dd>&nbsp;</dd>
 </dl>
 <h2 class="title" id="I:I">I</h2>
@@ -250,6 +282,11 @@ behind a minimal servlet API.</div>
 <dd>
 <div class="block">Compile-time support for Micronaut Vaadin: makes the classes that Vaadin instantiates into beans.</div>
 </dd>
+<dt><a href="io/micronaut/vaadin/security/package-summary.html">io.micronaut.vaadin.security</a> - package io.micronaut.vaadin.security</dt>
+<dd>
+<div class="block">Controls the access to Vaadin views with Micronaut Security: the user and the roles of Vaadin's access
+checks come from the authentication of Micronaut Security.</div>
+</dd>
 <dt><a href="io/micronaut/vaadin/servlet/package-summary.html">io.micronaut.vaadin.servlet</a> - package io.micronaut.vaadin.servlet</dt>
 <dd>
 <div class="block">Runs Vaadin on the servlet containers of Micronaut Servlet: Jetty, Tomcat and Undertow.</div>
@@ -262,11 +299,19 @@ behind a minimal servlet API.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/browserless/MockMicronautServletService.html#isAtmosphereAvailable()" class="member-name-link">isAtmosphereAvailable()</a> - Method in class io.micronaut.vaadin.browserless.<a href="io/micronaut/vaadin/browserless/MockMicronautServletService.html" title="class in io.micronaut.vaadin.browserless">MockMicronautServletService</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/security/AuthenticationContext.html#isAuthenticated()" class="member-name-link">isAuthenticated()</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/AuthenticationContext.html" title="class in io.micronaut.vaadin.security">AuthenticationContext</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html#isEnabled()" class="member-name-link">isEnabled()</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/VaadinConfigurationProperties.html#isLoadOnStartup()" class="member-name-link">isLoadOnStartup()</a> - Method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinConfigurationProperties.html" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/netty/VaadinUserRoles.html#isUserInRole(io.micronaut.http.HttpRequest,java.lang.String)" class="member-name-link">isUserInRole(HttpRequest, String)</a> - Method in interface io.micronaut.vaadin.netty.<a href="io/micronaut/vaadin/netty/VaadinUserRoles.html" title="interface in io.micronaut.vaadin.netty">VaadinUserRoles</a></dt>
 <dd>
 <div class="block">Whether the user of a request has a role.</div>
+</dd>
+<dt><a href="io/micronaut/vaadin/netty/VaadinNettyRoute.html#isVaadinRoute(io.micronaut.web.router.RouteMatch)" class="member-name-link">isVaadinRoute(RouteMatch)</a> - Static method in class io.micronaut.vaadin.netty.<a href="io/micronaut/vaadin/netty/VaadinNettyRoute.html" title="class in io.micronaut.vaadin.netty">VaadinNettyRoute</a></dt>
+<dd>
+<div class="block">Whether a matched route is one of Vaadin's routes on Netty.</div>
 </dd>
 </dl>
 <h2 class="title" id="I:J">J</h2>
@@ -287,6 +332,12 @@ for the libraries that load their own classes by name.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/MicronautVaadinServletService.html#loadInstantiators()" class="member-name-link">loadInstantiators()</a> - Method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/MicronautVaadinServletService.html" title="class in io.micronaut.vaadin">MicronautVaadinServletService</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/security/AuthenticationContext.html#logout()" class="member-name-link">logout()</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/AuthenticationContext.html" title="class in io.micronaut.vaadin.security">AuthenticationContext</a></dt>
+<dd>
+<div class="block">Signs the user out: the browser posts to the logout endpoint of Micronaut Security,
+<code>vaadin.security.logout-path</code> below the context path of the application, which ends the authentication and
+redirects.</div>
+</dd>
 </dl>
 <h2 class="title" id="I:M">M</h2>
 <dl class="index">
@@ -323,6 +374,14 @@ implementation.</div>
 </dd>
 <dt><a href="io/micronaut/vaadin/MicronautLookupInitializer.html#%3Cinit%3E()" class="member-name-link">MicronautLookupInitializer()</a> - Constructor for class io.micronaut.vaadin.<a href="io/micronaut/vaadin/MicronautLookupInitializer.html" title="class in io.micronaut.vaadin">MicronautLookupInitializer</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/security/MicronautNavigationAccessControl.html" class="type-name-link" title="class in io.micronaut.vaadin.security">MicronautNavigationAccessControl</a> - Class in <a href="io/micronaut/vaadin/security/package-summary.html">io.micronaut.vaadin.security</a></dt>
+<dd>
+<div class="block">Vaadin's access control of views with the authentication of Micronaut Security: the user is the
+principal of the request, which Micronaut Security authenticates, and the roles are the roles of its
+<code>Authentication</code>.</div>
+</dd>
+<dt><a href="io/micronaut/vaadin/security/MicronautNavigationAccessControl.html#%3Cinit%3E(java.util.Collection,com.vaadin.flow.server.auth.AccessCheckDecisionResolver)" class="member-name-link">MicronautNavigationAccessControl(Collection, AccessCheckDecisionResolver)</a> - Constructor for class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/MicronautNavigationAccessControl.html" title="class in io.micronaut.vaadin.security">MicronautNavigationAccessControl</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/info/MicronautVaadinBrowserlessTestModuleInfo.html" class="type-name-link" title="class in io.micronaut.vaadin.info">MicronautVaadinBrowserlessTestModuleInfo</a> - Class in <a href="io/micronaut/vaadin/info/package-summary.html">io.micronaut.vaadin.info</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/info/MicronautVaadinBrowserlessTestModuleInfo.html#%3Cinit%3E()" class="member-name-link">MicronautVaadinBrowserlessTestModuleInfo()</a> - Constructor for class io.micronaut.vaadin.info.<a href="io/micronaut/vaadin/info/MicronautVaadinBrowserlessTestModuleInfo.html" title="class in io.micronaut.vaadin.info">MicronautVaadinBrowserlessTestModuleInfo</a></dt>
@@ -338,6 +397,10 @@ implementation.</div>
 <dt><a href="io/micronaut/vaadin/info/MicronautVaadinProcessorModuleInfo.html" class="type-name-link" title="class in io.micronaut.vaadin.info">MicronautVaadinProcessorModuleInfo</a> - Class in <a href="io/micronaut/vaadin/info/package-summary.html">io.micronaut.vaadin.info</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/info/MicronautVaadinProcessorModuleInfo.html#%3Cinit%3E()" class="member-name-link">MicronautVaadinProcessorModuleInfo()</a> - Constructor for class io.micronaut.vaadin.info.<a href="io/micronaut/vaadin/info/MicronautVaadinProcessorModuleInfo.html" title="class in io.micronaut.vaadin.info">MicronautVaadinProcessorModuleInfo</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/info/MicronautVaadinSecurityModuleInfo.html" class="type-name-link" title="class in io.micronaut.vaadin.info">MicronautVaadinSecurityModuleInfo</a> - Class in <a href="io/micronaut/vaadin/info/package-summary.html">io.micronaut.vaadin.info</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/info/MicronautVaadinSecurityModuleInfo.html#%3Cinit%3E()" class="member-name-link">MicronautVaadinSecurityModuleInfo()</a> - Constructor for class io.micronaut.vaadin.info.<a href="io/micronaut/vaadin/info/MicronautVaadinSecurityModuleInfo.html" title="class in io.micronaut.vaadin.info">MicronautVaadinSecurityModuleInfo</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/MicronautVaadinServlet.html" class="type-name-link" title="class in io.micronaut.vaadin">MicronautVaadinServlet</a> - Class in <a href="io/micronaut/vaadin/package-summary.html">io.micronaut.vaadin</a></dt>
 <dd>
@@ -392,6 +455,10 @@ hands to Atmosphere.</div>
 </dl>
 <h2 class="title" id="I:P">P</h2>
 <dl class="index">
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html#PREFIX" class="member-name-link">PREFIX</a> - Static variable in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a></dt>
+<dd>
+<div class="block">The configuration prefix.</div>
+</dd>
 <dt><a href="io/micronaut/vaadin/VaadinConfigurationProperties.html#PREFIX" class="member-name-link">PREFIX</a> - Static variable in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinConfigurationProperties.html" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></dt>
 <dd>
 <div class="block">The configuration prefix.</div>
@@ -452,6 +519,10 @@ hands to Atmosphere.</div>
 <dd>
 <div class="block">The packages never searched for Vaadin types.</div>
 </dd>
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html#setEnabled(boolean)" class="member-name-link">setEnabled(boolean)</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a></dt>
+<dd>
+<div class="block">Whether Vaadin checks the access to its views.</div>
+</dd>
 <dt><a href="io/micronaut/vaadin/VaadinConfigurationProperties.html#setExcludeUrls(java.util.List)" class="member-name-link">setExcludeUrls(List)</a> - Method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinConfigurationProperties.html" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></dt>
 <dd>
 <div class="block">The URL patterns that Vaadin does not handle when it is mapped to the root, so that other routes and static resources keep working.</div>
@@ -464,6 +535,16 @@ block while holding session locks.</div>
 <dt><a href="io/micronaut/vaadin/VaadinConfigurationProperties.html#setLoadOnStartup(boolean)" class="member-name-link">setLoadOnStartup(boolean)</a> - Method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/VaadinConfigurationProperties.html" title="class in io.micronaut.vaadin">VaadinConfigurationProperties</a></dt>
 <dd>
 <div class="block">Whether the Vaadin servlet is loaded on startup instead of on the first request.</div>
+</dd>
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html#setLoginView(java.lang.String)" class="member-name-link">setLoginView(String)</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a></dt>
+<dd>
+<div class="block">The path of the view, or of another page, where an anonymous user who navigates to a view that needs
+authentication is taken.</div>
+</dd>
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html#setLogoutPath(java.lang.String)" class="member-name-link">setLogoutPath(String)</a> - Method in class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a></dt>
+<dd>
+<div class="block">The path the browser goes to when the user signs out with <a href="io/micronaut/vaadin/security/AuthenticationContext.html#logout()"><code>AuthenticationContext.logout()</code></a>: the
+logout endpoint of Micronaut Security.</div>
 </dd>
 <dt><a href="io/micronaut/vaadin/browserless/MicronautBrowserlessTest.html#setUpVaadin(io.micronaut.context.ApplicationContext)" class="member-name-link">setUpVaadin(ApplicationContext)</a> - Method in class io.micronaut.vaadin.browserless.<a href="io/micronaut/vaadin/browserless/MicronautBrowserlessTest.html" title="class in io.micronaut.vaadin.browserless">MicronautBrowserlessTest</a></dt>
 <dd>
@@ -531,6 +612,25 @@ works too.</div>
 </dd>
 <dt><a href="io/micronaut/vaadin/netty/graal/VaadinNettyFeature.html#%3Cinit%3E()" class="member-name-link">VaadinNettyFeature()</a> - Constructor for class io.micronaut.vaadin.netty.graal.<a href="io/micronaut/vaadin/netty/graal/VaadinNettyFeature.html" title="class in io.micronaut.vaadin.netty.graal">VaadinNettyFeature</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/netty/VaadinNettyRoute.html" class="type-name-link" title="class in io.micronaut.vaadin.netty">VaadinNettyRoute</a> - Class in <a href="io/micronaut/vaadin/netty/package-summary.html">io.micronaut.vaadin.netty</a></dt>
+<dd>
+<div class="block">Identifies the routes of Vaadin on Netty: the element of the routes that <code>VaadinNettyRoutes</code> adds, and the
+push WebSocket endpoint.</div>
+</dd>
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" class="type-name-link" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a> - Class in <a href="io/micronaut/vaadin/security/package-summary.html">io.micronaut.vaadin.security</a></dt>
+<dd>
+<div class="block">Configuration of the access control of Vaadin views, under <code>vaadin.security</code>.</div>
+</dd>
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html#%3Cinit%3E()" class="member-name-link">VaadinSecurityConfiguration()</a> - Constructor for class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityConfiguration.html" title="class in io.micronaut.vaadin.security">VaadinSecurityConfiguration</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityFactory.html" class="type-name-link" title="class in io.micronaut.vaadin.security">VaadinSecurityFactory</a> - Class in <a href="io/micronaut/vaadin/security/package-summary.html">io.micronaut.vaadin.security</a></dt>
+<dd>
+<div class="block">The access control of Vaadin views: by default, the views are checked against their annotations,
+<code>@AnonymousAllowed</code>, <code>@PermitAll</code>, <code>@RolesAllowed</code> and <code>@DenyAll</code>, and a view
+without one is denied.</div>
+</dd>
+<dt><a href="io/micronaut/vaadin/security/VaadinSecurityFactory.html#%3Cinit%3E()" class="member-name-link">VaadinSecurityFactory()</a> - Constructor for class io.micronaut.vaadin.security.<a href="io/micronaut/vaadin/security/VaadinSecurityFactory.html" title="class in io.micronaut.vaadin.security">VaadinSecurityFactory</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/vaadin/servlet/VaadinServletFilter.html" class="type-name-link" title="interface in io.micronaut.vaadin.servlet">VaadinServletFilter</a> - Interface in <a href="io/micronaut/vaadin/servlet/package-summary.html">io.micronaut.vaadin.servlet</a></dt>
 <dd>
 <div class="block">A filter of the Vaadin servlet.</div>
@@ -585,7 +685,7 @@ which Flow's access control asks, is true when one of these beans says so.</div>
 <dt><a href="io/micronaut/vaadin/TranslationLocales.html#write(java.util.List)" class="member-name-link">write(List)</a> - Static method in class io.micronaut.vaadin.<a href="io/micronaut/vaadin/TranslationLocales.html" title="class in io.micronaut.vaadin">TranslationLocales</a></dt>
 <dd>&nbsp;</dd>
 </dl>
-<a href="#I:A">A</a>&nbsp;<a href="#I:B">B</a>&nbsp;<a href="#I:C">C</a>&nbsp;<a href="#I:D">D</a>&nbsp;<a href="#I:E">E</a>&nbsp;<a href="#I:F">F</a>&nbsp;<a href="#I:G">G</a>&nbsp;<a href="#I:I">I</a>&nbsp;<a href="#I:J">J</a>&nbsp;<a href="#I:L">L</a>&nbsp;<a href="#I:M">M</a>&nbsp;<a href="#I:N">N</a>&nbsp;<a href="#I:O">O</a>&nbsp;<a href="#I:P">P</a>&nbsp;<a href="#I:R">R</a>&nbsp;<a href="#I:S">S</a>&nbsp;<a href="#I:T">T</a>&nbsp;<a href="#I:U">U</a>&nbsp;<a href="#I:V">V</a>&nbsp;<a href="#I:W">W</a>&nbsp;<br><a href="allclasses-index.html">All&nbsp;Classes&nbsp;and&nbsp;Interfaces</a><span class="vertical-separator">|</span><a href="allpackages-index.html">All&nbsp;Packages</a><span class="vertical-separator">|</span><a href="constant-values.html">Constant&nbsp;Field&nbsp;Values</a><span class="vertical-separator">|</span><a href="serialized-form.html">Serialized&nbsp;Form</a></main>
+<a href="#I:A">A</a>&nbsp;<a href="#I:B">B</a>&nbsp;<a href="#I:C">C</a>&nbsp;<a href="#I:D">D</a>&nbsp;<a href="#I:E">E</a>&nbsp;<a href="#I:F">F</a>&nbsp;<a href="#I:G">G</a>&nbsp;<a href="#I:H">H</a>&nbsp;<a href="#I:I">I</a>&nbsp;<a href="#I:J">J</a>&nbsp;<a href="#I:L">L</a>&nbsp;<a href="#I:M">M</a>&nbsp;<a href="#I:N">N</a>&nbsp;<a href="#I:O">O</a>&nbsp;<a href="#I:P">P</a>&nbsp;<a href="#I:R">R</a>&nbsp;<a href="#I:S">S</a>&nbsp;<a href="#I:T">T</a>&nbsp;<a href="#I:U">U</a>&nbsp;<a href="#I:V">V</a>&nbsp;<a href="#I:W">W</a>&nbsp;<br><a href="allclasses-index.html">All&nbsp;Classes&nbsp;and&nbsp;Interfaces</a><span class="vertical-separator">|</span><a href="allpackages-index.html">All&nbsp;Packages</a><span class="vertical-separator">|</span><a href="constant-values.html">Constant&nbsp;Field&nbsp;Values</a><span class="vertical-separator">|</span><a href="serialized-form.html">Serialized&nbsp;Form</a></main>
 </div>
 </body>
 </html>
