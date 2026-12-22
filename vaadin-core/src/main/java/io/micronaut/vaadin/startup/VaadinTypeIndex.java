@@ -73,18 +73,18 @@ import java.util.stream.Stream;
 @Singleton
 public class VaadinTypeIndex {
 
-    private static final Class<?>[] INSTANTIATED_TYPES = {
+    static final List<Class<?>> INSTANTIATED_TYPES = List.of(
         HasErrorParameter.class,
         AppShellConfigurator.class,
         WebComponentExporter.class,
         WebComponentExporterFactory.class
-    };
+    );
 
     /**
      * Annotations that Vaadin only accepts on the application shell, or on a web component exporter: the processor makes
      * any other class carrying one a bean, so that Vaadin's validation reports it.
      */
-    private static final List<Class<? extends Annotation>> SHELL_ANNOTATIONS = List.of(
+    static final List<Class<? extends Annotation>> SHELL_ANNOTATIONS = List.of(
         Viewport.class, BodySize.class, Inline.class, Inline.Container.class, Meta.class, Meta.Container.class,
         Push.class, ColorScheme.class, PWA.class, Theme.class, NoTheme.class
     );

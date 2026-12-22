@@ -4,6 +4,7 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.page.ExtendedClientDetails;
 import com.vaadin.flow.server.VaadinRequest;
+import com.vaadin.flow.server.UIInitEvent;
 import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinSession;
 import io.micronaut.context.ApplicationContext;
@@ -202,7 +203,7 @@ class MicronautBrowserlessTestTest extends MicronautBrowserlessTest {
         ui.getInternals().setSession(session);
         ui.doInit(VaadinRequest.getCurrent(), id, "ROOT");
         session.addUI(ui);
-        VaadinService.getCurrent().fireUIInitListeners(ui);
+        VaadinService.getCurrent().getEventBus().fireEvent(new UIInitEvent(ui, VaadinService.getCurrent()));
         UI.setCurrent(ui);
         return ui;
     }

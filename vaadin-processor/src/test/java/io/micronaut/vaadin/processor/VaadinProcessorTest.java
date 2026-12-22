@@ -375,6 +375,20 @@ class VaadinProcessorTest {
             """));
     }
 
+    @Test
+    void anInterfaceThatDeclaresJavaScriptIsIndexedForDevelopmentMode() {
+        // development mode bundles its functions
+        assertTrue(generated(List.of(), source("example.ScrollJs", """
+            package example;
+
+            @com.vaadin.flow.js.JsDefinition
+            public interface ScrollJs extends com.vaadin.flow.js.JsInvokers {
+                @com.vaadin.flow.js.JsExpression("this.scrollTop = $0")
+                void scrollTo(int top);
+            }
+            """)).stream().anyMatch(name -> name.endsWith("META-INF/micronaut-vaadin/development-types/example.ScrollJs")));
+    }
+
     private static boolean hasBeanDefinition(String className, String source) {
         return hasBeanDefinition(className, source(className, source));
     }
@@ -394,6 +408,13 @@ class VaadinProcessorTest {
 
     private static List<String> beanDefinitions(String className, List<String> options, JavaFileObject... sources) {
         String simpleName = className.substring(className.lastIndexOf('.') + 1);
+        // $HelloView$Definition, or $NotFound$NotFound0$Definition for a bean the processor associates with a class
+        return generated(options, sources).stream()
+            .filter(name -> name.contains("/$" + simpleName + "$") && name.endsWith("$Definition.class"))
+            .toList();
+    }
+
+    private static List<String> generated(List<String> options, JavaFileObject... sources) {
         List<String> generated = new ArrayList<>();
         try (JavaParser parser = new JavaParser() {
             @Override
@@ -408,10 +429,7 @@ class VaadinProcessorTest {
                 generated.add(file.getName());
             }
         }
-        // $HelloView$Definition, or $NotFound$NotFound0$Definition for a bean the processor associates with a class
-        return generated.stream()
-            .filter(name -> name.contains("/$" + simpleName + "$") && name.endsWith("$Definition.class"))
-            .toList();
+        return generated;
     }
 
     private static JavaFileObject source(String className, String code) {

@@ -54,3 +54,6 @@ CLAUDE.local.md
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Ignore the production bundle that Vaadin's Gradle plugin writes
+**/src/main/bundles/

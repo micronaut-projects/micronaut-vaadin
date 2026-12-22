@@ -22,12 +22,18 @@ import com.vaadin.flow.component.page.AppShellConfigurator;
 import com.vaadin.flow.di.LookupInitializer;
 import com.vaadin.flow.i18n.DefaultI18NProvider;
 import com.vaadin.flow.i18n.I18NUtil;
+import com.vaadin.flow.js.JsDefinition;
+import com.vaadin.flow.js.JsInvokers;
+import com.vaadin.flow.js.JsModuleInvokers;
+import com.vaadin.flow.js.JsSnippet;
+import com.vaadin.flow.js.JsSnippets;
 import com.vaadin.flow.router.HasErrorParameter;
 import com.vaadin.flow.server.VaadinServiceInitListener;
 import com.vaadin.flow.server.startup.ClassLoaderAwareServletContainerInitializer;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.vaadin.TranslationLocales;
 import org.graalvm.nativeimage.hosted.Feature;
+import org.graalvm.nativeimage.hosted.RuntimeProxyCreation;
 import org.graalvm.nativeimage.hosted.RuntimeReflection;
 import org.graalvm.nativeimage.hosted.RuntimeResourceAccess;
 
@@ -39,6 +45,7 @@ import java.util.Locale;
  * annotations, constructors, fields and methods of components and of their events at runtime, so every
  * subclass of {@link Component} and {@link ComponentEvent} that the native image reaches is registered,
  * in the application and in Vaadin's own jars, as the Spring integration of Vaadin does at build time.
+ * Vaadin implements the interfaces that declare JavaScript with dynamic proxies, which are registered too.
  *
  * @author Graeme Rocher
  * @since 1.0.0
@@ -72,6 +79,15 @@ public final class VaadinFeature implements Feature {
         "tools.jackson.databind.ser.std.ToStringSerializer"
     );
 
+    /**
+     * What an interface that declares JavaScript extends: one of them, besides its {@link JsDefinition} annotation.
+     */
+    private static final List<Class<?>> JAVASCRIPT_DEFINITION_TYPES = List.of(
+        JsInvokers.class,
+        JsModuleInvokers.class,
+        JsSnippets.class
+    );
+
     private static final String COMPONENT_PACKAGE = "com.vaadin.flow.component";
 
     private static final String ATMOSPHERE_PACKAGE = "org.atmosphere";
@@ -102,6 +118,19 @@ public final class VaadinFeature implements Feature {
         for (Class<?> supertype : REFLECTIVE_SUPERTYPES) {
             access.registerSubtypeReachabilityHandler((duringAnalysis, type) -> registerAll(type), supertype);
         }
+        for (Class<?> supertype : JAVASCRIPT_DEFINITION_TYPES) {
+            access.registerSubtypeReachabilityHandler((duringAnalysis, type) -> {
+                if (type.isInterface() && type.isAnnotationPresent(JsDefinition.class)) {
+                    registerProxy(type);
+                }
+            }, supertype);
+        }
+        access.registerSubtypeReachabilityHandler((duringAnalysis, type) -> {
+            // a type of its own for the snippets that a definition declares
+            if (type.isInterface() && type != JsSnippet.class) {
+                registerProxy(type);
+            }
+        }, JsSnippet.class);
         for (String className : REFLECTIVE_CLASSES) {
             Class<?> type = access.findClassByName(className);
             if (type != null) {
@@ -181,6 +210,27 @@ public final class VaadinFeature implements Feature {
             RuntimeReflection.register(type.getDeclaredConstructors());
         } catch (LinkageError _) {
             // a class for a container or a library that is not on the class path
+        }
+    }
+
+    /**
+     * Registers an interface that Vaadin implements with a dynamic proxy, and the interfaces it extends: Vaadin reads
+     * the annotations and the return types of the methods of all of them.
+     */
+    private static void registerProxy(Class<?> type) {
+        RuntimeProxyCreation.register(type);
+        registerHierarchy(type);
+    }
+
+    private static void registerHierarchy(Class<?> type) {
+        registerAll(type);
+        try {
+            RuntimeReflection.register(type.getMethods());
+        } catch (LinkageError _) {
+            // a class that refers to a library that is not on the class path
+        }
+        for (Class<?> superInterface : type.getInterfaces()) {
+            registerHierarchy(superInterface);
         }
     }
 

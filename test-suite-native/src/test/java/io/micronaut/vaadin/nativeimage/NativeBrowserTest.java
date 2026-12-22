@@ -129,6 +129,15 @@ class NativeBrowserTest {
     }
 
     @Test
+    void javaScriptDeclaredByAnInterfaceRuns() {
+        // Vaadin implements the interface with a dynamic proxy, which the image has to know
+        page.navigate(url("/script"));
+        page.locator("#script-button").click();
+        assertThat(page.locator("#script-result")).hasText("SPAN");
+        assertThat(page.locator("#script-result")).hasAttribute("title", "described");
+    }
+
+    @Test
     void viewsAreTranslatedFromTheTranslationsOfTheApplication() {
         assertTranslation("en-US", "Hello from a translation");
         assertTranslation("fi-FI", "Terveisiä käännöksestä");
