@@ -77,6 +77,7 @@ final class VaadinTypeNames {
      */
     static final List<String> DEVELOPMENT_SUPERTYPES = List.of(
         "com.vaadin.flow.component.Component",
+        "com.vaadin.flow.component.ComponentEvent",
         "com.vaadin.flow.internal.Template",
         "com.vaadin.flow.server.UIInitListener",
         "com.vaadin.flow.server.VaadinServiceInitListener",
@@ -104,6 +105,10 @@ final class VaadinTypeNames {
         "com.vaadin.flow.component.dependency.JavaScript$Container",
         "com.vaadin.flow.component.dependency.StyleSheet",
         "com.vaadin.flow.component.dependency.StyleSheet$Container",
+        "com.vaadin.flow.js.JsDefinition",
+        "com.vaadin.flow.js.JsDefinitionImport",
+        "com.vaadin.flow.js.JsDefinitionImport$Container",
+        "com.vaadin.flow.js.JsStringFallback",
         "com.vaadin.flow.theme.Theme",
         "com.vaadin.flow.theme.NoTheme",
         "com.vaadin.flow.server.PWA",

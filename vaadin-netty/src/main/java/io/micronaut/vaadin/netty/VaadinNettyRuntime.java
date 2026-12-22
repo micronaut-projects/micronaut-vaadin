@@ -405,7 +405,10 @@ final class VaadinNettyRuntime {
     void openPush(WebSocketSession session, HttpRequest<?> request) {
         AtmosphereWebSocket webSocket = new AtmosphereWebSocket(atmosphere.getAtmosphereConfig(), session, executor);
         webSockets.put(session.getId(), webSocket);
-        NettyHttpServletRequest servletRequest = newRequest(request, InputStream.nullInputStream(), paths.split(request.getPath()));
+        // as for the WebSocket endpoint of a servlet container, the whole path is that of the endpoint: Vaadin closes a
+        // connection whose request has a path info, which it takes for one opened at another path
+        VaadinPaths.ServletPath path = new VaadinPaths.ServletPath(paths.relative(request.getPath()), null);
+        NettyHttpServletRequest servletRequest = newRequest(request, InputStream.nullInputStream(), path);
         AtmosphereRequest atmosphereRequest = AtmosphereRequestImpl.wrap(servletRequest);
         AtmosphereResponse atmosphereResponse = AtmosphereResponseImpl.newInstance(atmosphere.getAtmosphereConfig(), atmosphereRequest, webSocket);
         webSocket.runInOrder(() -> {

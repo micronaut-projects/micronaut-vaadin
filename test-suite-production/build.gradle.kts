@@ -18,7 +18,7 @@ sourceSets {
     named("test") {
         java {
             srcDir(File(e2eTests, "java"))
-            include("**/BrowserTest.java")
+            include("**/BrowserTest.java", "**/ScriptBrowserTest.java")
         }
         resources.srcDir(File(e2eTests, "resources"))
     }

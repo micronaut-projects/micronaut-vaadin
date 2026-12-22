@@ -16,7 +16,7 @@
 # a managed version (a version which alias starts with "managed-"
 
 [versions]
-micronaut = "5.3.2"
+micronaut = "5.3.3"
 micronaut-docs = "3.0.0"
 micronaut-test = "5.2.0"
 micronaut-logging = "2.1.0"
@@ -27,7 +27,7 @@ micronaut-session = "5.2.0"
 groovy = "4.0.24"
 spock = "2.3-groovy-4.0"
 # The Vaadin platform release, for the free components (vaadin-core) used to compile against the browserless testers
-managed-vaadin = "25.3.10"
+managed-vaadin = "25.4.1"
 managed-jakarta-websocket = "2.2.0"
 # The Jetty release of micronaut-servlet, to compile the session support against
 jetty = "12.1.16"
@@ -36,11 +36,11 @@ tomcat = "11.0.30"
 undertow = "2.3.27.Final"
 
 # Managed versions appear in the BOM
-# Vaadin 25.3.10 pairs Flow 25.3.11 with Flow Components 25.3.10 and browserless-test 25.3.3. The platform's vaadin-bom is not
+# Vaadin 25.4.1 pairs Flow 25.4.1 with Flow Components 25.4.1 and browserless-test 25.4.0: move them together. The platform's vaadin-bom is not
 # imported because it also imports the Spring, Hilla and commercial TestBench BOMs.
-managed-vaadin-flow = "25.3.11"
-managed-vaadin-flow-components = "25.3.10"
-managed-vaadin-browserless-test = "25.3.3"
+managed-vaadin-flow = "25.4.1"
+managed-vaadin-flow-components = "25.4.1"
+managed-vaadin-browserless-test = "25.4.0"
 
 [libraries]
 # Core

@@ -47,6 +47,25 @@ vaadin:
 
 Any other Vaadin initialization parameter can be set under the same prefix. For example, `vaadin.heartbeat-interval` sets `heartbeatInterval`.
 
+Two of them are new in Vaadin 25.4:
+
+[cols="1,3"]
+|===
+|Property |Purpose
+
+|`vaadin.content-security-policy`
+a|How the application runs under a strict Content Security Policy, which blocks inline scripts and `eval`:
+
+* `off` (the default) sends no policy.
+* `warn` logs the calls that the policy would block, such as `Element.executeJs`, and sends the policy for the browser to report on only.
+* `strict` makes those calls fail, and sends the policy for the browser to enforce in production mode. In development mode the browser only reports.
+
+In YAML, put `off` in quotes: without them it is a boolean, which Vaadin rejects.
+
+|`vaadin.npm.allow-exotic-versions`
+|Set it to `true` to let `@NpmPackage` name a tarball URL or a git repository as the version of a package, besides a version of the registry or a local path. `false` by default.
+|===
+
 The configuration is available as a bean:
 
 snippet::io.micronaut.vaadin.docs.quickstart.VaadinConfigurationTest[tags="config", indent=0, title="Reading the Vaadin configuration"]

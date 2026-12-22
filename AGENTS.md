@@ -17,7 +17,7 @@ Micronaut Vaadin integrates Vaadin Flow 25 with Micronaut 5.3, on the Netty serv
 
 ## Versions
 
-- Micronaut core is `5.3.2` GA, resolved from Maven Central (via `GoogleMavenCentralMirror` in `settings.gradle`, `buildSrc/settings.gradle`, and `vaadin-base`). No snapshot repositories are used.
+- Micronaut core is `5.3.3` GA, resolved from Maven Central (via `GoogleMavenCentralMirror` in `settings.gradle`, `buildSrc/settings.gradle`, and `vaadin-base`). No snapshot repositories are used.
 - Vaadin is 25 only: `managed-vaadin-flow` and `managed-vaadin-flow-components` in `gradle/libs.versions.toml` follow the Flow versions of a platform release (`vaadin`, used only for the free `vaadin-core` components in tests).
 
 ## Documentation
