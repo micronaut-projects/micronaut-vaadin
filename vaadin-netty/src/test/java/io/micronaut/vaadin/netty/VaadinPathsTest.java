@@ -64,6 +64,13 @@ class VaadinPathsTest {
     }
 
     @Test
+    void thePathOfAnExclusionIsDecodedWhenItCanBe() {
+        VaadinPaths paths = new VaadinPaths("/app", "/*");
+        assertEquals("/daily reports/today", paths.decodedRelative("/app/daily%20reports/today"));
+        assertEquals("/daily%20reports/a%2Fb", paths.decodedRelative("/app/daily%20reports/a%2Fb"));
+    }
+
+    @Test
     void findsThePushPath() {
         VaadinPaths paths = new VaadinPaths("/app", "/ui/*");
         assertTrue(paths.isPushPath("/app/ui/VAADIN/push"));

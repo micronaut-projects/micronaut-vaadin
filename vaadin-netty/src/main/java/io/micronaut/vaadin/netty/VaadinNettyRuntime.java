@@ -437,10 +437,10 @@ final class VaadinNettyRuntime {
 
     /**
      * @param request A request of Vaadin
-     * @return Its path below the context path of the server
+     * @return Its decoded path below the context path of the server
      */
     String relativePath(HttpRequest<?> request) {
-        return paths.relative(request.getPath());
+        return paths.decodedRelative(request.getPath());
     }
 
     private NettyHttpServletRequest newRequest(HttpRequest<?> request, InputStream in, VaadinPaths.ServletPath path) {

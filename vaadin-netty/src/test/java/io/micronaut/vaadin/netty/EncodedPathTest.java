@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @MicronautTest
 @Property(name = "vaadin.production-mode", value = "true")
 @Property(name = "vaadin.eager-server-load", value = "true")
+@Property(name = "vaadin.exclude-urls", value = "/parameter/daily reports/**,/parameter/excluded/**")
 class EncodedPathTest {
 
     private static final Pattern DOWNLOAD = Pattern.compile("VAADIN/dynamic/resource/[^\"\\\\]+");
@@ -69,6 +70,15 @@ class EncodedPathTest {
     @Test
     void aResourceWithASpaceInItsNameIsServed() throws Exception {
         assertEquals("with a space\n", get("/files/with%20space.txt").body());
+    }
+
+    @Test
+    void anExclusionMatchesTheDecodedPath() throws Exception {
+        // answered by Micronaut, which has no such route, rather than by the view
+        assertEquals(404, get("/parameter/daily%20reports/today").statusCode());
+        // a path that Vaadin would refuse can be excluded too
+        assertEquals(404, get("/parameter/excluded/a%2Fb").statusCode());
+        assertEquals(200, get("/parameter/daily%20report").statusCode());
     }
 
     @ParameterizedTest

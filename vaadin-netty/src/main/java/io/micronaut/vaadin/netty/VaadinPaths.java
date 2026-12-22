@@ -74,6 +74,20 @@ final class VaadinPaths {
     }
 
     /**
+     * @param path The path of a request, encoded
+     * @return The path below the context path, decoded: what {@code vaadin.exclude-urls} is matched against. A path that
+     * cannot be decoded is returned as it is, so that it can still be excluded: Vaadin refuses it otherwise
+     */
+    String decodedRelative(String path) {
+        String relative = relative(path);
+        try {
+            return decode(relative);
+        } catch (IllegalArgumentException e) {
+            return relative;
+        }
+    }
+
+    /**
      * @param path The path of a WebSocket upgrade
      * @return Whether it is the path of Vaadin's push: {@code /VAADIN/push} below the prefix of the mapping
      */
