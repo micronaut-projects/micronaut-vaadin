@@ -61,7 +61,8 @@ class HandledTypesTest {
             .map(ServiceLoader.Provider::type)
             .filter(type -> type.getName().startsWith("com.vaadin.flow.server.startup."))
             .collect(Collectors.toSet());
-        Set<Class<?>> run = VaadinStartup.initializers().stream().map(Object::getClass).collect(Collectors.toSet());
+        Set<Class<?>> run = VaadinStartup.initializers().stream().map(Object::getClass)
+            .collect(Collectors.toCollection(HashSet::new));
         // runs first, with the services of the lookup rather than with the types of the index
         run.add(LookupServletContainerInitializer.class);
         assertEquals(initializers, run);
