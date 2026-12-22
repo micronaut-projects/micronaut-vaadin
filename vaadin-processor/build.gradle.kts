@@ -9,6 +9,7 @@ dependencies {
     testImplementation(platform(libs.boms.vaadin.flow))
     testImplementation(libs.vaadin.flow.server)
     testImplementation(mnTest.junit.jupiter.api)
+    testImplementation(mnTest.junit.jupiter.params)
     testRuntimeOnly(mnTest.junit.jupiter.engine)
     testRuntimeOnly(mnTest.junit.platform.launcher)
 }
