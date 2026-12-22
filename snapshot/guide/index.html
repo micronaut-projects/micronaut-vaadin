@@ -50,11 +50,27 @@
                                 
                                 <div class="toc-item" style="margin-left:0"><a href="#quickStart"><strong>2</strong><span>Quick Start</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#security"><strong>3</strong><span>Security</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#views"><strong>3</strong><span>Views and Dependency Injection</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#repository"><strong>4</strong><span>Repository</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#scopes"><strong>4</strong><span>Vaadin Scopes</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#releaseHistory"><strong>5</strong><span>Release History</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#nettyRuntime"><strong>5</strong><span>Running on Netty</span></a></div>
+                                
+                                <div class="toc-item" style="margin-left:0"><a href="#servletRuntime"><strong>6</strong><span>Running on a Servlet Container</span></a></div>
+                                
+                                <div class="toc-item" style="margin-left:0"><a href="#devMode"><strong>7</strong><span>Development Mode</span></a></div>
+                                
+                                <div class="toc-item" style="margin-left:0"><a href="#production"><strong>8</strong><span>Production Builds</span></a></div>
+                                
+                                <div class="toc-item" style="margin-left:0"><a href="#nativeImage"><strong>9</strong><span>GraalVM Native Image</span></a></div>
+                                
+                                <div class="toc-item" style="margin-left:0"><a href="#security"><strong>10</strong><span>Security</span></a></div>
+                                
+                                <div class="toc-item" style="margin-left:0"><a href="#testing"><strong>11</strong><span>Testing</span></a></div>
+                                
+                                <div class="toc-item" style="margin-left:0"><a href="#repository"><strong>12</strong><span>Repository</span></a></div>
+                                
+                                <div class="toc-item" style="margin-left:0"><a href="#releaseHistory"><strong>13</strong><span>Release History</span></a></div>
                                 
                             </div>
                         </div>
@@ -89,11 +105,27 @@
         
         <div class="toc-item" style="margin-left:0px" id="toc-item-quickStart"><a href="#quickStart"><strong>2</strong><span>Quick Start</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-security"><a href="#security"><strong>3</strong><span>Security</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-views"><a href="#views"><strong>3</strong><span>Views and Dependency Injection</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-repository"><a href="#repository"><strong>4</strong><span>Repository</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-scopes"><a href="#scopes"><strong>4</strong><span>Vaadin Scopes</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-releaseHistory"><a href="#releaseHistory"><strong>5</strong><span>Release History</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-nettyRuntime"><a href="#nettyRuntime"><strong>5</strong><span>Running on Netty</span></a></div>
+        
+        <div class="toc-item" style="margin-left:0px" id="toc-item-servletRuntime"><a href="#servletRuntime"><strong>6</strong><span>Running on a Servlet Container</span></a></div>
+        
+        <div class="toc-item" style="margin-left:0px" id="toc-item-devMode"><a href="#devMode"><strong>7</strong><span>Development Mode</span></a></div>
+        
+        <div class="toc-item" style="margin-left:0px" id="toc-item-production"><a href="#production"><strong>8</strong><span>Production Builds</span></a></div>
+        
+        <div class="toc-item" style="margin-left:0px" id="toc-item-nativeImage"><a href="#nativeImage"><strong>9</strong><span>GraalVM Native Image</span></a></div>
+        
+        <div class="toc-item" style="margin-left:0px" id="toc-item-security"><a href="#security"><strong>10</strong><span>Security</span></a></div>
+        
+        <div class="toc-item" style="margin-left:0px" id="toc-item-testing"><a href="#testing"><strong>11</strong><span>Testing</span></a></div>
+        
+        <div class="toc-item" style="margin-left:0px" id="toc-item-repository"><a href="#repository"><strong>12</strong><span>Repository</span></a></div>
+        
+        <div class="toc-item" style="margin-left:0px" id="toc-item-releaseHistory"><a href="#releaseHistory"><strong>13</strong><span>Release History</span></a></div>
         
         </div>
     </div>
@@ -128,7 +160,7 @@
 <i class="fa icon-warning" title="Warning"></i>
 </td>
 <td class="content">
-This project is under development. The configuration below is available; the Vaadin servlet, routing and scopes are not yet implemented.
+This project is under development. Views, dependency injection, the Vaadin scopes, browserless testing, the Netty server, and the servlet containers of Micronaut Servlet are available, with development mode, push, uploads, and access control with Micronaut Security.
 </td>
 </tr>
 </table>
@@ -144,7 +176,7 @@ This project is under development. The configuration below is available; the Vaa
 
 
 <div class="paragraph">
-<p>Add the Micronaut Vaadin dependency and its annotation processor to your build:</p>
+<p>Add the Micronaut Vaadin dependency to your build, with its annotation processor:</p>
 </div>
 <div class="paragraph">
 <p>        <div class="listingblock multi-language-sample">
@@ -202,7 +234,7 @@ build = [
 </p>
 </div>
 <div class="paragraph">
-<p><code>micronaut-vaadin-core</code> brings Vaadin Flow, but not its components. Add the components your views use, such as <code>flow-html-components</code> for HTML elements like <code>Div</code>; the <code>micronaut-vaadin-bom</code> manages their versions:</p>
+<p>Add the Vaadin components that your views use. <code>micronaut-vaadin-core</code> brings Vaadin Flow, but not its components. The <code>micronaut-vaadin-bom</code> manages the versions of the components, for example of those used by the views of this guide. <code>flow-html-components</code> holds the HTML elements, such as <code>Div</code> and <code>Span</code>:</p>
 </div>
 <div class="paragraph">
 <p>        <div class="listingblock multi-language-sample">
@@ -229,6 +261,87 @@ runtime = [
 </div>
 </div>
 </p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"com.vaadin:vaadin-ordered-layout-flow")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;com.vaadin&lt;/groupId&gt;
+    &lt;artifactId&gt;vaadin-ordered-layout-flow&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"com.vaadin:vaadin-ordered-layout-flow"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"com.vaadin:vaadin-button-flow")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;com.vaadin&lt;/groupId&gt;
+    &lt;artifactId&gt;vaadin-button-flow&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"com.vaadin:vaadin-button-flow"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"com.vaadin:vaadin-text-field-flow")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;com.vaadin&lt;/groupId&gt;
+    &lt;artifactId&gt;vaadin-text-field-flow&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"com.vaadin:vaadin-text-field-flow"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>To add all the free components of Vaadin at once, use <code>com.vaadin:vaadin-core</code>. The <code>micronaut-vaadin-bom</code> manages <code>com.vaadin:vaadin-core</code>, <code>com.vaadin:vaadin-dev</code>, and <code>com.vaadin:vaadin-dev-bundle</code>, so no explicit version is needed when importing the BOM.</p>
 </div>
 <div class="paragraph">
 <p>Then add the runtime of the server Vaadin runs on. To run Vaadin on the default Netty server of Micronaut, add the Netty runtime:</p>
@@ -321,7 +434,7 @@ runtime = [
 <p>For Tomcat use <code>micronaut-http-server-tomcat</code>, and for Undertow <code>micronaut-http-server-undertow</code>, in place of <code>micronaut-http-server-jetty</code>.</p>
 </div>
 <div class="paragraph">
-<p>The annotation processor makes <code>@Route</code>, <code>@Layout</code>, and other Vaadin types into beans at compile time so views receive dependency injection and Vaadin starts without classpath scanning:</p>
+<p>The processor makes the classes Vaadin creates, such as views, into beans, and lets the application start Vaadin without scanning the classpath. See <a href="#views">Views and Dependency Injection</a>.</p>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="title">A view that receives a bean</div>
@@ -332,6 +445,17 @@ public class HelloView extends Div {
         setText(greetings.greet());
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view that receives a bean</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">@Route("")
+class HelloView(Div):
+
+    def __init__(self, greetings: GreetingService):
+        super().__init__()
+        self.setText(greetings.greet())</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -415,6 +539,9 @@ exclude-urls = ["/api/**", "/health"]</code></pre>
 </div>
 </div>
 <div class="paragraph">
+<p>Any other Vaadin initialization parameter can be set under the same prefix. For example, <code>vaadin.heartbeat-interval</code> sets <code>heartbeatInterval</code>.</p>
+</div>
+<div class="paragraph">
 <p>The configuration is available as a bean:</p>
 </div>
 <div class="listingblock multi-language-sample">
@@ -496,7 +623,1224 @@ void "reads the Vaadin configuration"() {
 <p>Other forms, such as an exact path, are rejected at startup. Paths are relative to the context path of the server (<code>micronaut.server.context-path</code>), when one is set.</p>
 </div>
 
-<h1 id="security"><a class="anchor" href="#security"></a>3 Security</h1>
+<h1 id="views"><a class="anchor" href="#views"></a>3 Views and Dependency Injection</h1>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/views.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>Vaadin creates the views of an application, its layouts and error views. With Micronaut Vaadin, it creates them through the application context, so they receive dependency injection like any other bean.</p>
+</div>
+<div class="paragraph">
+<p>The annotation processor makes the following classes beans, with no annotation needed besides Vaadin&#8217;s own:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>views, annotated with <code>@Route</code></p>
+</li>
+<li>
+<p>automatic layouts, annotated with <code>@Layout</code></p>
+</li>
+<li>
+<p>error views, implementing <code>HasErrorParameter</code></p>
+</li>
+<li>
+<p>the application shell, implementing <code>AppShellConfigurator</code></p>
+</li>
+<li>
+<p>web component exporters, extending <code>WebComponentExporter</code></p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>These beans also tell the application which Vaadin types it has, so Vaadin starts without scanning the classpath.</p>
+</div>
+<div class="paragraph">
+<p>A view receives its dependencies through its constructor:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A service</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">import jakarta.inject.Singleton;
+
+@Singleton
+public class GreetingService {
+
+    public String greet(String name) {
+        return "Hello " + name;
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A service</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">@Singleton
+class GreetingService:
+
+    def greet(self, name: str) -&gt; str:
+        return "Hello " + name</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A service</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">import jakarta.inject.Singleton
+
+@Singleton
+open class GreetingService {
+
+    fun greet(name: String) = "Hello $name"
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A service</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">import jakarta.inject.Singleton
+
+@Singleton
+class GreetingService {
+
+    String greet(String name) {
+        "Hello $name"
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.router.Route;
+
+@Route("greeting") // <b class="conum">(1)</b>
+public class GreetingView extends VerticalLayout {
+
+    public GreetingView(GreetingService greetingService, VisitCounter counter) { // <b class="conum">(2)</b>
+        TextField name = new TextField("Name");
+        Span greeting = new Span();
+        Button greet = new Button("Greet", event -&gt; {
+            counter.increment();
+            greeting.setText(greetingService.greet(name.getValue()));
+        });
+        add(name, greet, greeting);
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">@Route("greeting")  # <b class="conum">(1)</b>
+class GreetingView(VerticalLayout):
+
+    def __init__(self, greeting_service: GreetingService, counter: VisitCounter):  # <b class="conum">(2)</b>
+        super().__init__()
+        name = TextField("Name")
+        greeting = Span()
+
+        def greet(event) -&gt; None:
+            counter.increment()
+            greeting.setText(greeting_service.greet(name.getValue()))
+
+        self.add(name, Button("Greet", greet), greeting)</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">import com.vaadin.flow.component.button.Button
+import com.vaadin.flow.component.html.Span
+import com.vaadin.flow.component.orderedlayout.VerticalLayout
+import com.vaadin.flow.component.textfield.TextField
+import com.vaadin.flow.router.Route
+
+@Route("greeting") // <b class="conum">(1)</b>
+class GreetingView(greetingService: GreetingService, counter: VisitCounter) : VerticalLayout() { // <b class="conum">(2)</b>
+
+    init {
+        val name = TextField("Name")
+        val greeting = Span()
+        val greet = Button("Greet") {
+            counter.increment()
+            greeting.text = greetingService.greet(name.value)
+        }
+        add(name, greet, greeting)
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">import com.vaadin.flow.component.button.Button
+import com.vaadin.flow.component.html.Span
+import com.vaadin.flow.component.orderedlayout.VerticalLayout
+import com.vaadin.flow.component.textfield.TextField
+import com.vaadin.flow.router.Route
+
+@Route("greeting") // <b class="conum">(1)</b>
+class GreetingView extends VerticalLayout {
+
+    GreetingView(GreetingService greetingService, VisitCounter counter) { // <b class="conum">(2)</b>
+        TextField name = new TextField("Name")
+        Span greeting = new Span()
+        Button greet = new Button("Greet", { event -&gt;
+            counter.increment()
+            greeting.text = greetingService.greet(name.value)
+        })
+        add(name, greet, greeting)
+    }
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td><code>@Route</code> makes the view a bean. Each navigation to the view creates an instance.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td>The constructor receives the beans the view needs, here a singleton service and a <a href="#scopes">UI-scoped</a> counter.</td>
+</tr>
+</table>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+In Python, a test of a view cannot call the generic methods it inherits from <code>MicronautBrowserlessTest</code>, such as <code>navigate</code>, <code>find</code> and <code>test</code>, until micronaut-core#13543 is released. Until then, navigate with <code>UI.getCurrent().navigate(&#8230;&#8203;)</code> and read the view with <code>getCurrentView()</code>.
+</td>
+</tr>
+</table>
+</div>
+<div class="sect2">
+<h3 id="_vaadin_services_as_beans">Vaadin services as beans</h3>
+<div class="paragraph">
+<p>Vaadin looks up several services through its <code>Lookup</code> and <code>Instantiator</code>. A bean implementing one of the following providers replaces Vaadin&#8217;s default, while listener beans are added to the listeners Vaadin already has:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 66.6667%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Type</th>
+<th class="tableblock halign-left valign-top">Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>I18NProvider</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Translations</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>MenuAccessControl</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Access control of the menu entries</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>PageTitleGenerator</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Page titles</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VaadinServiceInitListener</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Called when the Vaadin service starts, besides the listeners Vaadin registers itself. The <code>ServiceInitEvent</code> is also published as an application event, so an <code>@EventListener</code> method can receive it.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>UIInitListener</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Called for each new UI. Every <code>UIInitListener</code> bean is registered</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>Vaadin runs its background tasks on the executor named <code>vaadin</code> when one is configured, for example with <code>micronaut.executors.vaadin</code>. Without it, Vaadin uses its own.</p>
+</div>
+</div>
+
+<h1 id="scopes"><a class="anchor" href="#scopes"></a>4 Vaadin Scopes</h1>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/scopes.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>Besides the scopes of Micronaut, a bean can live as long as a part of the Vaadin user interface:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Annotation</th>
+<th class="tableblock halign-left valign-top">Lifecycle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../api/io/micronaut/vaadin/annotation/UIScope.html">@UIScope</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">One instance per browser window or tab, destroyed when the UI closes</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../api/io/micronaut/vaadin/annotation/VaadinSessionScope.html">@VaadinSessionScope</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">One instance per user session, destroyed when the session ends</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../api/io/micronaut/vaadin/annotation/RouteScope.html">@RouteScope</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">One instance per navigation target: the bean is destroyed when the view that owns it is left</p></td>
+</tr>
+</tbody>
+</table>
+<div class="listingblock multi-language-sample">
+<div class="title">A UI-scoped bean</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">import io.micronaut.vaadin.annotation.UIScope;
+
+@UIScope // <b class="conum">(1)</b>
+public class VisitCounter {
+
+    private int count;
+
+    public int increment() {
+        return ++count;
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A UI-scoped bean</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">@UIScope  # <b class="conum">(1)</b>
+class VisitCounter:
+
+    def __init__(self):
+        self.count = 0
+
+    def increment(self) -&gt; int:
+        self.count += 1
+        return self.count</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A UI-scoped bean</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">import io.micronaut.vaadin.annotation.UIScope
+
+@UIScope // <b class="conum">(1)</b>
+open class VisitCounter {
+
+    private var count = 0
+
+    fun increment() = ++count
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A UI-scoped bean</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">import io.micronaut.vaadin.annotation.UIScope
+
+@UIScope // <b class="conum">(1)</b>
+class VisitCounter {
+
+    private int count
+
+    int increment() {
+        ++count
+    }
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>Every view of the same browser tab receives the same counter.</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>The beans of these scopes can only be resolved while Vaadin has a current session or UI. A <code>@VaadinSessionScope</code> bean needs a current session, as <code>VaadinSession.getCurrent()</code> returns it, while <code>@UIScope</code> and <code>@RouteScope</code> beans also need a current UI, as <code>UI.getCurrent()</code> returns it. Vaadin sets both while it processes a request, and while it runs a <code>UI.access()</code> callback, such as one that pushes an update from a background thread. Inject them into views and other beans that Vaadin creates.</p>
+</div>
+<div class="paragraph">
+<p>A <code>@RouteScope</code> bean belongs to the navigation target that was current when it was created. To share it between the views below a layout, name the layout with <code>@RouteScopeOwner</code>, on the bean and where it is injected:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A bean owned by a layout</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">import io.micronaut.vaadin.annotation.RouteScope;
+import io.micronaut.vaadin.annotation.RouteScopeOwner;
+
+@RouteScope
+@RouteScopeOwner(WizardLayout.class) // <b class="conum">(1)</b>
+public class Wizard {
+
+    private String name;
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A bean owned by a layout</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">@RouteScope
+@RouteScopeOwner(WizardLayout)  # <b class="conum">(1)</b>
+class Wizard:
+
+    def __init__(self):
+        self.name: str | None = None</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A bean owned by a layout</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">import io.micronaut.vaadin.annotation.RouteScope
+import io.micronaut.vaadin.annotation.RouteScopeOwner
+
+@RouteScope
+@RouteScopeOwner(WizardLayout::class) // <b class="conum">(1)</b>
+open class Wizard {
+
+    open var name: String? = null
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A bean owned by a layout</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">import io.micronaut.vaadin.annotation.RouteScope
+import io.micronaut.vaadin.annotation.RouteScopeOwner
+
+@RouteScope
+@RouteScopeOwner(WizardLayout) // <b class="conum">(1)</b>
+class Wizard {
+
+    String name
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>The layout that owns the bean.</td>
+</tr>
+</table>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view below the layout</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.router.Route;
+import io.micronaut.vaadin.annotation.RouteScopeOwner;
+
+@Route(value = "wizard/one", layout = WizardLayout.class)
+public class StepOne extends Div {
+
+    private final Wizard wizard;
+
+    public StepOne(@RouteScopeOwner(WizardLayout.class) Wizard wizard) { // <b class="conum">(1)</b>
+        this.wizard = wizard;
+    }
+
+    public Wizard getWizard() {
+        return wizard;
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view below the layout</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">@Route(value="wizard/one", layout=WizardLayout)
+class StepOne(Div):
+
+    def __init__(self, wizard: Annotated[Wizard, RouteScopeOwner(WizardLayout)]):  # <b class="conum">(1)</b>
+        super().__init__()
+        self.wizard = wizard</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view below the layout</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">import com.vaadin.flow.component.html.Div
+import com.vaadin.flow.router.Route
+import io.micronaut.vaadin.annotation.RouteScopeOwner
+
+@Route(value = "wizard/one", layout = WizardLayout::class)
+class StepOne(@RouteScopeOwner(WizardLayout::class) val wizard: Wizard) : Div() // <b class="conum">(1)</b></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view below the layout</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">import com.vaadin.flow.component.html.Div
+import com.vaadin.flow.router.Route
+import io.micronaut.vaadin.annotation.RouteScopeOwner
+
+@Route(value = "wizard/one", layout = WizardLayout)
+class StepOne extends Div {
+
+    final Wizard wizard
+
+    StepOne(@RouteScopeOwner(WizardLayout) Wizard wizard) { // <b class="conum">(1)</b>
+        this.wizard = wizard
+    }
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>The same owner, where the bean is injected.</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>The bean lives as long as <code>WizardLayout</code> stays in the navigation chain.</p>
+</div>
+<div class="paragraph">
+<p>The beans of the route scope belong to the browser window, by its name: when the user reloads the page, the new UI of the window keeps the beans whose owners it navigates to, as the Spring integration of Vaadin does. The beans of a window that closes are destroyed with the session. A UI that opens while another open UI holds the beans of its window, as a duplicated tab does, keeps beans of its own instead, which are destroyed when it closes: they are not carried over a reload of that tab.</p>
+</div>
+
+<h1 id="nettyRuntime"><a class="anchor" href="#nettyRuntime"></a>5 Running on Netty</h1>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/nettyRuntime.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>Micronaut Vaadin runs on Micronaut&#8217;s default Netty server, with no servlet container. Add the Netty integration:</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-netty")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.vaadin&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-vaadin-netty&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-netty"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>Vaadin&#8217;s requests are served by functional routes, on the blocking executor: Vaadin holds the lock of a user&#8217;s session while it runs application code, which must never block an event loop. The executor bean name can be customized with <code>vaadin.executor</code> (<code>blocking</code> by default); Netty event-loop executors are rejected at startup. Vaadin itself is written against the servlet API, so the integration gives it a request, a response and a servlet context of its own, backed by Micronaut.</p>
+</div>
+<div class="sect2">
+<h3 id="_url_mapping">URL mapping</h3>
+<div class="paragraph">
+<p><code>vaadin.url-mapping</code> and <code>vaadin.exclude-urls</code> work as on a servlet container. With the default <code>/<strong></code>, Vaadin serves the root of the application next to your controllers: any other route that matches a request wins, such as the routes of your controllers or the login endpoint of Micronaut Security, and the paths of static resources and of <code>vaadin.exclude-urls</code> stay with Micronaut. Under a prefix such as <code>/ui/</strong></code>, Vaadin serves the paths below it, the exclusions and the static resources included, except those another route of the application matches: a controller at <code>/ui/status</code> takes precedence over Vaadin, as it does at the root. Vaadin&#8217;s paths are below <code>micronaut.server.context-path</code>, which the servlet API reports as the context path, and <code>vaadin.load-on-startup: false</code> defers the start of the servlet to the first request.</p>
+</div>
+<div class="paragraph">
+<p>Micronaut filters, including those of Micronaut Security, apply to Vaadin&#8217;s requests like to any other route. <code>HttpServletRequest.isUserInRole</code>, which Flow&#8217;s access control asks, is answered by the <code>io.micronaut.vaadin.netty.VaadinUserRoles</code> beans of the application: the Netty module ships none, so the application, or the module that authenticates its users, defines one. Without such a bean, or for a request with no authenticated user, every role check returns <code>false</code>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_sessions">Sessions</h3>
+<div class="paragraph">
+<p>Vaadin keeps its state in a session of <a href="https://micronaut-projects.github.io/micronaut-session/latest/guide/">Micronaut Session</a>, which the integration brings in. The session is tracked with Micronaut Session&#8217;s cookie, named <code>SESSION</code> by default. A Vaadin session holds the components of the user interface, so keep the sessions in memory and use sticky sessions when the application has several instances. When Micronaut Session deletes a session, or it expires, the Vaadin session in it is destroyed, with its UIs and its session-scoped beans.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_responses">Responses</h3>
+<div class="paragraph">
+<p>Vaadin&#8217;s response is buffered until Vaadin has written it. A body larger than 256 KiB, a download for example, is spooled to a temporary file in <code>java.io.tmpdir</code> and deleted once it is sent. Netty writes response data to disk only after it verifies owner-only access: the empty file is restricted to the user running the application, with POSIX permissions or an access control list, and its permissions are read back. A volume may advertise those permissions yet not keep them; when the check fails, the file is deleted before any data is written to it, and a response larger than 256 KiB fails.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_push">Push</h3>
+<div class="paragraph">
+<p>Push runs over Micronaut&#8217;s WebSocket support, which the integration brings in, at <code>/VAADIN/push</code> or below the prefix of <code>vaadin.url-mapping</code>. The live reload of Vaadin&#8217;s development tools uses the same endpoint. Each connection&#8217;s messages are handed to Vaadin one at a time, in order, on the blocking executor.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_uploads">Uploads</h3>
+<div class="paragraph">
+<p>The parts of an upload are written to temporary files before Vaadin handles the request, and deleted once the response is sent. <code>micronaut.server.max-request-size</code> limits the size of a whole upload, and <code>micronaut.server.multipart.max-file-size</code> the size of each of its files, besides the limits of Vaadin&#8217;s <code>Upload</code> component. A file over either limit fails the upload. A relative name given to <code>Part.write</code> is resolved against the directory of the temporary files.</p>
+</div>
+</div>
+
+<h1 id="servletRuntime"><a class="anchor" href="#servletRuntime"></a>6 Running on a Servlet Container</h1>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/servletRuntime.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>Micronaut Vaadin runs on the servlet containers of <a href="https://micronaut-projects.github.io/micronaut-servlet/latest/guide/">Micronaut Servlet</a>: Jetty, Tomcat and Undertow. Add the servlet integration and a container:</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-servlet")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.vaadin&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-vaadin-servlet&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-servlet"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.servlet:micronaut-http-server-jetty")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.servlet&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-http-server-jetty&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"io.micronaut.servlet:micronaut-http-server-jetty"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>The Vaadin servlet is registered with the container, and Vaadin starts with the views known at compile time: the container does not scan the classpath.</p>
+</div>
+<div class="sect2">
+<h3 id="_url_mapping">URL mapping</h3>
+<div class="paragraph">
+<p>By default, <code>vaadin.url-mapping</code> is <code>/*</code> and Vaadin serves the root of the application, next to your controllers. A request goes to Micronaut when one of its routes or static resources matches it, or when its path matches one of the <code>vaadin.exclude-urls</code> patterns. Every other request goes to Vaadin. A CORS preflight goes to Micronaut when a route matches the method it asks for, so that the CORS configuration of Micronaut answers it.</p>
+</div>
+<div class="paragraph">
+<p>The root of the application, <code>/</code>, goes to Vaadin even when a static resource such as an <code>index.html</code> would match it. A route of Micronaut that matches <code>/</code>, such as a controller mapped to <code>GET /</code>, and an exclusion that matches <code>/</code> still win. Under <code>micronaut.server.context-path</code>, the paths of <code>vaadin.exclude-urls</code> are relative to the context path.</p>
+</div>
+<div class="openblock">
+<div class="content">
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">vaadin.exclude-urls[0]=/health/**</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">vaadin:
+  exclude-urls:
+    - /health/**</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[vaadin]
+exclude-urls = ["/health/**"]</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">vaadin {
+  excludeUrls = ["/health/**"]
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
+  vaadin {
+    exclude-urls = ["/health/**"]
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
+  "vaadin": {
+    "exclude-urls": ["/health/**"]
+  }
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>To keep Vaadin under a prefix instead, set the mapping to a path ending in <code>/*</code>. The rest of the application then belongs to Micronaut. Other forms, such as an exact path like <code>/ui</code>, are rejected at startup, and so is a mapping that another servlet already owns:</p>
+</div>
+<div class="openblock">
+<div class="content">
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">vaadin.url-mapping=/ui/*</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">vaadin:
+  url-mapping: /ui/*</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[vaadin]
+url-mapping = "/ui/*"</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">vaadin {
+  urlMapping = "/ui/*"
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
+  vaadin {
+    url-mapping = "/ui/*"
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
+  "vaadin": {
+    "url-mapping": "/ui/*"
+  }
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>With a prefix, Vaadin is mapped to <code>/VAADIN/<strong></code> as well, as its frontend resources are served there whatever the prefix of the views. A proxy in front of the application that forwards <code>/ui/</strong></code> to it must forward <code>/VAADIN/<strong></code> too. The servlet container sends <code>/VAADIN/</strong></code> to Vaadin, so a route of Micronaut under <code>/VAADIN</code> is not reached.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_sessions">Sessions</h3>
+<div class="paragraph">
+<p>Vaadin keeps its state in the HTTP session of the container. Micronaut Servlet creates the Jetty context without sessions, so the integration enables them; Tomcat and Undertow have sessions by default. A Vaadin application with several instances needs sticky sessions.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_push">Push</h3>
+<div class="paragraph">
+<p>Vaadin pushes updates to the browser with <code>@Push</code>, over WebSockets. Add Micronaut Servlet&#8217;s WebSocket support and the WebSocket implementation of the container:</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.servlet:micronaut-servlet-websocket")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.servlet&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-servlet-websocket&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"io.micronaut.servlet:micronaut-servlet-websocket"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 66.6667%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Container</th>
+<th class="tableblock halign-left valign-top">WebSocket implementation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Jetty</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-server</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Tomcat</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>org.apache.tomcat.embed:tomcat-embed-websocket</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Undertow</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>io.undertow:undertow-websockets-jsr</code></p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The push endpoint is <code>/VAADIN/push</code>, or below the prefix of <code>vaadin.url-mapping</code>.</p>
+</div>
+</div>
+
+<h1 id="devMode"><a class="anchor" href="#devMode"></a>7 Development Mode</h1>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/devMode.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>Vaadin&#8217;s development mode adds the development tools to the page, reloads the browser when the frontend changes, and builds the frontend on the fly when the application needs it. It starts when Vaadin&#8217;s development server is on the classpath and production mode is off.</p>
+</div>
+<div class="paragraph">
+<p>Add it for development only. <code>micronaut-vaadin-bom</code> manages <code>com.vaadin:vaadin-dev</code>, so it needs no version once the BOM is imported. With Gradle:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">dependencies {
+    developmentOnly("com.vaadin:vaadin-dev")
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>With Maven, add it in a profile that production builds leave out:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;profile&gt;
+    &lt;id&gt;development&lt;/id&gt;
+    &lt;dependencies&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;com.vaadin&lt;/groupId&gt;
+            &lt;artifactId&gt;vaadin-dev&lt;/artifactId&gt;
+        &lt;/dependency&gt;
+    &lt;/dependencies&gt;
+&lt;/profile&gt;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>While the application uses only Vaadin&#8217;s own components, Vaadin serves its pre-built development bundle and no Node.js installation is needed. Custom frontend code, themes or add-ons with frontend dependencies make Vaadin build the bundle, which needs Node.js.</p>
+</div>
+<div class="paragraph">
+<p>Vaadin starts development mode with the views, the components and the other types with frontend dependencies that the Micronaut Vaadin processor indexes at compile time, so it finds the frontend dependencies of the application without scanning the classpath: a custom component used inside a view brings its own <code>@JsModule</code> or <code>@CssImport</code> this way. It also follows the classes those views use, as a production build does, so the components of add-ons, with their frontend modules and npm packages, are found too: an add-on with frontend code of its own makes Vaadin build a development bundle, with Node.js, the first time. Set <code>vaadin.devmode.optimize-bundle</code> to <code>false</code> to have Vaadin take only the classes it is given instead.</p>
+</div>
+<div class="sect2">
+<h3 id="_live_updates_of_the_frontend">Live updates of the frontend</h3>
+<div class="paragraph">
+<p>With <code>vaadin.frontend.hotdeploy</code> set to <code>true</code>, Vaadin runs Vite, and the browser receives the changes of the frontend sources as they are made. The Netty server proxies the browser&#8217;s WebSocket to Vite on the port of the application, as a servlet container does, so that it works when the browser does not run on the same machine as Vite, such as with a development container.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_project_folders">Project folders</h3>
+<div class="paragraph">
+<p>Development mode reads the frontend sources of the project and writes generated files into it. Vaadin&#8217;s Gradle and Maven plugins tell it where the project and its build folder are. Without them, set the folders in the configuration:</p>
+</div>
+<div class="openblock">
+<div class="content">
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">vaadin.project.basedir=/path/to/project
+vaadin.build.folder=build</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">vaadin:
+  project:
+    basedir: /path/to/project
+  build:
+    folder: build</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[vaadin.project]
+basedir = "/path/to/project"
+
+[vaadin.build]
+folder = "build"</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">vaadin {
+  project {
+    basedir = "/path/to/project"
+  }
+  build {
+    folder = "build"
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
+  vaadin {
+    project {
+      basedir = "/path/to/project"
+    }
+    build {
+      folder = "build"
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
+  "vaadin": {
+    "project": {
+      "basedir": "/path/to/project"
+    },
+    "build": {
+      "folder": "build"
+    }
+  }
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p><code>vaadin.build.folder</code> defaults to Maven&#8217;s <code>target</code>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_production_mode">Production mode</h3>
+<div class="paragraph">
+<p>Set <code>vaadin.production-mode</code> to <code>true</code>, or build with the production profile of Vaadin&#8217;s plugin, which also builds the production frontend bundle. Leave <code>com.vaadin:vaadin-dev</code> out of production builds.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_micronauts_development_mode">Micronaut&#8217;s development mode</h3>
+<div class="paragraph">
+<p>Micronaut&#8217;s development mode (<code>micronaut-dev</code>) recompiles the application as its sources change, and applies each change in place or restarts the application with a new generation of its classes. Add Micronaut Vaadin&#8217;s development module next to Vaadin&#8217;s, for development only:</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">developmentOnly(<span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-dev")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.vaadin&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-vaadin-dev&lt;/artifactId&gt;
+    &lt;scope&gt;provided&lt;/scope&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+build = [
+    <span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-dev"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+Micronaut&#8217;s development mode is experimental and is not released yet: <code>micronaut-vaadin-dev</code> builds against its branch of Micronaut core, and is not published with the snapshots of Micronaut Vaadin.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>To try it, build both from source:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>Check out the development mode branch of Micronaut core next to Micronaut Vaadin.</p>
+</li>
+<li>
+<p>Build Micronaut Vaadin with the core checkout as an included build, which adds the <code>vaadin-dev</code> module to the build: <code>./gradlew --include-build ../micronaut-core publishToMavenLocal</code>.</p>
+</li>
+<li>
+<p>Add <code>mavenLocal()</code> to the repositories of the application, with the version of Micronaut Vaadin just built, and build the application with the same <code>--include-build</code>, so that it uses the development mode of that core checkout.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>Each change is handled as follows:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>An edit of method bodies is applied in place, without a restart, when the development agent is attached. Vaadin&#8217;s own hotswap then clears its caches of the changed classes and refreshes the views that use them: the session and the state of the UI are kept.</p>
+</li>
+<li>
+<p>An edit of the translations under <code>vaadin-i18n</code> reaches the running application without a restart.</p>
+</li>
+<li>
+<p>Any other change, such as a new view or a changed constructor, restarts the application. Vaadin starts again with the views of the new generation. A restart ends the Vaadin sessions: the browser reloads the page quietly instead of reporting that the session expired. Set <code>vaadin.dev.quiet-restart</code> to <code>false</code> to keep Vaadin&#8217;s notification. An application that sets its own system messages keeps them.</p>
+</li>
+<li>
+<p>Frontend sources, under <code>src/main/frontend</code>, stay with Vaadin&#8217;s development server.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>To keep the Vaadin sessions, with their UIs, across a restart, enable Vaadin&#8217;s session serialization for development mode:</p>
+</div>
+<div class="openblock">
+<div class="content">
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">vaadin.devmode.session-serialization.enabled=true</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">vaadin:
+  devmode:
+    session-serialization:
+      enabled: true</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[vaadin.devmode.session-serialization]
+enabled = true</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">vaadin {
+  devmode {
+    sessionSerialization {
+      enabled = true
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
+  vaadin {
+    devmode {
+      session-serialization {
+        enabled = true
+      }
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
+  "vaadin": {
+    "devmode": {
+      "session-serialization": {
+        "enabled": true
+      }
+    }
+  }
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>The stopping generation serializes the HTTP sessions, and the next one reads them back with its own classes: the browser keeps its session, and the views their state. Only serializable state carries over. A view that holds a bean which is not serializable, for example, is left behind, and the page reloads as without the option. This applies to the Netty server with Micronaut Session&#8217;s in-memory store.</p>
+</div>
+<div class="paragraph">
+<p>Prefer the Netty server for the development loop: during a restart it keeps its port and holds the requests that arrive until the new generation serves them.</p>
+</div>
+</div>
+
+<h1 id="production"><a class="anchor" href="#production"></a>8 Production Builds</h1>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/production.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>In production mode, Vaadin serves a frontend bundle built ahead of time, and no development server runs. Build it with Vaadin&#8217;s Gradle or Maven plugin, as in any Vaadin application.</p>
+</div>
+<div class="paragraph">
+<p>With Gradle, apply Vaadin&#8217;s plugin next to Micronaut&#8217;s:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">plugins {
+    id("io.micronaut.application") version "..."
+    id("com.vaadin") version "25.3.10"
+}
+
+vaadin {
+    productionMode = true <i class="conum" data-value="1"></i><b>(1)</b>
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>Or pass <code>-Pvaadin.productionMode</code> to the build of a production artifact, and leave development builds in development mode</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>The plugin builds the bundle, and writes it with a <code>flow-build-info.json</code> file that turns production mode on into the jar of the application. Test the application as it is deployed: from its jar, or from an image or a distribution built from it.</p>
+</div>
+<div class="paragraph">
+<p>With Maven, add the <code>prepare-frontend</code> and <code>build-frontend</code> goals of <code>com.vaadin:vaadin-maven-plugin</code> to a <code>production</code> profile, and build the application with it.</p>
+</div>
+<div class="paragraph">
+<p>Leave <code>com.vaadin:vaadin-dev</code> out of production builds: see <a href="#devMode">Development Mode</a>.</p>
+</div>
+<div class="paragraph">
+<p>The bundle is built with Node.js, which the plugins download when it is not installed.</p>
+</div>
+
+<h1 id="nativeImage"><a class="anchor" href="#nativeImage"></a>9 GraalVM Native Image</h1>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/nativeImage.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>A Micronaut Vaadin application on the Netty server can be compiled into a GraalVM native image. Build it in production mode, with the frontend bundle in the jar of the application (see <a href="#production">Production Builds</a>), and build the image from that jar, with the <code>nativeCompile</code> task of Micronaut&#8217;s Gradle plugin or the <code>native</code> packaging of Micronaut&#8217;s Maven plugin.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">plugins {
+    id("io.micronaut.application") version "..."
+    id("com.vaadin") version "25.3.10"
+}
+
+vaadin {
+    productionMode = true
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The modules of Micronaut Vaadin register for the image what Vaadin and its libraries use through reflection:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>the routes, layouts and other components of the application and of Vaadin, with their events;</p>
+</li>
+<li>
+<p>the classes of Vaadin that Flow sends to the browser as JSON, such as the translations of components;</p>
+</li>
+<li>
+<p>the classes of Atmosphere, which carries push;</p>
+</li>
+<li>
+<p>the bundle, the build information and the other resources of Vaadin.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>No classpath scanning is needed at runtime: the views are known at build time, as on the JVM.</p>
+</div>
+<div class="paragraph">
+<p>Register the classes of the application that Vaadin reads by reflection yourself, for example the beans of a <code>Binder</code> or of a <code>Grid</code> that are read with property names, with <code>@ReflectiveAccess</code> or reachability metadata. Vaadin reads those properties with JavaBeans reflection, not with the bean introspections that <code>@Introspected</code> generates, so <code>@Introspected</code> alone is not enough.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The native image is tested on the Netty server. A servlet container in a native image depends on the native image support of that container.
+</td>
+</tr>
+</table>
+</div>
+
+<h1 id="security"><a class="anchor" href="#security"></a>10 Security</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/security.adoc"'>
@@ -506,7 +1850,7 @@ void "reads the Vaadin configuration"() {
 
 
 <div class="paragraph">
-<p>The <code>micronaut-vaadin-security</code> module checks the access to Vaadin views with the users of <a href="https://micronaut-projects.github.io/micronaut-security/latest/guide/">Micronaut Security</a>. Add it next to the runtime of your application, <code>micronaut-vaadin-netty</code> or <code>micronaut-vaadin-servlet</code>:</p>
+<p>Micronaut Vaadin controls the access to views with <a href="https://micronaut-projects.github.io/micronaut-security/latest/guide/">Micronaut Security</a>: the users and their roles come from Micronaut Security, and Vaadin checks them against the annotations of each view. Add the security integration:</p>
 </div>
 <div class="paragraph">
 <p>        <div class="listingblock multi-language-sample">
@@ -534,132 +1878,69 @@ runtime = [
 </div>
 </p>
 </div>
-<div class="paragraph">
-<p>The module brings in Micronaut Security. Add the authentication your application uses too, for example <code>micronaut-security-jwt</code> for a token in a cookie, or <code>micronaut-security-session</code> for an authentication kept in the session.</p>
-</div>
 <div class="sect2">
 <h3 id="_access_to_views">Access to views</h3>
 <div class="paragraph">
-<p>By default, Vaadin checks every navigation against the access annotations of the view:</p>
+<p>Annotate each view with who may see it. A view without an annotation is denied to everyone.</p>
 </div>
-<div class="ulist">
-<ul>
-<li>
-<p><code>@AnonymousAllowed</code> (<code>com.vaadin.flow.server.auth.AnonymousAllowed</code>): everyone, signed in or not.</p>
-</li>
-<li>
-<p><code>@PermitAll</code>: every signed in user.</p>
-</li>
-<li>
-<p><code>@RolesAllowed</code>: signed in users with one of the roles, the roles of the user&#8217;s <code>Authentication</code>.</p>
-</li>
-<li>
-<p><code>@DenyAll</code>: nobody.</p>
-</li>
-</ul>
-</div>
-<div class="paragraph">
-<p>A view without one of these annotations is denied to everyone, so annotate every view, including the login view:</p>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="title">A view for administrators</div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Route("admin")
-@RolesAllowed("ADMIN")
-public class AdminView extends VerticalLayout {
-    public AdminView(AuthenticationContext authentication) { // <b class="conum">(1)</b>
-        add(new Span("Admin area for " + authentication.getName().orElse("nobody")),
-            new Button("Log out", event -&gt; authentication.logout())); // <b class="conum">(2)</b>
-    }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="title">A view for administrators</div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">@Route("admin")
-@RolesAllowed("ADMIN")
-class AdminView(authentication: AuthenticationContext) : VerticalLayout() { // <b class="conum">(1)</b>
-    init {
-        add(Span("Admin area for " + authentication.name.orElse("nobody")),
-            Button("Log out") { authentication.logout() }) // <b class="conum">(2)</b>
-    }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="title">A view for administrators</div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">@Route("admin")
-@RolesAllowed("ADMIN")
-class AdminView extends VerticalLayout {
-    AdminView(AuthenticationContext authentication) { // <b class="conum">(1)</b>
-        add(new Span("Admin area for " + authentication.name.orElse("nobody")),
-            new Button("Log out", { authentication.logout() })) // <b class="conum">(2)</b>
-    }
-}</code></pre>
-</div>
-</div>
-<div class="colist arabic">
-<table>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 66.6667%;">
+</colgroup>
+<thead>
 <tr>
-<td><i class="conum" data-value="1"></i><b>1</b></td>
-<td><code>AuthenticationContext</code> tells views who the user of the current request is: <code>getAuthentication()</code>, <code>isAuthenticated()</code>, <code>getName()</code> and <code>hasRole(String)</code>.</td>
+<th class="tableblock halign-left valign-top">Annotation</th>
+<th class="tableblock halign-left valign-top">Who may see the view</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>@AnonymousAllowed</code> (<code>com.vaadin.flow.server.auth</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Everyone, signed in or not</p></td>
 </tr>
 <tr>
-<td><i class="conum" data-value="2"></i><b>2</b></td>
-<td><code>logout()</code> signs the user out (see below).</td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>@PermitAll</code> (<code>jakarta.annotation.security</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Every authenticated user</p></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>@RolesAllowed("ADMIN")</code> (<code>jakarta.annotation.security</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The authenticated users with one of the roles</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>@DenyAll</code> (<code>jakarta.annotation.security</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Nobody</p></td>
+</tr>
+</tbody>
 </table>
-</div>
 <div class="paragraph">
-<p>When a signed in user may not see a view, Vaadin answers with an error; in production mode, it answers as for a view that does not exist. An anonymous user who may not see a view is taken to the login view, if one is configured.</p>
-</div>
-<div class="paragraph">
-<p>Within a view, <code>VaadinRequest.isUserInRole</code> answers with the same roles as the access control, on Netty and on a servlet container. On a servlet container, the module authenticates Vaadin&#8217;s requests with the authentication fetchers of Micronaut Security, which only run for Micronaut&#8217;s own routes there.</p>
-</div>
-<div class="paragraph">
-<p>To change the access control, define a <code>NavigationAccessChecker</code> bean to add a check, or a <code>NavigationAccessControl</code> bean to replace it. <code>MicronautNavigationAccessControl</code> is the access control of Vaadin with the users of Micronaut Security, to extend.</p>
-</div>
-</div>
-<div class="sect2">
-<h3 id="_login_and_logout">Login and logout</h3>
-<div class="paragraph">
-<p>The access control is configured under <code>vaadin.security</code>:</p>
+<p>An anonymous user who opens a view that needs authentication is taken to the login view, when one is configured. When its path is the URL Vaadin generates for a view of the application without parameters, Vaadin navigates to that view without reloading the page. Otherwise the browser is redirected to the configured URL: for a route with a required parameter, such as <code>/tenant/acme/login</code> for <code>tenant/:tenant/login</code>; for an alias of a view, such as a <code>@RouteAlias("signin")</code> of a view whose route is <code>login</code>; and for a path that no view of the application serves. A signed-in user without the required role gets an access denied error, which production mode reports as a view that does not exist.</p>
 </div>
 <div class="openblock">
 <div class="content">
 <div class="listingblock multi-language-sample">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">vaadin.security.enabled=true
-vaadin.security.login-view=/login
-vaadin.security.logout-path=/logout</code></pre>
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">vaadin.security.login-view=/login</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">vaadin:
   security:
-    enabled: true
-    login-view: /login
-    logout-path: /logout</code></pre>
+    login-view: /login</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[vaadin.security]
-enabled = true
-login-view = "/login"
-logout-path = "/logout"</code></pre>
+login-view = "/login"</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">vaadin {
   security {
-    enabled = true
     loginView = "/login"
-    logoutPath = "/logout"
   }
 }</code></pre>
 </div>
@@ -669,9 +1950,7 @@ logout-path = "/logout"</code></pre>
 <pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
   vaadin {
     security {
-      enabled = true
       login-view = "/login"
-      logout-path = "/logout"
     }
   }
 }</code></pre>
@@ -682,15 +1961,396 @@ logout-path = "/logout"</code></pre>
 <pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
   "vaadin": {
     "security": {
-      "enabled": true,
-      "login-view": "/login",
-      "logout-path": "/logout"
+      "login-view": "/login"
     }
   }
 }</code></pre>
 </div>
 </div>
 </div>
+</div>
+<div class="paragraph">
+<p>Set <code>vaadin.security.enabled</code> to <code>false</code> to turn the access control off. To change how views are checked, define a <code>NavigationAccessControl</code> bean, or add checks with <code>NavigationAccessChecker</code> beans.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_the_current_user">The current user</h3>
+<div class="paragraph">
+<p>Inject <code>AuthenticationContext</code> to know who is signed in, with which roles, and to sign out:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view for administrators</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.router.Route;
+import io.micronaut.vaadin.security.AuthenticationContext;
+import jakarta.annotation.security.RolesAllowed;
+
+@Route("admin")
+@RolesAllowed("ADMIN") // <b class="conum">(1)</b>
+public class AdminView extends VerticalLayout {
+
+    public AdminView(AuthenticationContext authentication) { // <b class="conum">(2)</b>
+        add(new Span("Hello " + authentication.getName().orElse("")),
+            new Button("Log out", event -&gt; authentication.logout())); // <b class="conum">(3)</b>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view for administrators</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">@Route("admin")
+@RolesAllowed("ADMIN")  # <b class="conum">(1)</b>
+class AdminView(VerticalLayout):
+
+    def __init__(self, authentication: AuthenticationContext):  # <b class="conum">(2)</b>
+        super().__init__()
+        self.add(Span("Hello " + authentication.getName().orElse("")),
+                 Button("Log out", lambda event: authentication.logout()))  # <b class="conum">(3)</b></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view for administrators</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">import com.vaadin.flow.component.button.Button
+import com.vaadin.flow.component.html.Span
+import com.vaadin.flow.component.orderedlayout.VerticalLayout
+import com.vaadin.flow.router.Route
+import io.micronaut.vaadin.security.AuthenticationContext
+import jakarta.annotation.security.RolesAllowed
+
+@Route("admin")
+@RolesAllowed("ADMIN") // <b class="conum">(1)</b>
+class AdminView(authentication: AuthenticationContext) : VerticalLayout() { // <b class="conum">(2)</b>
+
+    init {
+        add(Span("Hello " + authentication.name.orElse("")),
+            Button("Log out") { authentication.logout() }) // <b class="conum">(3)</b>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A view for administrators</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">import com.vaadin.flow.component.button.Button
+import com.vaadin.flow.component.html.Span
+import com.vaadin.flow.component.orderedlayout.VerticalLayout
+import com.vaadin.flow.router.Route
+import io.micronaut.vaadin.security.AuthenticationContext
+import jakarta.annotation.security.RolesAllowed
+
+@Route("admin")
+@RolesAllowed("ADMIN") // <b class="conum">(1)</b>
+class AdminView extends VerticalLayout {
+
+    AdminView(AuthenticationContext authentication) { // <b class="conum">(2)</b>
+        add(new Span("Hello " + authentication.name.orElse("")),
+            new Button("Log out", { event -&gt; authentication.logout() })) // <b class="conum">(3)</b>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>Only the users with the <code>ADMIN</code> role may see the view</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td><code>AuthenticationContext</code> knows the user of the current request</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="3"></i><b>3</b></td>
+<td>Sign the user out</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p><code>logout()</code> has the browser post to the logout endpoint of Micronaut Security, <code>vaadin.security.logout-path</code>, <code>/logout</code> by default, below the context path of the application. The endpoint takes a <code>POST</code>, as Micronaut Security does by default, and redirects to <code>micronaut.security.redirect.logout</code>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_signing_in">Signing in</h3>
+<div class="paragraph">
+<p>Vaadin&#8217;s <code>LoginForm</code> can post the credentials straight to the login endpoint of Micronaut Security, which authenticates them with the authentication providers of the application:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A login view</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">import com.vaadin.flow.component.login.LoginForm;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.Route;
+import com.vaadin.flow.server.auth.AnonymousAllowed;
+
+@Route("login")
+@AnonymousAllowed // <b class="conum">(1)</b>
+public class LoginView extends VerticalLayout implements BeforeEnterObserver {
+
+    private final LoginForm login = new LoginForm();
+
+    public LoginView() {
+        login.setAction("login"); // <b class="conum">(2)</b>
+        add(login);
+    }
+
+    @Override
+    public void beforeEnter(BeforeEnterEvent event) {
+        login.setError(event.getLocation().getQueryParameters().getParameters().containsKey("error")); // <b class="conum">(3)</b>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A login view</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">@Route("login")
+@AnonymousAllowed  # <b class="conum">(1)</b>
+class LoginView(VerticalLayout, BeforeEnterObserver):
+
+    def __init__(self):
+        super().__init__()
+        self.login = LoginForm()
+        self.login.setAction("login")  # <b class="conum">(2)</b>
+        self.add(self.login)
+
+    def beforeEnter(self, event: BeforeEnterEvent) -&gt; None:
+        self.login.setError(event.getLocation().getQueryParameters().getParameters().containsKey("error"))  # <b class="conum">(3)</b></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A login view</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">import com.vaadin.flow.component.login.LoginForm
+import com.vaadin.flow.component.orderedlayout.VerticalLayout
+import com.vaadin.flow.router.BeforeEnterEvent
+import com.vaadin.flow.router.BeforeEnterObserver
+import com.vaadin.flow.router.Route
+import com.vaadin.flow.server.auth.AnonymousAllowed
+
+@Route("login")
+@AnonymousAllowed // <b class="conum">(1)</b>
+class LoginView : VerticalLayout(), BeforeEnterObserver {
+
+    private val login = LoginForm()
+
+    init {
+        login.action = "login" // <b class="conum">(2)</b>
+        add(login)
+    }
+
+    override fun beforeEnter(event: BeforeEnterEvent) {
+        login.isError = event.location.queryParameters.parameters.containsKey("error") // <b class="conum">(3)</b>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">A login view</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">import com.vaadin.flow.component.login.LoginForm
+import com.vaadin.flow.component.orderedlayout.VerticalLayout
+import com.vaadin.flow.router.BeforeEnterEvent
+import com.vaadin.flow.router.BeforeEnterObserver
+import com.vaadin.flow.router.Route
+import com.vaadin.flow.server.auth.AnonymousAllowed
+
+@Route("login")
+@AnonymousAllowed // <b class="conum">(1)</b>
+class LoginView extends VerticalLayout implements BeforeEnterObserver {
+
+    private final LoginForm login = new LoginForm()
+
+    LoginView() {
+        login.action = "login" // <b class="conum">(2)</b>
+        add(login)
+    }
+
+    @Override
+    void beforeEnter(BeforeEnterEvent event) {
+        login.error = event.location.queryParameters.parameters.containsKey("error") // <b class="conum">(3)</b>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>Everyone may see the login view</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td>The form posts to <code>/login</code>, the login endpoint of Micronaut Security, which wins over the view of the same path for a <code>POST</code></td>
+</tr>
+<tr>
+<td><i class="conum" data-value="3"></i><b>3</b></td>
+<td>Micronaut Security redirects to the login failure URL, configured below, when the credentials are wrong</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>Keep the user in a cookie, for example a JWT with <code>micronaut-security-jwt</code>, and configure where Micronaut Security redirects:</p>
+</div>
+<div class="openblock">
+<div class="content">
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">vaadin.security.login-view=/login
+micronaut.security.authentication=cookie
+micronaut.security.token.jwt.signatures.secret.generator.secret=${JWT_GENERATOR_SIGNATURE_SECRET}
+micronaut.security.redirect.login-success=/
+micronaut.security.redirect.login-failure=/login?error
+micronaut.security.redirect.logout=/</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">vaadin:
+  security:
+    login-view: /login
+micronaut:
+  security:
+    authentication: cookie
+    token:
+      jwt:
+        signatures:
+          secret:
+            generator:
+              secret: "${JWT_GENERATOR_SIGNATURE_SECRET}"
+    redirect:
+      login-success: /
+      login-failure: /login?error
+      logout: /</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[vaadin.security]
+login-view = "/login"
+
+[micronaut.security]
+authentication = "cookie"
+
+[micronaut.security.token.jwt.signatures.secret.generator]
+secret = "${JWT_GENERATOR_SIGNATURE_SECRET}"
+
+[micronaut.security.redirect]
+login-success = "/"
+login-failure = "/login?error"
+logout = "/"</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">vaadin {
+  security {
+    loginView = "/login"
+  }
+}
+micronaut {
+  security {
+    authentication = "cookie"
+    token {
+      jwt {
+        signatures {
+          secret {
+            generator {
+              secret = "${JWT_GENERATOR_SIGNATURE_SECRET}"
+            }
+          }
+        }
+      }
+    }
+    redirect {
+      loginSuccess = "/"
+      loginFailure = "/login?error"
+      logout = "/"
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
+  vaadin {
+    security {
+      login-view = "/login"
+    }
+  }
+  micronaut {
+    security {
+      authentication = "cookie"
+      token {
+        jwt {
+          signatures {
+            secret {
+              generator {
+                secret = "${JWT_GENERATOR_SIGNATURE_SECRET}"
+              }
+            }
+          }
+        }
+      }
+      redirect {
+        login-success = "/"
+        login-failure = "/login?error"
+        logout = "/"
+      }
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
+  "vaadin": {
+    "security": {
+      "login-view": "/login"
+    }
+  },
+  "micronaut": {
+    "security": {
+      "authentication": "cookie",
+      "token": {
+        "jwt": {
+          "signatures": {
+            "secret": {
+              "generator": {
+                "secret": "${JWT_GENERATOR_SIGNATURE_SECRET}"
+              }
+            }
+          }
+        }
+      },
+      "redirect": {
+        "login-success": "/",
+        "login-failure": "/login?error",
+        "logout": "/"
+      }
+    }
+  }
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>The views can also read the user from the request: <code>VaadinRequest.getCurrent().getUserPrincipal()</code> is the <code>Authentication</code> of Micronaut Security.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_configuration">Configuration</h3>
+<div class="paragraph">
+<p>The integration is configured under the <code>vaadin.security</code> prefix:</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <caption class="title">Table 1. Vaadin security configuration</caption>
@@ -724,67 +2384,142 @@ logout-path = "/logout"</code></pre>
 </tr>
 </tbody>
 </table>
+</div>
+<div class="sect2">
+<h3 id="_how_users_are_authenticated">How users are authenticated</h3>
+<div class="ulist">
+<ul>
+<li>
+<p>On the Netty server, Micronaut Security authenticates Vaadin&#8217;s requests like any other request, with every authentication mechanism it supports. Vaadin&#8217;s routes let every request through Micronaut Security&#8217;s rules: Vaadin checks the access to its views itself.</p>
+</li>
+<li>
+<p>On a servlet container, Vaadin&#8217;s requests do not pass through Micronaut&#8217;s filters, so the integration authenticates them with the authentication fetchers of Micronaut Security. The fetchers see the method, URI, headers and cookies of each request, and its Micronaut session when Micronaut Session is present: HTTP Basic, a token in a cookie or a header, and an authentication kept in the session, with <code>micronaut.security.authentication: session</code>, all work. Static Vaadin assets under <code>/VAADIN/static/</code>, <code>/VAADIN/build/</code>, and <code>/VAADIN/themes/</code> skip session resolution and authentication fetchers.</p>
+</li>
+</ul>
+</div>
 <div class="paragraph">
-<p>A login view can post Vaadin&#8217;s <code>LoginForm</code> to the login endpoint of Micronaut Security, which redirects as <code>micronaut.security.redirect.login-success</code> and <code>micronaut.security.redirect.login-failure</code> say:</p>
+<p><code>micronaut-vaadin-security</code> also registers a security rule ahead of <code>intercept-url-map</code> so Vaadin&#8217;s static assets (<code>/VAADIN/static/<strong></code>, <code>/VAADIN/build/</strong></code>, <code>/VAADIN/themes/**</code>) and push endpoint remain accessible even when catch-all <code>intercept-url-map</code> rules are configured.</p>
+</div>
+<div class="paragraph">
+<p>Micronaut Security keeps protecting the controllers of the application as usual.</p>
+</div>
+</div>
+
+<h1 id="testing"><a class="anchor" href="#testing"></a>11 Testing</h1>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/testing.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>Vaadin&#8217;s browserless testing drives views on the server, with no browser. Micronaut Vaadin adds a base class for tests that run with <code>@MicronautTest</code>:</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">testImplementation(<span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-browserless-test")</span></code></pre>
+</div>
 </div>
 <div class="listingblock multi-language-sample">
-<div class="title">A login view</div>
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Route("login")
-@AnonymousAllowed
-public class LoginView extends VerticalLayout implements BeforeEnterObserver {
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.vaadin&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-vaadin-browserless-test&lt;/artifactId&gt;
+    &lt;scope&gt;test&lt;/scope&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+test = [
+    <span class="hljs-string">"io.micronaut.vaadin:micronaut-vaadin-browserless-test"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">Testing a view</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.textfield.TextField;
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
+import io.micronaut.vaadin.browserless.MicronautBrowserlessTest;
+import org.junit.jupiter.api.Test;
 
-    private final LoginForm login = new LoginForm();
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-    public LoginView() {
-        login.setAction("login"); // <b class="conum">(1)</b>
-        add(login);
-    }
+@MicronautTest // <b class="conum">(1)</b>
+class GreetingViewTest extends MicronautBrowserlessTest { // <b class="conum">(2)</b>
 
-    @Override
-    public void beforeEnter(BeforeEnterEvent event) {
-        login.setError(event.getLocation().getQueryParameters().getParameters().containsKey("error")); // <b class="conum">(2)</b>
+    @Test
+    void greetsTheVisitor() {
+        navigate(GreetingView.class); // <b class="conum">(3)</b>
+        test(find(TextField.class).single()).setValue("Micronaut");
+        test(find(Button.class).single()).click();
+
+        assertEquals("Hello Micronaut", find(Span.class).single().getText());
+        assertEquals(2, getApplicationContext().getBean(VisitCounter.class).increment()); // <b class="conum">(4)</b>
     }
 }</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
-<div class="title">A login view</div>
+<div class="title">Testing a view</div>
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">@Route("login")
-@AnonymousAllowed
-class LoginView : VerticalLayout(), BeforeEnterObserver {
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">import com.vaadin.flow.component.button.Button
+import com.vaadin.flow.component.html.Span
+import com.vaadin.flow.component.textfield.TextField
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import io.micronaut.vaadin.browserless.MicronautBrowserlessTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-    private val login = LoginForm()
+@MicronautTest // <b class="conum">(1)</b>
+class GreetingViewTest : MicronautBrowserlessTest() { // <b class="conum">(2)</b>
 
-    init {
-        login.action = "login" // <b class="conum">(1)</b>
-        add(login)
-    }
+    @Test
+    fun greetsTheVisitor() {
+        navigate(GreetingView::class.java) // <b class="conum">(3)</b>
+        test(find(TextField::class.java).single()).setValue("Micronaut")
+        test(find(Button::class.java).single()).click()
 
-    override fun beforeEnter(event: BeforeEnterEvent) {
-        login.isError = event.location.queryParameters.parameters.containsKey("error") // <b class="conum">(2)</b>
+        assertEquals("Hello Micronaut", find(Span::class.java).single().text)
+        assertEquals(2, applicationContext.getBean(VisitCounter::class.java).increment()) // <b class="conum">(4)</b>
     }
 }</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
-<div class="title">A login view</div>
+<div class="title">Testing a view</div>
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">@Route("login")
-@AnonymousAllowed
-class LoginView extends VerticalLayout implements BeforeEnterObserver {
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">import com.vaadin.flow.component.button.Button
+import com.vaadin.flow.component.html.Span
+import com.vaadin.flow.component.textfield.TextField
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import io.micronaut.vaadin.browserless.MicronautBrowserlessTest
+import org.junit.jupiter.api.Test
 
-    private final LoginForm login = new LoginForm()
+import static org.junit.jupiter.api.Assertions.assertEquals
 
-    LoginView() {
-        login.action = "login" // <b class="conum">(1)</b>
-        add(login)
-    }
+@MicronautTest // <b class="conum">(1)</b>
+class GreetingViewTest extends MicronautBrowserlessTest { // <b class="conum">(2)</b>
 
-    @Override
-    void beforeEnter(BeforeEnterEvent event) {
-        login.error = event.location.queryParameters.parameters.containsKey("error") // <b class="conum">(2)</b>
+    @Test
+    void greetsTheVisitor() {
+        navigate(GreetingView) // <b class="conum">(3)</b>
+        test(find(TextField).single()).value = "Micronaut"
+        test(find(Button).single()).click()
+
+        assertEquals("Hello Micronaut", find(Span).single().text)
+        assertEquals(2, applicationContext.getBean(VisitCounter).increment()) // <b class="conum">(4)</b>
     }
 }</code></pre>
 </div>
@@ -793,119 +2528,83 @@ class LoginView extends VerticalLayout implements BeforeEnterObserver {
 <table>
 <tr>
 <td><i class="conum" data-value="1"></i><b>1</b></td>
-<td>The form posts to the <code>/login</code> endpoint of Micronaut Security.</td>
+<td><code>@MicronautTest</code> starts the application context of the test.</td>
 </tr>
 <tr>
 <td><i class="conum" data-value="2"></i><b>2</b></td>
-<td>Shows an error after <code>micronaut.security.redirect.login-failure</code> redirects to <code>/login?error</code>.</td>
+<td><code>MicronautBrowserlessTest</code> sets up a mock Vaadin environment, using the views the application knows at compile time.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="3"></i><b>3</b></td>
+<td>Navigation creates the view through the application context, with its dependencies.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="4"></i><b>4</b></td>
+<td>Scoped beans, here a UI-scoped one, behave as in the running application.</td>
 </tr>
 </table>
 </div>
-<div class="openblock">
-<div class="content">
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">vaadin.security.login-view=/login
-micronaut.security.authentication=cookie
-micronaut.security.redirect.login-success=/admin
-micronaut.security.redirect.login-failure=/login?error
-micronaut.security.redirect.logout=/</code></pre>
+<div class="paragraph">
+<p>The views, components and testers are those of the <code>com.vaadin:browserless-test</code> library: see the <a href="https://vaadin.com/docs/latest/flow/testing/browserless">Vaadin documentation</a>.</p>
 </div>
+<div class="sect2">
+<h3 id="_end_to_end_tests">End-to-end tests</h3>
+<div class="paragraph">
+<p>Browserless tests run the views on the server. To test the application in a real browser, start it with <code>@MicronautTest</code> and drive it with a browser automation library such as <a href="https://playwright.dev/java/">Playwright</a>:</p>
 </div>
 <div class="listingblock multi-language-sample">
+<div class="title">Testing a view in a browser</div>
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">vaadin:
-  security:
-    login-view: /login
-micronaut:
-  security:
-    authentication: cookie
-    redirect:
-      login-success: /admin
-      login-failure: /login?error
-      logout: /</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[vaadin.security]
-login-view = "/login"
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Playwright;
+import io.micronaut.runtime.server.EmbeddedServer;
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
+import jakarta.inject.Inject;
+import org.junit.jupiter.api.Test;
 
-[micronaut.security]
-authentication = "cookie"
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
-[micronaut.security.redirect]
-login-success = "/admin"
-login-failure = "/login?error"
-logout = "/"</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">vaadin {
-  security {
-    loginView = "/login"
-  }
-}
-micronaut {
-  security {
-    authentication = "cookie"
-    redirect {
-      loginSuccess = "/admin"
-      loginFailure = "/login?error"
-      logout = "/"
+@MicronautTest // <b class="conum">(1)</b>
+class CounterViewBrowserTest {
+
+    @Inject
+    EmbeddedServer server;
+
+    @Test
+    void countsTheClicks() {
+        try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
+            Page page = browser.newPage();
+            page.navigate(server.getURI().toString()); // <b class="conum">(2)</b>
+            page.getByText("Count").click();
+            assertThat(page.locator("#count")).hasText("1"); // <b class="conum">(3)</b>
+        }
     }
-  }
 }</code></pre>
 </div>
 </div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
-  vaadin {
-    security {
-      login-view = "/login"
-    }
-  }
-  micronaut {
-    security {
-      authentication = "cookie"
-      redirect {
-        login-success = "/admin"
-        login-failure = "/login?error"
-        logout = "/"
-      }
-    }
-  }
-}</code></pre>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td><code>@MicronautTest</code> starts the application on a random port.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td>The browser opens the view at the root of the application.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="3"></i><b>3</b></td>
+<td>A click on the button runs on the server, and the browser shows the result.</td>
+</tr>
+</table>
 </div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
-  "vaadin": {
-    "security": {
-      "login-view": "/login"
-    }
-  },
-  "micronaut": {
-    "security": {
-      "authentication": "cookie",
-      "redirect": {
-        "login-success": "/admin",
-        "login-failure": "/login?error",
-        "logout": "/"
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-</div>
+<div class="paragraph">
+<p>In development mode with only Vaadin&#8217;s own components, the application serves Vaadin&#8217;s pre-built development bundle, so these tests need no Node.js either.</p>
 </div>
 </div>
 
-<h1 id="repository"><a class="anchor" href="#repository"></a>4 Repository</h1>
+<h1 id="repository"><a class="anchor" href="#repository"></a>12 Repository</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/repository.adoc"'>
@@ -921,7 +2620,7 @@ micronaut {
 <p><a href="https://github.com/micronaut-projects/micronaut-vaadin">https://github.com/micronaut-projects/micronaut-vaadin</a></p>
 </div>
 
-<h1 id="releaseHistory"><a class="anchor" href="#releaseHistory"></a>5 Release History</h1>
+<h1 id="releaseHistory"><a class="anchor" href="#releaseHistory"></a>13 Release History</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-vaadin/edit/master/src/main/docs/guide/releaseHistory.adoc"'>
