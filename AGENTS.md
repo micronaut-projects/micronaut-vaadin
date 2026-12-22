@@ -24,7 +24,7 @@ Micronaut Vaadin integrates Vaadin Flow 25 with Micronaut 5.3, on the Netty serv
 
 - User guide sources live in `src/main/docs/guide`, with navigation in `toc.yml`.
 - Every sample is a `snippet::` with the same fully qualified name in each test suite. Python sources drop the leading `io` package: `io.micronaut.vaadin.docs.X` lives in `test-suite-python/src/test/python/micronaut/vaadin/docs/X.py`.
-- Python cannot yet compile classes extending Vaadin components (two Pyronaut bugs), so view samples use `languages="java,kotlin,groovy"`; other samples have a Python tab.
+- Every sample of the four multilingual suites (`test-suite`, `test-suite-kotlin`, `test-suite-groovy`, `test-suite-python`) has a Python tab, views included, except `GreetingViewTest`: a Python test cannot call the generic `navigate`/`find`/`test` methods inherited from `MicronautBrowserlessTest` until micronaut-core#13543 is released, so its idiomatic Python version stays in `src/test/python-views` (compiled with `-Ppython-views`) and the snippet uses `languages="java,kotlin,groovy"`. Python tests navigate with `UI.getCurrent().navigate(...)` and `getCurrentView()` meanwhile. Samples from other suites, such as `CounterViewBrowserTest` of `test-suite-e2e` (Playwright), stay in Java with `languages="java"` and need no Python counterpart.
 - Build the guide with `./gradlew publishGuide`.
 
 ## Verification

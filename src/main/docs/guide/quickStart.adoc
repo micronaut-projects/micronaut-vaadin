@@ -1,12 +1,20 @@
-Add the Micronaut Vaadin dependency and its annotation processor to your build:
+Add the Micronaut Vaadin dependency to your build, with its annotation processor:
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-core[]
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-processor[scope="annotationProcessor"]
 
-`micronaut-vaadin-core` brings Vaadin Flow, but not its components. Add the components your views use, such as `flow-html-components` for HTML elements like `Div`; the `micronaut-vaadin-bom` manages their versions:
+Add the Vaadin components that your views use. `micronaut-vaadin-core` brings Vaadin Flow, but not its components. The `micronaut-vaadin-bom` manages the versions of the components, for example of those used by the views of this guide. `flow-html-components` holds the HTML elements, such as `Div` and `Span`:
 
 dependency:com.vaadin:flow-html-components[]
+
+dependency:com.vaadin:vaadin-ordered-layout-flow[]
+
+dependency:com.vaadin:vaadin-button-flow[]
+
+dependency:com.vaadin:vaadin-text-field-flow[]
+
+To add all the free components of Vaadin at once, use `com.vaadin:vaadin-core`. The `micronaut-vaadin-bom` manages `com.vaadin:vaadin-core`, `com.vaadin:vaadin-dev`, and `com.vaadin:vaadin-dev-bundle`, so no explicit version is needed when importing the BOM.
 
 Then add the runtime of the server Vaadin runs on. To run Vaadin on the default Netty server of Micronaut, add the Netty runtime:
 
@@ -22,9 +30,9 @@ dependency:io.micronaut.servlet:micronaut-http-server-jetty[]
 
 For Tomcat use `micronaut-http-server-tomcat`, and for Undertow `micronaut-http-server-undertow`, in place of `micronaut-http-server-jetty`.
 
-The annotation processor makes `@Route`, `@Layout`, and other Vaadin types into beans at compile time so views receive dependency injection and Vaadin starts without classpath scanning:
+The processor makes the classes Vaadin creates, such as views, into beans, and lets the application start Vaadin without scanning the classpath. See <<views, Views and Dependency Injection>>.
 
-snippet::io.micronaut.vaadin.docs.quickstart.HelloView[tags="view", indent=0, title="A view that receives a bean", languages="java,kotlin,groovy"]
+snippet::io.micronaut.vaadin.docs.quickstart.HelloView[tags="view", indent=0, title="A view that receives a bean"]
 
 The integration is configured under the `vaadin` prefix. The property names match those of Vaadin's Spring Boot integration, so the Vaadin documentation applies unchanged:
 
@@ -36,6 +44,8 @@ vaadin:
     - /api/**
     - /health
 ----
+
+Any other Vaadin initialization parameter can be set under the same prefix. For example, `vaadin.heartbeat-interval` sets `heartbeatInterval`.
 
 The configuration is available as a bean:
 
