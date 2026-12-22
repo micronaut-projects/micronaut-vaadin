@@ -2,6 +2,8 @@ package io.micronaut.vaadin.processor;
 
 import io.micronaut.annotation.processing.test.JavaParser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
@@ -9,6 +11,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -150,11 +153,80 @@ class VaadinProcessorTest {
                 """)));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+        // a scope, a qualifier, and each kind of injection point make a class a bean without @Bean
+        "@jakarta.inject.Singleton public class MainLayout %s { }",
+        "@jakarta.inject.Named(\"main\") public class MainLayout %s { }",
+        "public class MainLayout %s { @jakarta.inject.Inject public MainLayout() { } }",
+        "public class MainLayout %s { @jakarta.inject.Inject String title; }",
+        "public class MainLayout %s { @jakarta.inject.Inject void setTitle(String title) { } }",
+        "public class MainLayout %s { }"
+    })
+    void aLayoutHasOneBeanDefinition(String code) {
+        String type = "extends com.vaadin.flow.component.Component implements com.vaadin.flow.router.RouterLayout";
+        assertEquals(1, beanDefinitions("example.MainLayout", source("example.MainLayout", "package example;\n" + code.formatted(type))).size());
+    }
+
+    @Test
+    void anInjectedErrorViewHasOneBeanDefinition() {
+        assertEquals(1, beanDefinitions("example.NotFound", source("example.NotFound", """
+            package example;
+
+            public class NotFound extends com.vaadin.flow.component.Component
+                implements com.vaadin.flow.router.HasErrorParameter<com.vaadin.flow.router.NotFoundException> {
+
+                @jakarta.inject.Inject
+                public NotFound() {
+                }
+
+                @Override
+                public int setErrorParameter(com.vaadin.flow.router.BeforeEnterEvent event,
+                                             com.vaadin.flow.router.ErrorParameter<com.vaadin.flow.router.NotFoundException> parameter) {
+                    return 404;
+                }
+            }
+            """)).size());
+    }
+
+    @Test
+    void aScopedShellHasOneBeanDefinition() {
+        assertEquals(1, beanDefinitions("example.Shell", source("example.Shell", """
+            package example;
+
+            @jakarta.inject.Singleton
+            @com.vaadin.flow.component.page.Push
+            public class Shell implements com.vaadin.flow.component.page.AppShellConfigurator {
+            }
+            """)).size());
+    }
+
+    @Test
+    void aLayoutWithoutAccessibleConstructorIsNotABean() {
+        // the class compiles: only a view that creates it itself uses it
+        assertFalse(hasBeanDefinition("example.Panel", """
+            package example;
+
+            public class Panel extends com.vaadin.flow.component.Component implements com.vaadin.flow.router.RouterLayout {
+                private Panel() {
+                }
+
+                static Panel of() {
+                    return new Panel();
+                }
+            }
+            """));
+    }
+
     private static boolean hasBeanDefinition(String className, String source) {
         return hasBeanDefinition(className, source(className, source));
     }
 
     private static boolean hasBeanDefinition(String className, JavaFileObject... sources) {
+        return !beanDefinitions(className, sources).isEmpty();
+    }
+
+    private static List<String> beanDefinitions(String className, JavaFileObject... sources) {
         String simpleName = className.substring(className.lastIndexOf('.') + 1);
         List<String> generated = new ArrayList<>();
         try (JavaParser parser = new JavaParser()) {
@@ -163,7 +235,9 @@ class VaadinProcessorTest {
             }
         }
         // $HelloView$Definition, or $NotFound$NotFound0$Definition for a bean the processor associates with a class
-        return generated.stream().anyMatch(name -> name.contains("/$" + simpleName + "$") && name.endsWith("$Definition.class"));
+        return generated.stream()
+            .filter(name -> name.contains("/$" + simpleName + "$") && name.endsWith("$Definition.class"))
+            .toList();
     }
 
     private static JavaFileObject source(String className, String code) {
