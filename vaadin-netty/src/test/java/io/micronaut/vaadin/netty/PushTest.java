@@ -5,7 +5,10 @@ import io.micronaut.runtime.server.EmbeddedServer;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import io.micronaut.vaadin.netty.app.TickView;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 
 import java.net.URI;
 
@@ -16,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Push on Netty, with Vaadin at the root: a view updated from a background thread reaches the client of its
  * UI over a WebSocket of Micronaut, or over long polling.
  */
+@TestMethodOrder(MethodOrderer.Random.class)
 @MicronautTest
 @Property(name = "vaadin.production-mode", value = "true")
 @Property(name = "vaadin.eager-server-load", value = "true")
@@ -49,7 +53,8 @@ class PushTest {
         }
     }
 
-    @Test
+    // a poll races with the updates: what one attempt misses, another one meets
+    @RepeatedTest(5)
     void updatesArePushedOverLongPolling() throws Exception {
         try (PushClient client = new PushClient(server.getPort())) {
             PushClient.Page page = client.open("/ticks");

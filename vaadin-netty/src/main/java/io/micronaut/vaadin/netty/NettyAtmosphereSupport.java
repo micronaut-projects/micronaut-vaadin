@@ -17,7 +17,15 @@ package io.micronaut.vaadin.netty;
 
 import io.micronaut.core.annotation.Internal;
 import org.atmosphere.container.Servlet30CometSupport;
+import org.atmosphere.cpr.Action;
 import org.atmosphere.cpr.AtmosphereConfig;
+import org.atmosphere.cpr.AtmosphereRequest;
+import org.atmosphere.cpr.AtmosphereResourceImpl;
+import org.atmosphere.cpr.AtmosphereResponse;
+import org.atmosphere.cpr.FrameworkConfig;
+
+import jakarta.servlet.ServletException;
+import java.io.IOException;
 
 /**
  * The asynchronous support of Atmosphere on Netty: long polling through the asynchronous servlet API of
@@ -32,11 +40,39 @@ import org.atmosphere.cpr.AtmosphereConfig;
 @Internal
 public final class NettyAtmosphereSupport extends Servlet30CometSupport {
 
+    private static final String RESUMED = NettyAtmosphereSupport.class.getName() + ".resumed";
+
     /**
      * @param config The Atmosphere configuration
      */
     public NettyAtmosphereSupport(AtmosphereConfig config) {
         super(config);
+    }
+
+    /**
+     * Atmosphere completes the asynchronous context of a request when it resumes it, and stores that context as the last
+     * step of suspending the request. Something pushed from another thread in between resumes a request that has no
+     * context yet, which then waited forever: it completes here instead. Either thread writes what the other one reads
+     * before it reads itself, so at least one of them completes the context, and completing it twice does nothing.
+     */
+    @Override
+    public Action service(AtmosphereRequest request, AtmosphereResponse response) throws IOException, ServletException {
+        Action action = super.service(request, response);
+        if (request.getAttribute(FrameworkConfig.ASYNC_CONTEXT) instanceof NettyAsyncContext asyncContext) {
+            asyncContext.longPoll();
+        }
+        if (request.getAttribute(RESUMED) != null) {
+            endAsyncContext(request);
+        }
+        return action;
+    }
+
+    @Override
+    public void action(AtmosphereResourceImpl resource) {
+        if (resource.action().type() == Action.TYPE.RESUME && resource.isInScope()) {
+            resource.getRequest(false).setAttribute(RESUMED, true);
+        }
+        super.action(resource);
     }
 
     @Override

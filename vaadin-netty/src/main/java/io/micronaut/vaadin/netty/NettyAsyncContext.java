@@ -27,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.nio.channels.ClosedChannelException;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -79,12 +80,23 @@ final class NettyAsyncContext implements AsyncContext {
     private final AtomicReference<State> state = new AtomicReference<>(State.STARTED);
     private final AtomicReference<@Nullable ScheduledFuture<?>> timeoutTask = new AtomicReference<>();
     private volatile long timeout = DEFAULT_TIMEOUT;
+    private volatile boolean longPoll;
+    private final @Nullable Duration maxTimeout;
     private final AtomicReference<Supplied> supplied;
 
+    /**
+     * @param request    The request
+     * @param response   Its response
+     * @param scheduler  Schedules the timeout
+     * @param executor   Runs the listeners when the request times out or fails
+     * @param maxTimeout The longest a request of long polling waits, whatever its timeout, if there is a limit
+     */
     NettyAsyncContext(NettyHttpServletRequest request,
                       NettyHttpServletResponse response,
                       TaskScheduler scheduler,
-                      Executor executor) {
+                      Executor executor,
+                      @Nullable Duration maxTimeout) {
+        this.maxTimeout = maxTimeout;
         this.request = request;
         this.response = response;
         this.scheduler = scheduler;
@@ -116,10 +128,11 @@ final class NettyAsyncContext implements AsyncContext {
      * @return Completes when the response can be sent
      */
     CompletableFuture<Void> whenComplete() {
-        if (timeout > 0 && state.get() == State.STARTED) {
+        Duration delay = effectiveTimeout();
+        if (delay != null && state.get() == State.STARTED) {
             ScheduledFuture<?> task;
             try {
-                task = scheduler.schedule(Duration.ofMillis(timeout), this::dispatchTimeout);
+                task = scheduler.schedule(delay, this::dispatchTimeout);
             } catch (RejectedExecutionException e) {
                 failed(e);
                 return completion;
@@ -131,6 +144,51 @@ final class NettyAsyncContext implements AsyncContext {
             }
         }
         return completion;
+    }
+
+    /**
+     * Tells the context that Atmosphere suspended the request, until there is something to push. It asks for the largest
+     * integer when the request has no timeout, and the client polls again when its poll ends, so the poll ends before the
+     * server closes its connection. The timeout of any other request is the one the application asked for.
+     */
+    void longPoll() {
+        longPoll = true;
+    }
+
+    /**
+     * @return How long the request waits at most, {@code null} to wait until it completes
+     */
+    private @Nullable Duration effectiveTimeout() {
+        long millis = timeout;
+        Duration requested = millis <= 0 || longPoll && millis == Integer.MAX_VALUE ? null : Duration.ofMillis(millis);
+        if (!longPoll || maxTimeout == null) {
+            return requested;
+        }
+        return requested == null || maxTimeout.compareTo(requested) < 0 ? maxTimeout : requested;
+    }
+
+    /**
+     * The client went away: it closed the connection of the request, or reset its HTTP/2 stream. Nobody receives the
+     * response, so the request fails instead of waiting.
+     */
+    void abandoned() {
+        if (state.get() != State.STARTED) {
+            return;
+        }
+        ClosedChannelException failure = new ClosedChannelException();
+        try {
+            executor.execute(() -> failed(failure));
+        } catch (RejectedExecutionException e) {
+            failOnNewThread(failure);
+        }
+    }
+
+    /**
+     * Fails the request when the executor rejects the task that would. The caller may be an event loop, which must not
+     * wait for the lock of the session, that the listeners take, nor delete a file.
+     */
+    private void failOnNewThread(Throwable failure) {
+        Thread.ofVirtual().name("vaadin-async-failure").start(() -> failed(failure));
     }
 
     /**
@@ -179,11 +237,15 @@ final class NettyAsyncContext implements AsyncContext {
         }
     }
 
-    private void completed() {
+    private void cancelTimeout() {
         ScheduledFuture<?> task = timeoutTask.get();
         if (task != null) {
             task.cancel(false);
         }
+    }
+
+    private void completed() {
+        cancelTimeout();
         for (Registration registration : listeners) {
             try {
                 registration.listener().onComplete(event(registration));
@@ -252,7 +314,7 @@ final class NettyAsyncContext implements AsyncContext {
         try {
             executor.execute(this::timeout);
         } catch (RejectedExecutionException e) {
-            failed(e);
+            failOnNewThread(e);
         }
     }
 
@@ -267,6 +329,7 @@ final class NettyAsyncContext implements AsyncContext {
         if (!state.compareAndSet(State.STARTED, State.COMPLETE)) {
             return;
         }
+        cancelTimeout();
         LOG.debug("An asynchronous request failed before it completed", failure);
         for (Registration registration : listeners) {
             try {

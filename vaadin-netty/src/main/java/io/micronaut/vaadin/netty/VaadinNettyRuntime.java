@@ -26,8 +26,10 @@ import io.micronaut.http.body.AsyncRequestBody;
 import io.micronaut.http.body.CloseableByteBody;
 import io.micronaut.http.form.FormPart;
 import io.micronaut.http.server.HttpServerConfiguration;
+import io.micronaut.http.server.netty.NettyHttpRequest;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.runtime.event.annotation.EventListener;
+import io.micronaut.scheduling.ScheduledExecutorTaskScheduler;
 import io.micronaut.scheduling.TaskExecutors;
 import io.micronaut.scheduling.TaskScheduler;
 import io.micronaut.session.Session;
@@ -63,6 +65,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -98,6 +101,7 @@ final class VaadinNettyRuntime {
     private final TaskScheduler scheduler;
     private final Executor executor;
     private final VaadinPaths paths;
+    private final @Nullable Duration maxAsyncTimeout;
     private final ServletConfig servletConfig;
     private final List<HttpSessionIdResolver> sessionIdResolvers;
     private final List<VaadinUserRoles> userRoles;
@@ -123,6 +127,7 @@ final class VaadinNettyRuntime {
         this.scheduler = scheduler;
         this.executor = resolveExecutor(applicationContext, configuration.getExecutor());
         this.paths = new VaadinPaths(serverConfiguration.getContextPath(), configuration.getUrlMapping());
+        this.maxAsyncTimeout = maxAsyncTimeout(serverConfiguration.getIdleTimeout());
         this.sessionIdResolvers = List.copyOf(sessionIdResolvers);
         this.userRoles = List.copyOf(userRoles);
 
@@ -222,7 +227,12 @@ final class VaadinNettyRuntime {
             servletRequest.setParts(parts);
         }
         NettyHttpServletResponse servletResponse = new NettyHttpServletResponse();
-        servletRequest.setAsyncContextFactory(() -> new NettyAsyncContext(servletRequest, servletResponse, scheduler, executor));
+        NettyHttpRequest<?> nettyRequest = NettyHttpRequest.findBodyRequest(request);
+        // the event loop of the connection forgets a timeout once it is cancelled. The scheduler of the application keeps
+        // it until it expires, and with it the request and its session: one for every update that is pushed
+        TaskScheduler timeouts = nettyRequest == null ? scheduler
+            : new ScheduledExecutorTaskScheduler(nettyRequest.getChannelHandlerContext().channel().eventLoop());
+        servletRequest.setAsyncContextFactory(() -> new NettyAsyncContext(servletRequest, servletResponse, timeouts, executor, maxAsyncTimeout));
         boolean releasedLater = false;
         try {
             serve(servletRequest, servletResponse);
@@ -230,7 +240,12 @@ final class VaadinNettyRuntime {
             if (asyncContext == null) {
                 return CompletableFuture.<HttpResponse<?>>completedFuture(servletResponse.toHttpResponse());
             }
-            CompletionStage<HttpResponse<?>> response = asyncContext.whenComplete()
+            CompletableFuture<Void> completion = asyncContext.whenComplete();
+            if (nettyRequest != null) {
+                // with HTTP/2, a client resets the stream of the request, and keeps the connection for the others
+                nettyRequest.whenAbandoned(asyncContext::abandoned);
+            }
+            CompletionStage<HttpResponse<?>> response = completion
                 .whenComplete((done, failure) -> release.run())
                 .thenApply(done -> servletResponse.toHttpResponse());
             releasedLater = true;
@@ -245,6 +260,20 @@ final class VaadinNettyRuntime {
                 release.run();
             }
         }
+    }
+
+    /**
+     * The longest a request of long polling waits: less than the server lets a connection idle, which would close the
+     * connection under a request that waits for something to push. The client polls again when its poll ends.
+     *
+     * @param idleTimeout The idle timeout of the server
+     * @return The limit, {@code null} when connections may idle forever
+     */
+    static @Nullable Duration maxAsyncTimeout(@Nullable Duration idleTimeout) {
+        if (idleTimeout == null || idleTimeout.isNegative() || idleTimeout.isZero()) {
+            return null;
+        }
+        return idleTimeout.multipliedBy(4).dividedBy(5);
     }
 
     /**

@@ -24,6 +24,8 @@ Vaadin's response is buffered until Vaadin has written it. A body larger than 25
 
 Push runs over Micronaut's WebSocket support, which the integration brings in, at `/VAADIN/push` or below the prefix of `vaadin.url-mapping`. The live reload of Vaadin's development tools uses the same endpoint. Each connection's messages are handed to Vaadin one at a time, in order, on the blocking executor.
 
+With long polling, a poll that has nothing to push ends before `micronaut.server.idle-timeout` closes its connection, after four fifths of that time, and the browser polls again. Set `vaadin.push-long-polling-suspend-timeout`, in milliseconds, for shorter polls, for example behind a proxy that closes idle connections sooner.
+
 === Uploads
 
 The parts of an upload are written to temporary files before Vaadin handles the request, and deleted once the response is sent. `micronaut.server.max-request-size` limits the size of a whole upload, and `micronaut.server.multipart.max-file-size` the size of each of its files, besides the limits of Vaadin's `Upload` component. A file over either limit fails the upload. A relative name given to `Part.write` is resolved against the directory of the temporary files.
