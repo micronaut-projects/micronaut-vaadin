@@ -3,12 +3,14 @@ Vaadin creates the views of an application, its layouts and error views. With Mi
 The annotation processor makes the following classes beans, with no annotation needed besides Vaadin's own:
 
 * views, annotated with `@Route`
-* automatic layouts, annotated with `@Layout`
+* layouts, annotated with `@Layout` or implementing `RouterLayout`
 * error views, implementing `HasErrorParameter`
 * the application shell, implementing `AppShellConfigurator`
 * web component exporters, extending `WebComponentExporter`
 
 These beans also tell the application which Vaadin types it has, so Vaadin starts without scanning the classpath.
+
+TIP: Annotate a Java class with `@Bean` when it extends a layout, an error view or an application shell with `@Inject` members, or when its only annotation is a scope or a qualifier of another library. It is a bean without it too, but Micronaut then creates its definition at the end of the compilation, which turns off Gradle's incremental annotation processing: a later change compiles more classes than it needs to.
 
 A view receives its dependencies through its constructor:
 

@@ -98,6 +98,9 @@ public final class VaadinTypeVisitor implements TypeElementVisitor<Object, Objec
      * compiled together with the class. A layout whose only annotation is a scope of another library, or that inherits what
      * is injected into it, may qualify as a bean and yet get no definition. By the final round every definition of
      * Micronaut is written.
+     *
+     * <p>Micronaut writes a definition of the final round without the class it follows from, which turns off the incremental
+     * annotation processing of Gradle. An annotation of Micronaut on the class, such as {@code @Bean}, avoids it.</p>
      */
     @Override
     public void finish(VisitorContext context) {

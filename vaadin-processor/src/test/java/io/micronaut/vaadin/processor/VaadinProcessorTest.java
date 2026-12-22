@@ -184,6 +184,7 @@ class VaadinProcessorTest {
     @ValueSource(strings = {
         // a scope, a qualifier, and each kind of injection point make a class a bean without @Bean
         "@jakarta.inject.Singleton public class MainLayout %s { }",
+        "@io.micronaut.context.annotation.Bean public class MainLayout %s { }",
         "@jakarta.inject.Named(\"main\") public class MainLayout %s { }",
         "public class MainLayout %s { @jakarta.inject.Inject public MainLayout() { } }",
         "public class MainLayout %s { @jakarta.inject.Inject String title; }",
