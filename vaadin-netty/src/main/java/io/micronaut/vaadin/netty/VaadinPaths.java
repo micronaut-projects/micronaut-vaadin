@@ -122,40 +122,59 @@ final class VaadinPaths {
      * is refused, as Jetty and Tomcat do: one with an encoded separator, a control character, or a dot segment.
      */
     static String decode(String path) {
-        byte[] encoded = path.getBytes(StandardCharsets.UTF_8);
-        ByteBuffer bytes = ByteBuffer.allocate(encoded.length);
-        for (int i = 0; i < encoded.length; i++) {
-            byte b = encoded[i];
-            if (b == '%') {
-                int high = i + 2 < encoded.length ? Character.digit(encoded[i + 1], 16) : -1;
-                int low = high < 0 ? -1 : Character.digit(encoded[i + 2], 16);
-                if (low < 0) {
-                    throw new IllegalArgumentException("Malformed escape in the path");
-                }
-                b = (byte) (high << 4 | low);
-                if (b == '/' || b == '\\') {
-                    throw new IllegalArgumentException("Encoded separator in the path");
-                }
-                i += 2;
-            }
-            if (b >= 0 && b < ' ' || b == 0x7F) {
-                throw new IllegalArgumentException("Control character in the path");
-            }
-            bytes.put(b);
-        }
-        String decoded;
-        try {
-            // a strict decoder: it fails on bytes that are not UTF-8
-            decoded = StandardCharsets.UTF_8.newDecoder().decode(bytes.flip()).toString();
-        } catch (CharacterCodingException e) {
-            throw new IllegalArgumentException("The path is not UTF-8", e);
-        }
+        String decoded = decodeUtf8(unescape(ByteBuffer.wrap(path.getBytes(StandardCharsets.UTF_8))));
         for (String segment : decoded.split(PATH_SEPARATOR)) {
             if (segment.equals(".") || segment.equals("..")) {
                 throw new IllegalArgumentException("Dot segment in the path");
             }
         }
         return decoded;
+    }
+
+    private static ByteBuffer unescape(ByteBuffer path) {
+        ByteBuffer unescaped = ByteBuffer.allocate(path.remaining());
+        while (path.hasRemaining()) {
+            byte b = path.get();
+            if (b == '%') {
+                b = readEscape(path);
+            }
+            if (b >= 0 && b < ' ' || b == 0x7F) {
+                throw new IllegalArgumentException("Control character in the path");
+            }
+            unescaped.put(b);
+        }
+        return unescaped.flip();
+    }
+
+    /**
+     * @param path A path, positioned after a percent sign
+     * @return The byte that the two hexadecimal digits stand for
+     */
+    private static byte readEscape(ByteBuffer path) {
+        int high = readDigit(path);
+        int low = readDigit(path);
+        byte b = (byte) (high << 4 | low);
+        if (b == '/' || b == '\\') {
+            throw new IllegalArgumentException("Encoded separator in the path");
+        }
+        return b;
+    }
+
+    private static int readDigit(ByteBuffer path) {
+        int digit = path.hasRemaining() ? Character.digit(path.get(), 16) : -1;
+        if (digit < 0) {
+            throw new IllegalArgumentException("Malformed escape in the path");
+        }
+        return digit;
+    }
+
+    private static String decodeUtf8(ByteBuffer bytes) {
+        try {
+            // a strict decoder: it fails on bytes that are not UTF-8
+            return StandardCharsets.UTF_8.newDecoder().decode(bytes).toString();
+        } catch (CharacterCodingException e) {
+            throw new IllegalArgumentException("The path is not UTF-8", e);
+        }
     }
 
     private static String contextPathOf(@Nullable String contextPath) {
