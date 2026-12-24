@@ -14,9 +14,24 @@ TIP: If a Java class extends a layout, error view, or application shell that use
 
 Inject dependencies into a view through its constructor:
 
+[.lang-typescript]
+--
+The view is a Java class, and the service can be written in TypeScript. Java is compiled first, so declare a Java interface for the service:
+
+snippet::io.micronaut.vaadin.docs.views.Greeter[tags="interface", indent=0, title="The Java interface of the service", project="test-suite-typescript", languages="java"]
+--
+
 snippet::io.micronaut.vaadin.docs.views.GreetingService[tags="service", indent=0, title="A service"]
 
-snippet::io.micronaut.vaadin.docs.views.GreetingView[tags="view", indent=0, title="A view"]
+[.lang-java.lang-kotlin.lang-groovy.lang-python]
+--
+snippet::io.micronaut.vaadin.docs.views.GreetingView[tags="view", indent=0, title="A view", languages="java,kotlin,groovy,python"]
+--
+
+[.lang-typescript]
+--
+snippet::io.micronaut.vaadin.docs.views.GreetingView[tags="view", indent=0, title="A view in Java that uses beans written in TypeScript", project="test-suite-typescript", languages="java"]
+--
 
 <1> `@Route` registers the view as a bean; each navigation creates an instance.
 <2> The constructor receives Micronaut beans—here a singleton service and a <<scopes, UI-scoped>> counter.

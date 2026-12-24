@@ -45,7 +45,7 @@ Set `vaadin.security.enabled` to `false` to disable view access control. To cust
 
 Inject `AuthenticationContext` to inspect the authenticated user, check roles, or trigger sign-out:
 
-snippet::io.micronaut.vaadin.docs.security.AdminView[tags="admin", indent=0, title="A view for administrators"]
+snippet::io.micronaut.vaadin.docs.security.AdminView[tags="admin", indent=0, title="A view for administrators", languages="java,kotlin,groovy,python"]
 
 <1> Restrict access to users with the `ADMIN` role.
 <2> `AuthenticationContext` provides the current authenticated user.
@@ -57,7 +57,7 @@ snippet::io.micronaut.vaadin.docs.security.AdminView[tags="admin", indent=0, tit
 
 Vaadin's `LoginForm` can submit credentials directly to Micronaut Security's login endpoint, reusing your configured authentication providers:
 
-snippet::io.micronaut.vaadin.docs.security.LoginView[tags="login", indent=0, title="A login view"]
+snippet::io.micronaut.vaadin.docs.security.LoginView[tags="login", indent=0, title="A login view", languages="java,kotlin,groovy,python"]
 
 <1> Allow anonymous users to access the login view.
 <2> Post credentials to `/login`; Micronaut Security's `POST /login` endpoint takes precedence over the view route.

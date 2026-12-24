@@ -18,6 +18,9 @@ snippet::io.micronaut.vaadin.docs.views.VisitCounter[tags="counter", indent=0, t
 
 <1> Every view inside the same browser tab shares the same counter instance.
 
+[.lang-typescript]
+A TypeScript bean that keeps state for the views needs `@OneObject`. Without it each event loop has an instance of its own, and two calls may see different state. The views are written in Java and inject the bean through a Java interface, here `Visits`.
+
 === When Scoped Beans Are Available
 
 These scopes require an active Vaadin context on the current thread:
@@ -35,7 +38,7 @@ snippet::io.micronaut.vaadin.docs.scopes.Wizard[tags="wizard", indent=0, title="
 
 <1> The layout that owns the bean.
 
-snippet::io.micronaut.vaadin.docs.scopes.StepOne[tags="step", indent=0, title="A view below the layout"]
+snippet::io.micronaut.vaadin.docs.scopes.StepOne[tags="step", indent=0, title="A view below the layout", languages="java,kotlin,groovy,python"]
 
 <1> The same owner, declared at the injection point.
 
