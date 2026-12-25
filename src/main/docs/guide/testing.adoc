@@ -2,7 +2,15 @@ Vaadin's browserless testing lets you test views on the server without starting 
 
 dependency:io.micronaut.vaadin:micronaut-vaadin-browserless-test[scope="test"]
 
+[.lang-java.lang-kotlin.lang-groovy.lang-python]
+--
 snippet::io.micronaut.vaadin.docs.views.GreetingViewTest[tags="test", indent=0, title="Testing a view", languages="java,kotlin,groovy"]
+--
+
+[.lang-typescript]
+--
+snippet::io.micronaut.vaadin.docs.views.GreetingViewTest[tags="test", indent=0, title="Testing a view that uses beans written in TypeScript", project="test-suite-typescript", languages="java"]
+--
 
 <1> `@MicronautTest` boots the application context for the test.
 <2> `MicronautBrowserlessTest` initializes a mock Vaadin environment using the compile-time type index.

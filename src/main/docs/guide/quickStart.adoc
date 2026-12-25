@@ -40,7 +40,10 @@ Replace `micronaut-http-server-jetty` with `micronaut-http-server-tomcat` or `mi
 
 The annotation processor registers Vaadin types as Micronaut beans at compile time, enabling dependency injection without classpath scanning. See <<views, Views and Dependency Injection>> for details.
 
-snippet::io.micronaut.vaadin.docs.quickstart.HelloView[tags="view", indent=0, title="A view that receives a bean"]
+[.lang-typescript]
+NOTE: Write the views of a TypeScript application in Java. Vaadin ties the lock of a session and the current UI to the thread of the request, while the methods of a TypeScript object run on its event loop, so a view written in TypeScript cannot update its components. A view in Java can inject and call beans written in TypeScript, and waits for their methods: see <<views, Views and Dependency Injection>>. For the build of an application in TypeScript, see https://docs.micronaut.io/latest/guide/#tsBuilding[Building an Application].
+
+snippet::io.micronaut.vaadin.docs.quickstart.HelloView[tags="view", indent=0, title="A view that receives a bean", languages="java,kotlin,groovy,python"]
 
 === Configuration
 

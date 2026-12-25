@@ -10,7 +10,7 @@ pluginManagement {
 }
 
 plugins {
-    id 'io.micronaut.build.shared.settings' version '8.2.10'
+    id 'io.micronaut.build.shared.settings' version '8.4.0'
 }
 
 dependencyResolutionManagement {
@@ -56,6 +56,7 @@ include 'test-suite-kotlin'
 include 'test-suite-python'
 include 'test-suite-security-jetty'
 include 'test-suite-tomcat'
+include 'test-suite-typescript'
 include 'test-suite-undertow'
 
 enableFeaturePreview 'TYPESAFE_PROJECT_ACCESSORS'
@@ -67,4 +68,6 @@ micronautBuild {
     importMicronautCatalog("micronaut-serde")
     importMicronautCatalog("micronaut-servlet")
     importMicronautCatalog("micronaut-session")
+    // until Micronaut Core 5.4.0 is released
+    requiresDevelopmentVersion("micronaut-core", "claude/typescript-spike-tsc-api")
 }

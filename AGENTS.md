@@ -13,6 +13,7 @@ Micronaut Vaadin integrates Vaadin Flow 25 with Micronaut 5.3, on the Netty serv
 - `vaadin-bom/` is the BOM. It imports Vaadin's `flow-bom`, `flow-components-bom` and `browserless-test-bom`, and manages `vaadin-core`, `vaadin-dev`, `vaadin-dev-bundle`, and `jakarta.websocket-*` (not the platform `vaadin-bom`, which also imports the Spring, Hilla and commercial TestBench BOMs).
 - `buildSrc/src/main/groovy/io.micronaut.build.internal.vaadin-*.gradle` holds the convention plugins: `vaadin-base`, `vaadin-module` for published modules, and `vaadin-tests` for the documentation suites.
 - `test-suite`, `test-suite-kotlin`, `test-suite-groovy` and `test-suite-python` hold the guide samples in Java, Kotlin (KSP), Groovy and Python. Scala is intentionally excluded.
+- `test-suite-typescript` holds the guide samples for TypeScript. Views stay in Java there, next to the TypeScript services that they use: a TypeScript object runs on its event loop, while Vaadin ties the session lock and the current UI to the request thread. A view needs a Java interface for such a service, because Java is compiled first. The guide shows these Java sources to TypeScript readers with `project="test-suite-typescript", languages="java"`.
 - `.agents/skills/` is shared agent guidance synced from the template.
 
 ## Versions

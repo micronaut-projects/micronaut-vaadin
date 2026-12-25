@@ -18,6 +18,9 @@ snippet::io.micronaut.vaadin.docs.views.VisitCounter[tags="counter", indent=0, t
 
 <1> Every view inside the same browser tab shares the same counter instance.
 
+[.lang-typescript]
+A TypeScript bean that keeps state for the views needs `@OneObject`. Without it each event loop has an instance of its own, and two calls may see different state. The views are written in Java and inject the bean through a Java interface, here `Visits`.
+
 === When Scoped Beans Are Available
 
 These scopes require an active Vaadin context on the current thread:
@@ -31,11 +34,24 @@ Vaadin sets these automatically while handling HTTP requests and while running `
 
 By default, a `@RouteScope` bean belongs to the current navigation target. To share it across multiple views under a common layout, annotate both the bean and its injection points with `@RouteScopeOwner`:
 
+[.lang-typescript]
+--
+snippet::io.micronaut.vaadin.docs.scopes.WizardState[tags="interface", indent=0, title="The Java interface of the bean", project="test-suite-typescript", languages="java"]
+--
+
 snippet::io.micronaut.vaadin.docs.scopes.Wizard[tags="wizard", indent=0, title="A bean owned by a layout"]
 
 <1> The layout that owns the bean.
 
-snippet::io.micronaut.vaadin.docs.scopes.StepOne[tags="step", indent=0, title="A view below the layout"]
+[.lang-java.lang-kotlin.lang-groovy.lang-python]
+--
+snippet::io.micronaut.vaadin.docs.scopes.StepOne[tags="step", indent=0, title="A view below the layout", languages="java,kotlin,groovy,python"]
+--
+
+[.lang-typescript]
+--
+snippet::io.micronaut.vaadin.docs.scopes.StepOne[tags="step", indent=0, title="A view in Java below the layout", project="test-suite-typescript", languages="java"]
+--
 
 <1> The same owner, declared at the injection point.
 
