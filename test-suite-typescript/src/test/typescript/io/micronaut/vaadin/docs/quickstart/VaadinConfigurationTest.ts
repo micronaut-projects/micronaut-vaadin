@@ -2,6 +2,7 @@ import { Property } from "java:io.micronaut.context.annotation";
 import { MicronautTest } from "java:io.micronaut.test.extensions.junit5.annotation";
 import { VaadinConfigurationProperties } from "java:io.micronaut.vaadin";
 import { Inject } from "java:jakarta.inject";
+import { List } from "java:java.util";
 import { Assertions, Test } from "java:org.junit.jupiter.api";
 
 @MicronautTest({ startApplication: false })
@@ -15,7 +16,7 @@ export class VaadinConfigurationTest {
     @Test
     readsTheVaadinConfiguration(): void {
         Assertions.assertEquals("/ui/*", this.vaadin.getUrlMapping()); // <2>
-        Assertions.assertEquals("/api/**,/health", [...this.vaadin.getExcludeUrls()].join());
+        Assertions.assertEquals(List.of("/api/**", "/health"), this.vaadin.getExcludeUrls());
     }
     // end::config[]
 }
